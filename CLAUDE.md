@@ -21,8 +21,8 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
 - The repository is **public** since 10 November 2026; the guide is at
   https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is published as an ordinary
   release titled beta (a pre-release would break the README's "latest" links). Never put private
-  details in anything committed now. Merging to `main` updates nothing online by itself, but the
-  guide workflow publishes `main`'s guide, so merge a feature only when releasing it.
+  details in anything committed now. Pushing `src/help.html` to `main` republishes the online guide,
+  so merge a feature into `main` only when releasing it.
 - `src/announce.rs` raises UI Automation notifications on a provider of its own, and uses a hidden
   live region when NVDA is running. `hush()` stops JAWS through its COM API for the quiet Play window.
 - Deno is optional, in `tools\deno`, fetched on request; yt-dlp starts it, not VidFetch.
