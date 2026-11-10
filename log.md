@@ -2,6 +2,89 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 10 — Released, and YouTube home (2026-11-10)
+
+### The release is out
+
+**VidFetch 0.7.0-beta.1 is published**, at https://github.com/ldefontenay/vidfetch/releases, with your
+approved notes. Both download links, in the README and in the guide, now work: I fetched both files to
+check.
+
+**One change from what I told you.** I said I would mark it as a pre-release. But GitHub leaves
+pre-releases out of its "latest" links, so the download links on the README and in the guide would
+have stayed broken. I published it as an ordinary release instead. Its title says "(beta)", and its
+notes say it is a beta. If you would rather have GitHub's pre-release label, the links would need to
+name the version, and change with each release. I don't recommend that.
+
+I have not announced it anywhere, as you said you will (Q3).
+
+### YouTube home (your Q2)
+
+Built on a new branch, `m12-home`, not merged or pushed. It is not in the released version, and the
+online guide does not describe it yet. They change together at the next release. The test is
+`test-milestone-9.txt`.
+
+- **VidFetch opens on YouTube home**, the first list in the YouTube window. It has six lines:
+  - Search YouTube
+  - New videos from your channels
+  - Your channels: 23
+  - Recently played: 12
+  - Listen to or download a web address
+  - Your downloads: 41
+
+  Enter opens one. "Listen to or download a web address" opens New download, as Ctrl+N does.
+- **Home is always the first list**, however you reached the YouTube window, with Ctrl+F or Ctrl+L
+  for example. So **Backspace always comes back to it**, a list at a time. **Ctrl+Y** goes straight
+  there, from the YouTube window or the main window.
+- **Escape still goes to your downloads**, from any list, as before. The Close window button and the
+  Go menu's item, now called "Your downloads", do the same.
+- **In the main window, Backspace at the top level now opens home.** Inside a playlist's videos it
+  still goes back to all your downloads first. Backspace thus always leads towards home.
+- **Options menu, Start in YouTube home**, is on unless you turn it off, including for you: your
+  settings file has no line for it yet, so it starts on.
+- When VidFetch offers to carry on with an unfinished queue at start, or shows the welcome the first
+  time, home opens after you have answered, not underneath.
+
+**Tried by me in scratch copies**, with the window driven by a script. Home opens at start, and after the
+welcome on a first start. Each line's Enter does what it says. Backspace from search results returns to
+home. Ctrl+Y and Backspace in the main window reopen home. The accessibility probe found every control
+named, and no repeated or missing letters.
+**Not tried:** how JAWS reads it all. Also untried: the start-up order with a queue left over,
+as my scratch copies had none.
+
+### The welcome message, rewritten
+
+New users see it once, so you will not see it unless you start with empty settings. Here it is:
+
+> Welcome to VidFetch, an accessible interface for YouTube, which can also download from many other
+> video sites.
+>
+> When you close this, VidFetch opens on YouTube home: a short list of where to go. Search YouTube,
+> the new videos from channels you follow, your channels, what you played lately, a web address, and
+> your downloads. Move with the arrow keys and press Enter.
+>
+> In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes
+> back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.
+>
+> Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) chooses video instead,
+> and whether VidFetch starts on home or on your downloads.
+>
+> F1 opens the guide, which takes you through it all step by step.
+
+The old one said Ctrl+F twice and explained Ctrl+N at length; home now does that work.
+
+### Questions
+
+**Q1.** After your test, shall I merge home into `main` and release it as 0.8.0-beta.1, with release notes
+for you to read first, as before?
+
+ANSWER:
+
+**Q2.** Home has six lines. Would you add anything, or take anything off? For example, a line for the
+queue when something is downloading, or for the categories of your downloads.
+
+ANSWER:
+
 ## Entry 9 — VidFetch is public; the release waits for you (2026-11-10)
 
 ### Done, with your permission (entry 8, Q1 and Q2)

@@ -132,4 +132,8 @@ Picture quality and Save captions in it.
 10. **The public release.** The repository was made public on 10 November 2026, with the user's
    permission (log entry 8, Q1), and its guide is online. Version 0.7.0-beta.1 is built as a draft
    release, published once the user approves `release-notes.md` (log entry 9, Q1).
-11. Proposed: a home list at the top of the YouTube window, opening at start (log entry 9, Q2).
+   Published 10 November 2026, as an ordinary release titled beta, so the "latest" links work.
+11. **YouTube home** (branch `m12-home`): a home list at the bottom of the YouTube window's lists,
+   opening at start; Ctrl+Y; Backspace in the main window opens it; an option to start on the
+   downloads. Built 10 November 2026; awaiting `test-milestone-9.txt`. Log entry 10. Released next
+   as 0.8.0-beta.1, with the guide, as the online guide follows `main`.

@@ -24,6 +24,8 @@ pub struct Config {
     /// A web address copied anywhere is offered for downloading as VidFetch
     /// comes to the front (log entry 4, Q3).
     pub offer_copied: bool,
+    /// VidFetch opens on YouTube home, not on the downloads (log entry 9, Q2).
+    pub start_home: bool,
     /// The category the list shows, and new downloads go into: None for all
     /// of them, with new downloads in Uncategorised.
     pub category: Option<String>,
@@ -94,6 +96,7 @@ impl Default for Config {
             play_next: false,
             cut_silence: false,
             offer_copied: false,
+            start_home: true,
             looked_for_newer: 0,
             category: None,
         }
@@ -180,6 +183,7 @@ impl Config {
                 "play the next one at the end" => cfg.play_next = yes,
                 "cut silences" => cfg.cut_silence = yes,
                 "offer copied web addresses" => cfg.offer_copied = yes,
+                "start in youtube home" => cfg.start_home = yes,
                 "category shown" if !value.is_empty() => cfg.category = Some(value.to_string()),
                 "looked for a newer version" => cfg.looked_for_newer = value.parse().unwrap_or(0),
                 _ => {}
@@ -201,6 +205,7 @@ impl Config {
              play the next one at the end = {}\r\n\
              cut silences = {}\r\n\
              offer copied web addresses = {}\r\n\
+             start in youtube home = {}\r\n\
              category shown = {}\r\n\
              looked for a newer version = {}\r\n",
             self.output_folder
@@ -215,6 +220,7 @@ impl Config {
             yn(self.play_next),
             yn(self.cut_silence),
             yn(self.offer_copied),
+            yn(self.start_home),
             self.category.as_deref().unwrap_or_default(),
             self.looked_for_newer,
         )
@@ -270,6 +276,7 @@ mod tests {
             play_next: true,
             cut_silence: true,
             offer_copied: true,
+            start_home: false,
             looked_for_newer: 0,
             category: Some("Talks".into()),
         };

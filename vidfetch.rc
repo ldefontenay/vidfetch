@@ -150,6 +150,8 @@ END
 #define IDM_PLAY_NEXT       2060
 #define IDM_CUT_SILENCE     2061
 #define IDM_OFFER_COPIED    2062
+#define IDM_HOME            2067
+#define IDM_START_HOME      2068
 #define IDM_HISTORY         2048
 #define IDM_CAPTIONS_TEXT   2049
 #define IDM_ADD             2023
@@ -237,6 +239,7 @@ BEGIN
 
     POPUP "&YouTube"
     BEGIN
+        MENUITEM "YouTube &home\tCtrl+Y", IDM_HOME
         MENUITEM "&Search YouTube...\tCtrl+F", IDM_SEARCH
         MENUITEM "&New videos from channels\tCtrl+L", IDM_NEW_VIDEOS
         MENUITEM "&Your channels\tCtrl+Shift+L", IDM_CHANNELS
@@ -276,6 +279,7 @@ BEGIN
         MENUITEM "Continuous &play", IDM_PLAY_NEXT
         MENUITEM "Cut si&lences when playing", IDM_CUT_SILENCE
         MENUITEM "Offer copied &web addresses", IDM_OFFER_COPIED
+        MENUITEM "Start in YouTube &home", IDM_START_HOME
     END
 
     POPUP "&Help"
@@ -310,13 +314,14 @@ BEGIN
 
     POPUP "&Go"
     BEGIN
+        MENUITEM "&Home\tCtrl+Y", IDM_HOME
         MENUITEM "&Search YouTube...\tCtrl+F", IDM_SEARCH
         MENUITEM "&New videos from channels\tCtrl+L", IDM_NEW_VIDEOS
         MENUITEM "&Your channels\tCtrl+Shift+L", IDM_CHANNELS
         MENUITEM "&Recently played\tCtrl+H", IDM_HISTORY
         MENUITEM SEPARATOR
         MENUITEM "&Back\tBackspace", IDM_BACK
-        MENUITEM "&Close window", IDM_CLOSE
+        MENUITEM "Your &downloads\tEscape", IDM_CLOSE
     END
 
     POPUP "&Help"

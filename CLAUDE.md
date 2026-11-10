@@ -16,11 +16,13 @@ newest entry at the top.
 
 Split off from a Video Scribe session on 2 November 2026; this repository is now worked on on its own.
 
-- Milestones 1 to 9 are on `main`, tested and pushed. Log entry 9 has the open questions.
+- Milestones 1 to 9 are on `main`, tested and pushed. YouTube home is on `m12-home`, awaiting
+  `test-milestone-9.txt`; log entry 10 has its questions.
 - The repository is **public** since 10 November 2026; the guide is at
-  https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is tagged and built as a **draft**
-  release; publish it (`gh release edit v0.7.0-beta.1 --draft=false --prerelease`) only once the user
-  approves `release-notes.md`. Never put private details in anything committed now.
+  https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is published as an ordinary
+  release titled beta (a pre-release would break the README's "latest" links). Never put private
+  details in anything committed now. Merging to `main` updates nothing online by itself, but the
+  guide workflow publishes `main`'s guide, so merge a feature only when releasing it.
 - `src/announce.rs` raises UI Automation notifications on a provider of its own, and uses a hidden
   live region when NVDA is running. `hush()` stops JAWS through its COM API for the quiet Play window.
 - Deno is optional, in `tools\deno`, fetched on request; yt-dlp starts it, not VidFetch.

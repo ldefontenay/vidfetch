@@ -94,6 +94,8 @@ const IDM_DELETE_CATEGORY: i32 = 2052;
 const IDM_PLAY_NEXT: i32 = 2060;
 const IDM_CUT_SILENCE: i32 = 2061;
 const IDM_OFFER_COPIED: i32 = 2062;
+const IDM_HOME: i32 = 2067;
+const IDM_START_HOME: i32 = 2068;
 const IDM_HISTORY: i32 = 2048;
 const IDM_CAPTIONS_TEXT: i32 = 2049;
 const IDM_ADD: i32 = 2023;
@@ -134,6 +136,8 @@ const WM_RESUME: u32 = WM_APP + 15;
 const WM_OFFER: u32 = WM_APP + 16;
 /// What the look for a newer version found: a boxed `(asked, answer)`.
 const WM_NEWER: u32 = WM_APP + 17;
+/// VidFetch has started, and what it says first is done: open YouTube home.
+const WM_HOME: u32 = WM_APP + 18;
 const IDM_IMPORT: i32 = 2063;
 const IDM_BACKUP: i32 = 2064;
 const IDM_DENO: i32 = 2065;
@@ -148,19 +152,14 @@ thread_local! {
 
 const WELCOME: &str = "Welcome to VidFetch, an accessible interface for YouTube, which can also \
 download from many other video sites.\n\n\
-Ctrl+F searches YouTube: Enter on a video listens to it, and Ctrl+D downloads it. Ctrl+L shows \
-what is new from the channels you follow, with no account needed.\n\n\
-To use an address instead, copy the address of a video or a playlist in your browser, with Alt+D then Ctrl+C, then press \
-Ctrl+N here: the address is already filled in, so Enter starts the download. Each download takes \
-its place in the list of downloads, where Enter plays it and the Applications key opens a menu of \
-what else can be done. A playlist gets a folder of its own: Enter on it shows its videos, and \
-Ctrl+U fetches only its new ones.\n\n\
-Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O), and the New download \
-window, choose video instead, and the picture quality. While one download runs, Ctrl+N adds the \
-next to a queue.\n\n\
-Ctrl+F searches YouTube: Enter on a video plays its sound straight away, and Ctrl+D downloads it. \
-Follow a channel from a video's context menu, and Ctrl+L shows what is new from your channels. \
-F1 opens the help.";
+When you close this, VidFetch opens on YouTube home: a short list of where to go. Search YouTube, \
+the new videos from channels you follow, your channels, what you played lately, a web address, \
+and your downloads. Move with the arrow keys and press Enter.\n\n\
+In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes \
+back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.\n\n\
+Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) chooses video instead, \
+and whether VidFetch starts on home or on your downloads.\n\n\
+F1 opens the guide, which takes you through it all step by step.";
 
 struct App {
     cfg: Config,
@@ -358,12 +357,25 @@ unsafe extern "system" fn dialog_proc(
             }
             if app(hwnd).is_some_and(|a| !a.resume.is_empty()) {
                 let _ = PostMessageW(Some(hwnd), WM_RESUME, WPARAM(0), LPARAM(0));
+            } else if app(hwnd).is_some_and(|a| !a.welcome) {
+                // Otherwise after the welcome, or after the queue is offered:
+                // a message box there would let it in underneath.
+                let _ = PostMessageW(Some(hwnd), WM_HOME, WPARAM(0), LPARAM(0));
             }
             0 // zero: we set the focus ourselves
         }
         WM_RESUME => {
             if let Some(app) = app(hwnd) {
                 resume(hwnd, app);
+            }
+            let _ = PostMessageW(Some(hwnd), WM_HOME, WPARAM(0), LPARAM(0));
+            1
+        }
+        WM_HOME => {
+            if let Some(app) = app(hwnd) {
+                if app.cfg.start_home && app.browse.is_none() && IsWindowEnabled(hwnd).as_bool() {
+                    online::home(hwnd, app);
+                }
             }
             1
         }
@@ -399,6 +411,7 @@ unsafe extern "system" fn dialog_proc(
                 app.cfg.save();
             }
             focus(hwnd, IDC_LIST);
+            let _ = PostMessageW(Some(hwnd), WM_HOME, WPARAM(0), LPARAM(0));
             1
         }
         WM_COMMAND => {
@@ -461,8 +474,8 @@ unsafe extern "system" fn dialog_proc(
             let Some(app) = app(hwnd) else { return -1 };
             if key == VK_DELETE.0 {
                 command(hwnd, app, IDM_DELETE);
-            } else if key == VK_BACK.0 && app.inside.is_some() {
-                back(hwnd, app);
+            } else if key == VK_BACK.0 {
+                command(hwnd, app, IDM_BACK);
             } else {
                 return -1;
             }
@@ -1838,6 +1851,7 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
     tick(IDM_PLAY_NEXT, cfg.play_next);
     tick(IDM_CUT_SILENCE, cfg.cut_silence);
     tick(IDM_OFFER_COPIED, cfg.offer_copied);
+    tick(IDM_START_HOME, cfg.start_home);
     let e = downloads::chosen(list(hwnd)).and_then(|i| app.entries.get(i));
     let file = e.is_some_and(|e| e.is_file());
     let playlist = e.is_some_and(|e| e.is_playlist());
@@ -1952,6 +1966,7 @@ fn shortcut(key: u16) -> Option<i32> {
         b'R' => Some(IDM_RELATED),
         b'K' => Some(IDM_COMMENTS),
         b'T' => Some(IDM_TRANSCRIPT),
+        b'Y' => Some(IDM_HOME),
         _ => None,
     }
 }
@@ -1967,6 +1982,19 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         return true;
     }
     let said = match id {
+        IDM_HOME => {
+            online::home(hwnd, app);
+            return true;
+        }
+        IDM_START_HOME => {
+            app.cfg.start_home = !app.cfg.start_home;
+            if app.cfg.start_home {
+                "VidFetch now opens on YouTube home.".to_string()
+            } else {
+                "VidFetch now opens on your downloads. Ctrl+Y or Backspace goes to YouTube home."
+                    .to_string()
+            }
+        }
         IDM_IMPORT => {
             import_channels(hwnd, app);
             return true;
@@ -2111,11 +2139,9 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             return true;
         }
         IDM_BACK => {
+            // From all the downloads, back is YouTube home (log entry 9, Q2).
             if !back(hwnd, app) {
-                say(
-                    hwnd,
-                    "The list already shows all downloads. Enter on a playlist shows its videos.",
-                );
+                online::home(hwnd, app);
             }
             return true;
         }
