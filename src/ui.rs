@@ -1819,13 +1819,27 @@ fn submenu(menu: HMENU, pos: i32) -> HMENU {
     unsafe { GetSubMenu(menu, pos) }
 }
 
-/// A menu is about to open: tick what is chosen, fill the lists of choices,
-/// and grey out what cannot apply now, as the user asked (milestone 4 test,
-/// section 1). The buttons are never greyed: they say why instead.
-fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
-    let bar = unsafe { GetMenu(hwnd) };
-    let options = submenu(bar, OPTIONS_MENU);
-    let cfg = &app.cfg;
+/// Whether `id` is one of the Options menu's, which the YouTube window
+/// shares (milestone 9 test, 3).
+fn is_option(id: i32) -> bool {
+    let in_list = |first: i32, len: usize| (first..first + len as i32).contains(&id);
+    [
+        IDM_NUMBER,
+        IDM_CAPTIONS,
+        IDM_PLAY_NEXT,
+        IDM_CUT_SILENCE,
+        IDM_OFFER_COPIED,
+        IDM_START_HOME,
+    ]
+    .contains(&id)
+        || in_list(IDM_FORMAT, FORMATS.len())
+        || in_list(IDM_QUALITY, QUALITIES.len())
+        || in_list(IDM_SPEED, SPEEDS.len())
+}
+
+/// The Options menu as `menu`, part of it, opens: `options` is the Options
+/// menu of whichever window it is in.
+fn fill_options(options: HMENU, cfg: &Config, menu: HMENU) {
     if menu == submenu(options, FORMAT_MENU) {
         let items: Vec<String> = FORMATS.iter().map(|f| f.1.to_string()).collect();
         let at = FORMATS.iter().position(|f| f.0 == cfg.format);
@@ -1852,6 +1866,15 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
     tick(IDM_CUT_SILENCE, cfg.cut_silence);
     tick(IDM_OFFER_COPIED, cfg.offer_copied);
     tick(IDM_START_HOME, cfg.start_home);
+}
+
+/// A menu is about to open: tick what is chosen, fill the lists of choices,
+/// and grey out what cannot apply now, as the user asked (milestone 4 test,
+/// section 1). The buttons are never greyed: they say why instead.
+fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
+    let bar = unsafe { GetMenu(hwnd) };
+    fill_options(submenu(bar, OPTIONS_MENU), &app.cfg, menu);
+    let cfg = &app.cfg;
     let e = downloads::chosen(list(hwnd)).and_then(|i| app.entries.get(i));
     let file = e.is_some_and(|e| e.is_file());
     let playlist = e.is_some_and(|e| e.is_playlist());
@@ -1865,7 +1888,6 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
     };
     enable(IDM_OPEN, e.is_some());
     enable(IDM_EXTERNAL, e.is_some());
-    enable(IDM_BACK, app.inside.is_some());
     enable(IDM_UPDATE, playlist || app.inside.is_some());
     enable(IDM_DESCRIBE, video);
     enable(IDM_RELATED, video);

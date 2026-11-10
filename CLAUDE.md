@@ -16,8 +16,8 @@ newest entry at the top.
 
 Split off from a Video Scribe session on 2 November 2026; this repository is now worked on on its own.
 
-- Milestones 1 to 9 are on `main`, tested and pushed. YouTube home is on `m12-home`, awaiting
-  `test-milestone-9.txt`; log entry 10 has its questions.
+- Milestones 1 to 9 are on `main`, tested and pushed. YouTube home and the milestone 9 notes are
+  on `m12-home`, as 0.8.0-beta.1, awaiting `test-milestone-10.txt`; log entry 11 has its questions.
 - The repository is **public** since 10 November 2026; the guide is at
   https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is published as an ordinary
   release titled beta (a pre-release would break the README's "latest" links). Never put private

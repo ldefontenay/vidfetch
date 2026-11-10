@@ -135,5 +135,7 @@ Picture quality and Save captions in it.
    Published 10 November 2026, as an ordinary release titled beta, so the "latest" links work.
 11. **YouTube home** (branch `m12-home`): a home list at the bottom of the YouTube window's lists,
    opening at start; Ctrl+Y; Backspace in the main window opens it; an option to start on the
-   downloads. Built 10 November 2026; awaiting `test-milestone-9.txt`. Log entry 10. Released next
-   as 0.8.0-beta.1, with the guide, as the online guide follows `main`.
+   downloads. Built 10 November 2026; tested by the user (`test-milestone-9.txt`). Then the user's
+   notes: "YouTube Home Menu", the Options menu in the YouTube window, the Play window no longer
+   waiting on the network as a sound starts; awaiting `test-milestone-10.txt`. Log entry 11.
+   Version 0.8.0-beta.1, released once the user approves `release-notes.md`.

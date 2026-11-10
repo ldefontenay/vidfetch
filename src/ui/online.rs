@@ -118,9 +118,9 @@ fn home_rows(app: &App) -> Vec<Row> {
         Row::Home(
             Place::Downloads,
             if downloads == 0 {
-                "Your downloads: none yet".into()
+                "Your downloads, in the main window: none yet".into()
             } else {
-                format!("Your downloads: {downloads}")
+                format!("Your downloads, in the main window: {downloads}")
             },
         ),
     ]
@@ -321,7 +321,7 @@ fn label(o: &Online) -> String {
             plain(&p.title)
         ),
         Shows::History => "&What you played lately, newest first:".into(),
-        Shows::Home => "YouTube home, &where to go:".into(),
+        Shows::Home => "YouTube Home Menu:".into(),
     }
 }
 
@@ -441,6 +441,12 @@ fn run(b: HWND) {
             return;
         }
         let ours = msg.hwnd == b || unsafe { IsChild(b, msg.hwnd) }.as_bool();
+        // Alt+W is the list's letter in every list, and YouTube Home Menu's
+        // name has no W to carry it.
+        if ours && msg.message == WM_SYSKEYDOWN && msg.wParam.0 == b'W' as usize {
+            focus(b, IDC_LIST);
+            continue;
+        }
         if ours && msg.message == WM_KEYDOWN {
             if let Some(id) = shortcut(msg.wParam.0 as u16) {
                 unsafe {
@@ -2333,6 +2339,15 @@ fn follows(app: &App, c: &Channel) -> bool {
 
 /// A command in the YouTube window. False for what it does not know.
 fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
+    if super::is_option(id) {
+        // The main window keeps the options; what it says is said here.
+        let main = main_of(hwnd, app);
+        HUSH.with(|h| h.set(true));
+        super::command(main, app, id);
+        HUSH.with(|h| h.set(false));
+        say(hwnd, &get_text(main, IDC_STATUS));
+        return true;
+    }
     let row = chosen_row(hwnd, app);
     let r = row.as_ref().map(|(_, r)| r);
     match id {
@@ -2502,6 +2517,8 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 /// Greys out what cannot apply to the row chosen, as the user asked
 /// (milestone 4 test, section 1); the buttons stay as they are.
 fn init_menu(hwnd: HWND, app: &App, menu: HMENU) {
+    // The Options menu is the third, after Video and Go.
+    super::fill_options(super::submenu(unsafe { GetMenu(hwnd) }, 2), &app.cfg, menu);
     let row = chosen_row(hwnd, app).map(|(_, r)| r);
     let r = row.as_ref();
     let video = r.and_then(Row::video);

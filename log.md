@@ -2,6 +2,70 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 11 — Your milestone 9 notes, and 0.8.0-beta.1 ready to release (2026-11-10)
+
+Everything is on the branch `m12-home`, with the version now 0.8.0-beta.1. Nothing is merged, pushed
+or released yet: the online guide follows `main`, so merging would publish the new guide before the
+program. The test is `test-milestone-10.txt`, a short one. The new release notes are in
+`release-notes.md` (Q1).
+
+### The sporadic sound and JAWS going quiet
+
+I looked through the player, and found one real fault. It is the likely cause of JAWS going quiet,
+but I am less sure about the sound.
+
+- **Found and fixed: the window froze as each sound started.** When a video's sound was found, the Play
+  window opened it over the internet while making everything else wait, including JAWS. JAWS waits for the window
+  it is reading, so it went silent. I measured it: the window did not answer for just over a second.
+  On a slow moment of YouTube's, it could be much longer. That now happens behind the scenes. Over a
+  minute of streaming, the window answered within 17 thousandths of a second every time.
+- **Checked and found sound: everything else.** The player keeps a full second of sound queued ahead,
+  through the ordinary Windows sound output, and used little of the computer's effort while playing.
+  The step that hushes JAWS as the Play window opens stops after its four tries, so it cannot keep
+  silencing JAWS.
+- **Not explained: sound breaking up for a long time.** If YouTube itself sends the sound slowly, the
+  second queued ahead runs out, and the sound breaks up. Nothing in VidFetch could prevent that, apart from
+  fetching the whole sound first, which is slower to start. My scratch tests played silently, so I could not
+  hear it. Section 2 of the test asks you to note the circumstances if it happens again.
+
+### Your other notes
+
+- **"Where to go" is replaced:** the list is now called "YouTube Home Menu". Alt+W still moves to
+  it, as in every other list, though JAWS will no longer announce Alt+W for this list, as the name has no W.
+- **The guide now says plainly that YouTube home is not the main window,** in "Words you will meet"
+  and in "The YouTube window".
+- **The Back item in the main window's Download menu** was still greyed out at the top level, though
+  Backspace there now opens home. It is enabled now.
+
+### The menus in the YouTube window: my thinking
+
+You were right that it can confuse. I thought about calling the window "YouTube shortcuts", as you
+suggested. But the confusion is less about the name than about two things: some menus are missing, and nothing says
+where they went. So I did three things instead:
+
+1. **The YouTube window now has the Options menu**, the same as the main window's. Its choices
+   matter while you browse: sound or video before Ctrl+D, the playing speed, and the rest. Each choice
+   is said there, and saved.
+2. **The way out says where it leads.** The last line of home is now "Your downloads, in the main
+   window: 41", and the Go menu's last item is "Your downloads, in the main window".
+3. **The guide says so too.** The YouTube window has the menus that apply to it, Video, Go, Options and Help,
+   and Escape goes to the main window for the rest.
+
+The File and Category menus stay in the main window. Their contents, such as the output folder, import and
+categories, are about your downloads. If you would still like the window renamed, it is one line to change (Q2).
+
+### Questions
+
+**Q1.** Are the new release notes in `release-notes.md` right? When you say yes, I merge this branch into
+`main`, tag 0.8.0-beta.1, publish the release with these notes, and the guide online updates with it.
+
+ANSWER:
+
+**Q2.** With the Options menu added and the way out named, is the YouTube window clear enough now, or
+would you still like it renamed?
+
+ANSWER:
+
 ## Entry 10 — Released, and YouTube home (2026-11-10)
 
 ### The release is out

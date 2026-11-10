@@ -321,7 +321,29 @@ BEGIN
         MENUITEM "&Recently played\tCtrl+H", IDM_HISTORY
         MENUITEM SEPARATOR
         MENUITEM "&Back\tBackspace", IDM_BACK
-        MENUITEM "Your &downloads\tEscape", IDM_CLOSE
+        MENUITEM "Your &downloads, in the main window\tEscape", IDM_CLOSE
+    END
+
+    POPUP "&Options"
+    BEGIN
+        POPUP "&Download as"
+        BEGIN
+            MENUITEM "-", 2100
+        END
+        POPUP "Picture &quality"
+        BEGIN
+            MENUITEM "-", 2200
+        END
+        MENUITEM "&Number playlist files in order", IDM_NUMBER
+        MENUITEM "Save &captions file", IDM_CAPTIONS
+        POPUP "Playing &speed"
+        BEGIN
+            MENUITEM "-", 2300
+        END
+        MENUITEM "Continuous &play", IDM_PLAY_NEXT
+        MENUITEM "Cut si&lences when playing", IDM_CUT_SILENCE
+        MENUITEM "Offer copied &web addresses", IDM_OFFER_COPIED
+        MENUITEM "Start in YouTube &home", IDM_START_HOME
     END
 
     POPUP "&Help"
