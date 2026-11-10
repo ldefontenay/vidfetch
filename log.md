@@ -78,12 +78,12 @@ The old one said Ctrl+F twice and explained Ctrl+N at length; home now does that
 **Q1.** After your test, shall I merge home into `main` and release it as 0.8.0-beta.1, with release notes
 for you to read first, as before?
 
-ANSWER:
+ANSWER: Yes.
 
 **Q2.** Home has six lines. Would you add anything, or take anything off? For example, a line for the
 queue when something is downloading, or for the categories of your downloads.
 
-ANSWER:
+ANSWER: No, good for now.
 
 ## Entry 9 — VidFetch is public; the release waits for you (2026-11-10)
 
