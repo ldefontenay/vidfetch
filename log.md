@@ -2,6 +2,73 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 12 — What foo_ytpyp does, and what VidFetch could take from it (2026-11-27)
+
+You asked me to look at aman's Mastodon post about foo_ytpyp, a YouTube component for foobar2000. I
+read its code and that of its Rust library, lib_YTPYP (both MIT, so we may borrow, with a credit), and
+tried its method against YouTube myself. Nothing in VidFetch has changed.
+
+### What it does
+
+- **Search, playlists, channels and mixes:** it asks YouTube's own web API directly. VidFetch already
+  does exactly this, since milestone 3 (`youtube.rs`), so there is nothing new for us there.
+- **The sound:** this is the new part. It asks YouTube for the video the way YouTube's own apps do (the
+  Apple Vision Pro app, then the iPhone app, then the Android VR headset app). YouTube gives those apps
+  plain, ready-to-use addresses for the sound. No JavaScript runs, nothing is unscrambled, and yt-dlp is
+  not needed. VidFetch asks yt-dlp for this address instead, which takes about 15 seconds.
+- **Playing:** it reads the sound in pieces of 1 MB, asking for each piece by position, instead of
+  fetching the file in one long stream. That is why its seeking is instant.
+- **Small touches:** it prefers the original voice over YouTube's AI-dubbed tracks; it gets a fresh
+  address when the old one expires after a long pause; and it retries when the connection drops.
+
+### What I measured today
+
+I asked once, as the Android VR app, for a public music video.
+
+- **YouTube answered in under half a second**, with plain addresses for all 26 of its formats,
+  including the M4A sound VidFetch uses. yt-dlp takes about 15 seconds for the same answer.
+- **The whole sound in one stream, as VidFetch's player now reads it, was held back hard by YouTube:**
+  3.4 MB took 107 seconds, for a song that lasts 3 minutes 33. That is barely twice as fast as it plays.
+- **The same address asked for 1 MB at a time:** one piece from the middle came in 0.7 seconds.
+
+The second point matters. VidFetch hands the address to Windows (Media Foundation), which reads it as
+one long stream. If YouTube holds that stream back the same way, any slow moment leaves almost nothing
+in reserve, so the sound breaks up. That would explain the sound breaking up you reported in entry 11.
+It would also explain the 17 seconds it took to jump 5 minutes ahead (entry 3). I have not proved this:
+I measured with a test tool, not with VidFetch's player, and yt-dlp's address may behave a little
+differently from the Android VR app's.
+
+### What I suggest (Q1, Q2)
+
+A milestone of its own, with two parts:
+
+1. **Listening gets its address straight from YouTube**, in about half a second, trying the app
+   clients in turn. If all of them fail, it falls back to yt-dlp, as search already does. The
+   15-second wait before a video plays would become a second or two.
+2. **The player reads the sound in 1 MB pieces** through WinHTTP, which VidFetch already uses, handing
+   each piece to Media Foundation as if it were a file. Seeking should then take about a second, and
+   the sound would no longer depend on one long stream that YouTube holds back. When an address expires,
+   it gets a fresh one and carries on from the same place.
+
+Both fit our rules: no new program (one fewer start of yt-dlp, in fact), no new crate, and no FFmpeg.
+I would start with part 2 against yt-dlp's address, which would show whether the pieces cure the
+breaking up on their own.
+
+**The honest cost:** this way works only while YouTube keeps giving those apps plain addresses. When it
+stops, VidFetch needs a new version, where yt-dlp updates itself. The fallback to yt-dlp means
+listening would become slow again then, not broken.
+
+**Downloads stay with yt-dlp**, in my view. Downloads are not in a hurry. yt-dlp also handles the other
+sites, captions, and YouTube's changes, and a download starting a few seconds later costs nothing.
+
+**Q1.** Shall I plan this as the next milestone, after 0.8.0 is released: the address straight from
+YouTube with yt-dlp as the fallback, and the player reading in pieces?
+ANSWER:
+
+**Q2.** Shall listening also choose the original voice over YouTube's AI-dubbed tracks, where a video
+has both? I would do the same for downloads, through yt-dlp's choice of format.
+ANSWER:
+
 ## Entry 11 — Your milestone 9 notes, and 0.8.0-beta.1 ready to release (2026-11-10)
 
 Everything is on the branch `m12-home`, with the version now 0.8.0-beta.1. Nothing is merged, pushed
