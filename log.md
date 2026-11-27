@@ -64,11 +64,11 @@ sites, captions, and YouTube's changes, and a download starting a few seconds la
 **Q1.** Shall I plan this as the next milestone, after 0.8.0 is released: the address straight from
 YouTube with yt-dlp as the fallback, and the player reading in pieces?
 ANSWER:
-
+Do it asap, I won't make the release public until this is tested.
 **Q2.** Shall listening also choose the original voice over YouTube's AI-dubbed tracks, where a video
 has both? I would do the same for downloads, through yt-dlp's choice of format.
 ANSWER:
-
+Yes, unless there is any good reason not to do so.
 ## Entry 11 — Your milestone 9 notes, and 0.8.0-beta.1 ready to release (2026-11-10)
 
 Everything is on the branch `m12-home`, with the version now 0.8.0-beta.1. Nothing is merged, pushed

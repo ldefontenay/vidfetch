@@ -14,29 +14,29 @@ Section 1 - the name and the menus
 
 1.1  Start VidFetch. Does JAWS now say "YouTube Home Menu"? Press Tab, then Alt+W. Are you back
      in the list?
-ANSWER:
+ANSWER: Yes
 
 1.2  Press Alt and arrow through the menu bar. Is there now an Options menu, after Video and Go?
      Choose Download as, Video. Is it said? Then choose sound again, if you prefer it.
-ANSWER:
+ANSWER: Yes
 
 1.3  Open the Go menu. Does its last item say "Your downloads, in the main window"? Does the last
      line of home say the same?
-ANSWER:
+ANSWER: Yes
 
 ANYTHING ODD:
-
+No.
 
 Section 2 - listening
 ---------------------
 
 2.1  Search, and play several videos one after another: Enter, then Page Down a few times. Does JAWS
      stay responsive as each one starts? Does the sound stay smooth?
-ANSWER:
+ANSWER: Yes, pretty good. It will be interesting to see if the new method to be implemented improves this even more.
 
 2.2  If the sound becomes sporadic again, please note what else was happening: a download running,
      another program busy, the video's length, and whether it was a download or a video from YouTube.
-ANYTHING ODD:
+ANYTHING ODD: No.
 
 
 Section 3 - the guide
@@ -44,6 +44,7 @@ Section 3 - the guide
 
 3.1  Press F1, and read "Words you will meet". Does it now make clear that YouTube home is not the
      main window?
-ANSWER:
+ANSWER: Yes, its dense, but quite clear. I'll go through the guide with a fine-toothed comb eventually for aesthetics.
 
 ANYTHING ODD:
+No.
