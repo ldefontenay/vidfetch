@@ -2,6 +2,94 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 14 — Your milestone 11 results, and your three questions (2026-11-28)
+
+Every section of `test-milestone-11.txt` passed, apart from the long pause (section 5), which you will
+try later. Thank you for the kind words.
+
+### Your question 1: downloading the new way, with yt-dlp as the backup
+
+It could be done, but **I would not do it for now**. The gain is smaller than it looks, and the cost
+is real.
+
+- **The extra step stays either way.** "Taking out the sound" is not caused by yt-dlp. YouTube's
+  sound file comes cut into parts for streaming, as I found for jumping. Windows cannot tag such a
+  file, and some players cannot wind through it, so VidFetch copies it into an ordinary M4A. Getting
+  the file directly would bring the same cut-up file. The copy is quick, as nothing is re-encoded.
+- **The gain is a few seconds for each download.** yt-dlp itself downloads quickly, in pieces as the
+  player now does. What would be saved is the time it takes yt-dlp to start and ask YouTube, about 5
+  to 15 seconds for each video. A download runs in the background, so you rarely wait for it.
+- **The cost:**
+  - A second way of downloading to keep working: video quality, Windows' picture formats,
+    captions, playlists.
+  - When YouTube breaks the direct way, listening and downloading would both fall back at once.
+  - yt-dlp would still be needed for every other site, for captions and as the backup.
+
+**What I suggest instead:** keep downloads on yt-dlp. Revisit the idea if yt-dlp ever becomes
+unreliable or slow for YouTube. Your answer to Q1 decides it.
+
+### Your question 2: keeping up with YouTube, and updating from the Help menu
+
+- **The check-up is written:** `MAINTAINING-YOUTUBE.md`. Listening, search and channels now depend on
+  the direct way, so this is worth having whatever you decide about downloads. Ask me to "go through
+  MAINTAINING-YOUTUBE.md", say once a month, or whenever something seems slow or broken. It runs the
+  live tests, finds which part broke, and says where the fix usually lies. It ends with a log entry
+  and asks before releasing.
+- **A new live test goes with it.** It checks each of YouTube's apps on its own, as otherwise one app
+  covers for another that has died. Today: the Vision Pro app works; the Android VR app works for
+  one test video and is refused for the other.
+- **Updating from the Help menu (Q2).** Help, Check for a newer version, now tells you and opens the
+  release page; that is what you asked for in entry 6. It could install the update instead:
+  1. It downloads the new vidfetch.exe from the GitHub release.
+  2. It checks the file against the checksum GitHub publishes, as it already does for yt-dlp.
+  3. It moves the running program aside, puts the new one in its place, and offers to restart.
+  4. Your settings, channels and downloads are untouched, as they live elsewhere.
+
+  One rule is in the way: "Nothing starts a second process except yt-dlp.exe." Restarting means
+  VidFetch starting itself again, once. I would allow that one exception, with your agreement. Without
+  it, VidFetch would say "Updated: close VidFetch and start it again", which also works.
+
+### Your question 3: YouTube links opening in VidFetch
+
+Windows makes this harder than it sounds. A program cannot claim just YouTube's links. Windows sends
+every web link to the default browser. Links clicked inside the browser never leave it at all. The
+"app links" that make a site's links open in its app need the site, here YouTube, to vouch for the
+app. So the ways open to us are:
+
+- **(a) Copy a link, VidFetch plays it.** A setting, "Play YouTube links I copy". When you copy a
+  YouTube link anywhere, VidFetch plays it straight away, in the background, without coming to the
+  front. Unticked, it stays as it is now: "Offer copied web addresses", which asks when you come back
+  to VidFetch. This works in every program, with JAWS's own "copy link" too, and needs nothing
+  registered with Windows. **This is my suggestion.**
+- **(b) A key from anywhere,** such as Ctrl+Alt+Y, which plays the copied link. Simpler than (a)
+  for people who copy links for other reasons, as nothing happens until you press it. It could
+  come with (a), or be offered instead of it.
+- **(c) VidFetch as your default browser.** It would play YouTube links itself, and pass every other
+  link on to your real browser. You would choose it in Windows' Settings, Default apps, for links.
+  This catches links clicked in email, in Mastodon apps and in documents, but not in the browser
+  itself. The risk: if VidFetch has a fault, every link on the computer is affected. I would not
+  suggest it.
+
+Each of these needs a setting that can be turned off.
+
+### Questions
+
+**Q1.** Keep downloads on yt-dlp, as I suggest, or try direct downloads anyway?
+ANSWER:
+
+**Q2.** Shall Help, Check for a newer version, install the update itself, and may VidFetch restart
+itself afterwards (the one exception to the rule), or should it ask you to restart it?
+ANSWER:
+
+**Q3.** For YouTube links: (a) copy and it plays, (b) a key from anywhere, both, or (c)?
+ANSWER:
+
+**Q4.** Release 0.8.0-beta.1 now, as it is, with these questions for the next version? That means
+merging `m13-stream` into `main`, publishing the release with `release-notes.md`, and the online
+guide updating with it. Entry 11's Q1 asked whether the release notes are right; they now include
+the new listening.
+ANSWER:
+
 ## Entry 13 — Listening straight from YouTube, done (2026-11-28)
 
 Your answers to entry 12 said to do it now, and to choose the original voice. It is done, on a new

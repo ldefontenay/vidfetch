@@ -1387,6 +1387,39 @@ mod tests {
         assert_eq!(d.date, "2014-11-10");
     }
 
+    /// Each of YouTube's apps on its own, as the others hide one that fails:
+    /// does it give a sound, and does that sound go on past its first piece
+    /// (the iPhone app's stopped after 1 MB)? A check-up, MAINTAINING-YOUTUBE.md.
+    /// `cargo test each_app -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn each_app_gives_a_sound_that_goes_on() {
+        let stop = AtomicBool::new(false);
+        let mut working = 0;
+        for id in ["dQw4w9WgXcQ", "aqz-KE-bpKQ"] {
+            for app in &APPS {
+                let r = sound_as(app, id, &stop).and_then(|url| {
+                    let (host, path) = url
+                        .strip_prefix("https://")
+                        .and_then(|r| r.split_once('/'))
+                        .ok_or("not an address")?;
+                    let pieces = net::Pieces::open(host)?;
+                    pieces
+                        .get(&format!("/{path}"), 1 << 21, (1 << 21) + 9999)
+                        .map_err(|e| format!("the third megabyte: {e:?}"))
+                });
+                match r {
+                    Ok(_) => {
+                        working += 1;
+                        println!("{id} as the {} app: works", app.name);
+                    }
+                    Err(e) => println!("{id} as the {} app: FAILS: {e}", app.name),
+                }
+            }
+        }
+        assert!(working > 0, "no app works: listening falls back to yt-dlp");
+    }
+
     /// Needs the network: `cargo test live_youtube -- --ignored --nocapture`.
     #[test]
     #[ignore]
