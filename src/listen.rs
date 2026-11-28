@@ -323,8 +323,8 @@ fn start(hwnd: HWND, s: &mut State) {
 /// reading is stopped, a few times as it may start late; then, if the sound
 /// is still being found, "Please wait", the only thing said.
 ///
-/// Opened behind another program, for a link copied there (log entry 14,
-/// Q3a), it stays quiet: JAWS is reading that program, not this window.
+/// Opened behind another program, if VidFetch could not take the front, it
+/// stays quiet: JAWS is reading that program, not this window.
 fn hush_opening(hwnd: HWND, s: &mut State) {
     let in_front = unsafe { GetForegroundWindow() } == hwnd;
     if in_front {

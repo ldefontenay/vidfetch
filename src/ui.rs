@@ -884,8 +884,8 @@ fn youtube_on_clipboard(video: bool) -> Option<String> {
 }
 
 /// Something was copied, in any program: a YouTube video's link plays at
-/// once, behind that program, if Play YouTube links I copy is on (log entry
-/// 14, Q3a).
+/// once, in front, if Play YouTube links I copy is on (log entry 14, Q3a;
+/// in front, not behind, from the milestone 12 test, section 4).
 fn link_copied(hwnd: HWND, app: &mut App) {
     if !app.cfg.play_copied || ours_in_front() {
         return;
@@ -899,13 +899,17 @@ fn link_copied(hwnd: HWND, app: &mut App) {
     };
     // Played, so not offered again as VidFetch comes to the front.
     app.clip_seen = seq;
+    come_forward(hwnd, app);
     play_link(hwnd, app, url);
 }
 
-/// The hotkey, from any program: VidFetch comes to the front and plays the
-/// YouTube link on the clipboard (log entry 14, Q3b). A hotkey's press lets
-/// VidFetch take the front.
-fn hotkey_pressed(hwnd: HWND, app: &mut App) {
+/// VidFetch comes to the front, restored if minimised: the Play window if
+/// open, else the YouTube window, else the main one. Returns that window.
+/// A hotkey's press gives the right to take the front; a copy does not, so
+/// for a moment VidFetch shares the input of the program in front, which
+/// Windows then allows.
+fn come_forward(hwnd: HWND, app: &App) -> HWND {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
     unsafe {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
@@ -914,7 +918,27 @@ fn hotkey_pressed(hwnd: HWND, app: &mut App) {
     let front = listen::window().or(app.browse).unwrap_or(hwnd);
     unsafe {
         let _ = SetForegroundWindow(front);
+        let other = GetForegroundWindow();
+        if other != front {
+            let theirs = GetWindowThreadProcessId(other, None);
+            let ours = GetCurrentThreadId();
+            if theirs != 0 && theirs != ours {
+                let joined = AttachThreadInput(ours, theirs, true).as_bool();
+                let _ = BringWindowToTop(front);
+                let _ = SetForegroundWindow(front);
+                if joined {
+                    let _ = AttachThreadInput(ours, theirs, false);
+                }
+            }
+        }
     }
+    front
+}
+
+/// The hotkey, from any program: VidFetch comes to the front and plays the
+/// YouTube link on the clipboard (log entry 14, Q3b).
+fn hotkey_pressed(hwnd: HWND, app: &mut App) {
+    let front = come_forward(hwnd, app);
     match youtube_on_clipboard(false) {
         Some(url) => {
             app.clip_seen =
@@ -2440,7 +2464,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             app.cfg.play_copied = !app.cfg.play_copied;
             if app.cfg.play_copied {
                 "When you copy a YouTube video's link in any program, VidFetch now plays it at \
-                 once, behind that program. Alt+Tab to VidFetch reaches the Play window."
+                 once, in the Play window, in front."
                     .to_string()
             } else {
                 "Copying a YouTube link no longer plays it.".to_string()

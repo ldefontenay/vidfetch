@@ -2,6 +2,36 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 16 — Your milestone 12 results, the Overcast guide, and the release (2026-11-28)
+
+Every section of `test-milestone-12.txt` passed, except that the guide had no "YouTube links from
+other programs" section. That was my mistake. I added the section two minutes after building the
+copy you tested, so the guide inside that copy was the old one. The section itself was fine all
+along. I checked that nothing else was missed: everything else you tested was in that copy. The
+new build has the section, and I made sure of it before building the release.
+
+**The player now comes to the front** when you copy a YouTube link with Play YouTube links I copy
+on, as you preferred in section 4. It now behaves as the hotkey does, without the key. Windows lets a
+program take the front when its hotkey is pressed, but not when something is copied. So VidFetch
+borrows, for a moment, the input of the program in front, which is the usual way to come forward.
+I checked it: with Notepad in front, a copied link brought "Playing Me at the zoo - VidFetch" to the
+front within four seconds. You have not yet tried it by ear. The menu's message, the guide and the
+release notes now say it comes to the front.
+
+**The Overcast guide**, as you asked, is a separate file, as it is not about VidFetch alone:
+`C:\Users\ldefo\Documents\Putting your own audio into Overcast.txt`. It covers finding the files,
+uploading them at overcast.fm/uploads with the Windows Open window, where they appear on the phone,
+and keeping space free. I wrote it from Overcast's published descriptions, not by using the page,
+so the button names may differ; its last section says so. Uploads were reported in 2025 as 10 GB in
+all, 1 GB a file. If you would like VidFetch to help more, for instance a command that opens a
+category's folder ready for uploading, say so after you have tried it.
+
+**The release:** as you agreed (entry 15, Q2), 0.8.0-beta.1 is merged into `main` and published,
+with `release-notes.md` and the online guide. Its draft is built by GitHub, which also publishes the
+checksum that Help, Check for a newer version checks. Your copy of 0.7.0-beta.1 does not install
+updates, so get this one from the release page once by hand. Every later update can come from the
+Help menu.
+
 ## Entry 15 — YouTube links from other programs, updating from Help, and your podcast idea (2026-11-28)
 
 Your answers to entry 14 are all built, on a new branch, `m14-links`, built on `m13-stream`. They
@@ -93,12 +123,12 @@ milestone of its own after the release.
 
 **Q1.** Do you have Overcast Premium, or would you consider it, for its Uploads? Or would you rather
 have a real feed, through cloud storage (b)?
-ANSWER:
+ANSWER: I have Overcast premium, so would want to try A first. Please outline the workflow in a separate little guide, as it sounds like this isn't specific to VidFetch.
 
 **Q2.** Once section 5 of the test passes, release 0.8.0-beta.1, with all of milestones 10 to 12?
 That means merging into `main`, publishing the release with `release-notes.md`, and the online guide
 updating with it.
-ANSWER:
+ANSWER: Yes please.
 
 ## Entry 14 — Your milestone 11 results, and your three questions (2026-11-28)
 

@@ -16,8 +16,7 @@ newest entry at the top.
 
 Split off from a Video Scribe session on 2 November 2026; this repository is now worked on on its own.
 
-- Milestones 1 to 9 are on `main`, tested and pushed. YouTube home and the milestone 9 notes are
-  on `m12-home`, as 0.8.0-beta.1, awaiting `test-milestone-10.txt`; log entry 11 has its questions.
+- Everything up to `m14-links` is on `main`, tested, and released as 0.8.0-beta.1 (28 November 2026).
 - The repository is **public** since 10 November 2026; the guide is at
   https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is published as an ordinary
   release titled beta (a pre-release would break the README's "latest" links). Never put private
@@ -40,9 +39,9 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
 - Listening gets YouTube's sound address itself (`youtube::sound`, as the Vision Pro then Android VR
   app; the iPhone app's addresses stop after 1 MB) with yt-dlp as the fallback, and `src/stream.rs`
   reads googlevideo sound in 1 MB pieces as an IStream for Media Foundation, jumping by the file's
-  `sidx` index. On `m13-stream`, awaiting `test-milestone-11.txt` (log entry 13).
-- `m14-links`: Options, Play YouTube links I copy (clipboard listener, plays behind the program in
-  front); a global hotkey, Ctrl+Win+Y by default, typed as words (`hotkey.rs`, from StableSound;
+  `sidx` index.
+- `m14-links`: Options, Play YouTube links I copy (clipboard listener, comes to the front and
+  plays); a global hotkey, Ctrl+Win+Y by default, typed as words (`hotkey.rs`, from StableSound;
   `hotkeybox.rs`); Help, Check for a newer version installs the update, checked by GitHub's SHA-256;
   only one VidFetch runs (a named mutex). `VF_PROBE=hotkey` opens the hotkey window at start, for the
   probe. MAINTAINING-YOUTUBE.md is the YouTube check-up.
