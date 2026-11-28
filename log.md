@@ -75,20 +75,23 @@ Each of these needs a setting that can be turned off.
 ### Questions
 
 **Q1.** Keep downloads on yt-dlp, as I suggest, or try direct downloads anyway?
-ANSWER:
+ANSWER: Keep on YT-DLP.
 
 **Q2.** Shall Help, Check for a newer version, install the update itself, and may VidFetch restart
 itself afterwards (the one exception to the rule), or should it ask you to restart it?
-ANSWER:
+ANSWER: Make an exception to the rule.
 
 **Q3.** For YouTube links: (a) copy and it plays, (b) a key from anywhere, both, or (c)?
-ANSWER:
+ANSWER: Both A and B, with A as a toggle and hotkey for B configurable. You can see my StableSound project for how we implemented configurable hotkeys accessibly.
 
 **Q4.** Release 0.8.0-beta.1 now, as it is, with these questions for the next version? That means
 merging `m13-stream` into `main`, publishing the release with `release-notes.md`, and the online
 guide updating with it. Entry 11's Q1 asked whether the release notes are right; they now include
 the new listening.
-ANSWER:
+ANSWER: Implement these features prior to release.
+
+### Question from me:
+How possible would it be to transfer downloaded audio to my phone using a podcast feed? That would make it very nice to listen to documentaries on the go. I'm imagining a feature where I could subscribe to a podcast feed on my phone's podcast app, currently Overcast, and have VidFetch serve the feed. A feed could be assigned to a category, e.g. Documentaries. What do you think?
 
 ## Entry 13 — Listening straight from YouTube, done (2026-11-28)
 
