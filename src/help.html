@@ -49,7 +49,10 @@ what goes wrong.</p>
   <li><a href="#t7">Tutorial 7: Bring in your YouTube subscriptions</a></li>
   <li><a href="#t8">Tutorial 8: Listen to an address from your browser or another site</a></li>
   </ul></li>
-<li><a href="#reference">Part 3: Everything in detail</a></li>
+<li><a href="#reference">Part 3: Everything in detail</a>
+  <ul>
+  <li><a href="#links">YouTube links from other programs</a></li>
+  </ul></li>
 <li><a href="#trouble">Troubleshooting</a></li>
 <li><a href="#keys">Quick reference: the keys</a></li>
 <li><a href="#credits">Credits and licence</a></li>
@@ -82,9 +85,13 @@ tested with JAWS, NVDA and Narrator.</p>
 
 <h2 id="words">Words you will meet</h2>
 <ul>
-<li><strong>The main window</strong> lists your downloads.</li>
-<li><strong>The YouTube window</strong> opens in front of it, and lists what you searched for, or a
+<li><strong>YouTube home</strong> is where VidFetch opens: a short list of where to go, one line
+each.</li>
+<li><strong>The YouTube window</strong> holds YouTube home, and lists what you searched for, or a
 channel, or a playlist, one list at a time.</li>
+<li><strong>The main window</strong> lists your downloads. It waits behind the YouTube window.
+YouTube home is not the main window: <kbd>Escape</kbd> takes you from home, or from any list in the
+YouTube window, to the main window, which has all the menus, such as File and Category.</li>
 <li><strong>The Play window</strong> is where sound plays.</li>
 <li><strong>Listening</strong> plays a video's sound straight from YouTube and saves nothing.
 <strong>Downloading</strong> saves it on your computer.</li>
@@ -107,14 +114,16 @@ protected your PC". Choose More info, then Run anyway. You will only be asked on
 Defender may then take about ten seconds to look it over before the window opens.</li>
 <li>A welcome message appears. Read it with the arrow keys and press <kbd>Enter</kbd>.</li>
 </ol>
-<p>You are now in the main window. Its list of downloads is empty for now.</p>
+<p>You are now on YouTube home, a list of six lines: Search YouTube, New videos from your channels,
+Your channels, Recently played, Listen to or download a web address, and Your downloads. Move with
+the <kbd>Up</kbd> and <kbd>Down</kbd> arrows; <kbd>Enter</kbd> opens one.</p>
 
 <h3 id="t2">Tutorial 2: Find something and listen to it</h3>
 <ol>
-<li>Press <kbd>Ctrl+F</kbd>. Type what you are looking for and press <kbd>Enter</kbd>. The other
-boxes in this window are optional, and you can come back to them another time.</li>
-<li>The first time you listen, VidFetch asks to fetch yt-dlp. Say yes.</li>
-<li>The YouTube window opens with a list of videos. Move through it with the <kbd>Up</kbd> and
+<li>On the YouTube Home Menu, press <kbd>Enter</kbd> on Search YouTube, or press <kbd>Ctrl+F</kbd> from
+anywhere. Type what you are looking for and press <kbd>Enter</kbd>. The other boxes in this window
+are optional, and you can come back to them another time.</li>
+<li>A list of videos takes the place of home. Move through it with the <kbd>Up</kbd> and
 <kbd>Down</kbd> arrows. Each line has the title, the channel, the length and how old it is.</li>
 <li>Press <kbd>Enter</kbd> on one. You hear "Please wait", and then it plays.</li>
 <li>Try the keys: <kbd>Left</kbd> and <kbd>Right</kbd> move 2 seconds, <kbd>Up</kbd> and
@@ -123,20 +132,21 @@ boxes in this window are optional, and you can come back to them another time.</
 <li><kbd>Escape</kbd> closes the player, and you are back on the same video. Press
 <kbd>Enter</kbd> and it carries on where you stopped.</li>
 </ol>
-<p>Two keys are worth learning now. <kbd>Backspace</kbd> goes back one list. <kbd>Escape</kbd> stops
-or leaves: it closes the YouTube window from whichever list you are in.</p>
+<p>Two keys are worth learning now. <kbd>Backspace</kbd> goes back one list, as far as home.
+<kbd>Escape</kbd> goes to your downloads, from whichever list you are in, and <kbd>Backspace</kbd>
+there comes back to home. <kbd>Ctrl+Y</kbd> goes straight to home from anywhere.</p>
 
 <h3 id="t3">Tutorial 3: Download what you want to keep</h3>
 <ol>
 <li>In the YouTube window, on a video, press <kbd>Ctrl+D</kbd>. It starts at once, as sound only. You
 can carry on listening or searching while it runs.</li>
-<li>VidFetch tells you when it has finished. Press <kbd>Escape</kbd> to get back to the main window,
-and the download is in the list. <kbd>Enter</kbd> plays it.</li>
+<li>VidFetch tells you when it has finished. Press <kbd>Escape</kbd> to go to your downloads, and
+the download is in the list. <kbd>Enter</kbd> plays it.</li>
 <li>To have the picture as well from now on, choose Options menu, Download as, Video.</li>
 </ol>
 <p>To download from an address instead, copy it in your browser with <kbd>Alt+D</kbd> then
-<kbd>Ctrl+C</kbd>, press <kbd>Ctrl+N</kbd> in VidFetch, where the address is already filled in, and
-press <kbd>Enter</kbd>. A whole playlist works the same way, and gets a folder of its own.</p>
+<kbd>Ctrl+C</kbd>. In VidFetch, choose Listen to or download a web address on home, or press
+<kbd>Ctrl+N</kbd>. The address is already filled in: press <kbd>Enter</kbd>. A whole playlist works the same way, and gets a folder of its own.</p>
 
 <h2 id="everyday">Part 2: Enjoying YouTube</h2>
 
@@ -198,6 +208,8 @@ backup of your channels writes a file that VidFetch, NewPipe and FreeTube can re
 <ol>
 <li>Copy the address, press <kbd>Ctrl+N</kbd>, and press <kbd>Alt+L</kbd>, Listen without
 downloading.</li>
+<li>For a YouTube link, there is a quicker way: copy it in any program, and press
+<kbd>Ctrl+Win+Y</kbd>. VidFetch comes to the front and plays it, even if it was minimised.</li>
 <li>A single video plays. The address of a YouTube playlist or channel opens its list of videos in
 the YouTube window.</li>
 <li>While it plays, <kbd>Ctrl+D</kbd> downloads it after all.</li>
@@ -310,12 +322,39 @@ at once.</p>
 (<kbd>Alt+L</kbd>) plays the sound of the video whose address you gave, from YouTube or another
 site, in the Play window. <kbd>Ctrl+D</kbd> there downloads it after all.</p>
 
+<h3 id="links">YouTube links from other programs</h3>
+<p>Windows sends a web link you click to your browser, and no program can claim only YouTube's
+links. So VidFetch offers two ways to play a YouTube link you meet in email, in a Mastodon app,
+in a document or in the browser, both starting with copying it. In a browser or many other apps,
+that is <strong>Copy link</strong> in the link's context menu (<kbd>Shift+F10</kbd> or the
+Applications key).</p>
+<ul>
+<li><strong>The hotkey</strong>, <kbd>Ctrl+Win+Y</kbd>, from any program: VidFetch comes to the front
+and plays the YouTube link you copied. A playlist's or a channel's link opens its videos in the
+YouTube window. If the clipboard holds no YouTube link, VidFetch says so. Choose another
+combination, or none, with Options, <strong>Hotkey to play a copied link</strong>: type it as words,
+such as <em>ctrl+alt+shift+p</em>; How to write a hotkey, in that window, lists the words. A hotkey
+belongs to the whole computer while VidFetch runs, so if another program already has it, VidFetch
+says so when it starts, and the same combination does nothing in other programs.</li>
+<li><strong>Play YouTube links I copy</strong>, in the Options menu, off to begin with: when you copy a
+YouTube video's link in any program, VidFetch comes to the front and plays it at once, as the
+hotkey does, without a key to press. <kbd>Alt+Tab</kbd> takes you back to that program. A link copied in VidFetch itself is not played. Leave it off if you often copy
+YouTube links for other reasons, such as to send them to someone.</li>
+</ul>
+<p>Either way, a link copied while something plays takes its place. Only one VidFetch runs at a
+time: starting it again brings the one running to the front.</p>
+
 <h3>The YouTube window</h3>
 <p>What comes from YouTube has a window of its own, in front of the main one, which waits behind it.
-Downloads carry on meanwhile. It opens with Search YouTube (<kbd>Ctrl+F</kbd>), New videos from
-channels (<kbd>Ctrl+L</kbd>), Your channels (<kbd>Ctrl+Shift+L</kbd>) or Recently played
-(<kbd>Ctrl+H</kbd>), in the main window's YouTube menu or in its own Go menu (<kbd>Alt+G</kbd>).
-Its title and its list's name say what it shows.</p>
+Downloads carry on meanwhile. VidFetch opens on its first list, YouTube home; Options menu, Start in
+YouTube home, turns that off, for someone who mainly downloads. YouTube home is not the main
+window: the YouTube window has only the menus that apply to it, Video, Go, Options and Help, and
+<kbd>Escape</kbd> goes to the main window for the rest. Home's lines are Search YouTube
+(<kbd>Ctrl+F</kbd>), New videos from your channels (<kbd>Ctrl+L</kbd>), Your channels
+(<kbd>Ctrl+Shift+L</kbd>), Recently played (<kbd>Ctrl+H</kbd>), Listen to or download a web address
+(<kbd>Ctrl+N</kbd>, in the main window) and Your downloads (<kbd>Escape</kbd>). The keys work from
+anywhere, and the same are in the main window's YouTube menu and in this window's Go menu
+(<kbd>Alt+G</kbd>). The window's title and its list's name say what it shows.</p>
 <ul>
 <li><kbd>Enter</kbd> listens to a video straight from YouTube in the Play window, without
 downloading it. Closing the Play window leaves you on the same video, and <kbd>Enter</kbd> carries
@@ -332,9 +371,9 @@ browser.</li>
 transcript, each in a window to read with the arrow keys, without downloading the video. All three
 also work on a download from YouTube in the main window.</li>
 <li><kbd>Ctrl+Shift+F</kbd> searches the channel of the row chosen, or the channel shown.</li>
-<li><kbd>Backspace</kbd> goes back one list at a time, as in File Explorer. <kbd>Escape</kbd> stops
-a lookup; if none is running, it closes the window, from whichever list. So does Close window
-(<kbd>Alt+C</kbd>).</li>
+<li><kbd>Backspace</kbd> goes back one list at a time, as in File Explorer, as far as home;
+<kbd>Ctrl+Y</kbd> goes straight there. <kbd>Escape</kbd> stops a lookup; if none is running, it goes
+to your downloads, from whichever list. So does Close window (<kbd>Alt+C</kbd>).</li>
 </ul>
 <p><kbd>Ctrl+F</kbd> opens Search YouTube. Besides what to search for, you can choose to look for
 videos, channels or playlists; to sort by most relevant, most popular or newest; when videos were
@@ -346,6 +385,12 @@ it while it is live.</p>
 <p>Searching asks YouTube directly, which is quick; if that ever fails, it searches with yt-dlp
 instead, which is slower. The last line, More, fetches the next page when you press
 <kbd>Enter</kbd> on it.</p>
+<p>Listening asks YouTube directly too, the way YouTube's own apps do: the sound starts within a
+second or two, and jumping ahead takes about a second, even hours into a long video. Where a video
+has its sound in several languages, you hear the original voice, not a dubbed one. If YouTube
+will not give the sound that way, VidFetch asks yt-dlp instead, which takes a few seconds longer,
+once yt-dlp is here: VidFetch fetches it with your first download. After a long pause, VidFetch
+gets a fresh link from YouTube and carries on where you were.</p>
 
 <h3>Following channels</h3>
 <p>VidFetch keeps its own list of channels you follow, with no account and no signing in. To follow
@@ -467,7 +512,7 @@ or play video; Open video using default media player; Back; Update playlist; Sho
 (<kbd>Ctrl+I</kbd>); Show captions; Related videos (<kbd>Ctrl+R</kbd>); Comments (<kbd>Ctrl+K</kbd>); Transcript
 (<kbd>Ctrl+T</kbd>); Show queue (<kbd>Ctrl+Q</kbd>); Empty queue; Stop download
 (<kbd>Escape</kbd>); Rename; Move to category; Show video in file explorer; Delete.</li>
-<li><strong>YouTube</strong>: Search YouTube (<kbd>Ctrl+F</kbd>); New videos from channels
+<li><strong>YouTube</strong>: YouTube home (<kbd>Ctrl+Y</kbd>); Search YouTube (<kbd>Ctrl+F</kbd>); New videos from channels
 (<kbd>Ctrl+L</kbd>); Your channels (<kbd>Ctrl+Shift+L</kbd>); Recently played (<kbd>Ctrl+H</kbd>);
 and, for a download from YouTube, Follow channel, Unfollow channel, Copy web address and Open in
 browser.</li>
@@ -476,7 +521,9 @@ browser.</li>
 <li><strong>Options</strong>: Download as; Picture quality; Number playlist files in order; Save
 captions file; Playing speed; Continuous play; Cut silences when playing; Offer copied web
 addresses, which, when you copy a web address elsewhere and come back to VidFetch, opens New
-download with it, where you can download it or listen to it. Each choice is saved at once and said.</li>
+download with it, where you can download it or listen to it; Play YouTube links I copy, and Hotkey
+to play a copied link (see <a href="#links">YouTube links from other programs</a>); Start in YouTube
+home, on unless you turn it off. Each choice is saved at once and said.</li>
 <li><strong>Help</strong>: this guide (<kbd>F1</kbd>), Check for a newer version, and About VidFetch.</li>
 </ul>
 
@@ -494,8 +541,12 @@ yt-dlp uses a small free program, Deno, for that. VidFetch works without it toda
 need it, or a message says so, choose Fetch Deno in the File menu: VidFetch asks first, fetches it
 from its own page on GitHub, checks it, and yt-dlp uses it from then on. It takes about 100 megabytes on disk.</p>
 <p><strong>A newer VidFetch.</strong> VidFetch looks on GitHub once a week and says if there is a newer
-version; Check for a newer version, in the Help menu, looks now. It never installs anything by
-itself.</p>
+version. <strong>Check for a newer version</strong>, in the Help menu, looks now, and offers to install
+it: VidFetch fetches the new version, checks it against the checksum GitHub publishes, puts it in
+place of the old one and starts again by itself, saying "VidFetch is updated" a moment later. Your
+settings, channels and downloads stay as they are. It waits until no download is running. If it
+cannot install, in a folder Windows protects for instance, it says why and offers the release's page
+instead. Nothing is ever installed without your asking.</p>
 
 <h3>What VidFetch cannot download</h3>
 <ul>
@@ -538,12 +589,18 @@ certificate. Download it only from the releases page linked in Tutorial 1.</li>
 </ul>
 
 <h2 id="keys">Quick reference: the keys</h2>
+<h3>From any program</h3>
+<ul>
+<li><kbd>Ctrl+Win+Y</kbd>: play the YouTube link you copied, unless you chose another hotkey or none
+in the Options menu.</li>
+</ul>
 <h3>In the main window</h3>
 <ul>
-<li><kbd>Enter</kbd>: play, or open a playlist. <kbd>Backspace</kbd>: back from a playlist's videos.</li>
+<li><kbd>Enter</kbd>: play, or open a playlist. <kbd>Backspace</kbd>: back from a playlist's videos,
+or else to YouTube home.</li>
 <li><kbd>Ctrl+N</kbd>: new download. <kbd>Ctrl+Q</kbd>: the queue. <kbd>Ctrl+U</kbd>: update a playlist.
 <kbd>Escape</kbd>: stop the download running.</li>
-<li><kbd>Ctrl+F</kbd>: search YouTube. <kbd>Ctrl+L</kbd>: new videos. <kbd>Ctrl+Shift+L</kbd>: your
+<li><kbd>Ctrl+Y</kbd>: YouTube home. <kbd>Ctrl+F</kbd>: search YouTube. <kbd>Ctrl+L</kbd>: new videos. <kbd>Ctrl+Shift+L</kbd>: your
 channels. <kbd>Ctrl+H</kbd>: recently played.</li>
 <li><kbd>Ctrl+I</kbd>: description. <kbd>Ctrl+R</kbd>: related videos. <kbd>Ctrl+K</kbd>: comments.
 <kbd>Ctrl+T</kbd>: transcript.</li>
@@ -553,7 +610,7 @@ channels. <kbd>Ctrl+H</kbd>: recently played.</li>
 <h3>In the YouTube window</h3>
 <ul>
 <li><kbd>Enter</kbd>: play or open. <kbd>Ctrl+D</kbd>: download. <kbd>Backspace</kbd>: back one list.
-<kbd>Escape</kbd>: stop looking, or close the window.</li>
+<kbd>Ctrl+Y</kbd>: home. <kbd>Escape</kbd>: stop looking, or go to your downloads.</li>
 <li><kbd>Ctrl+I</kbd>, <kbd>Ctrl+R</kbd>, <kbd>Ctrl+K</kbd>, <kbd>Ctrl+T</kbd>: as above.
 <kbd>Ctrl+Shift+F</kbd>: search this channel. <kbd>Shift+F10</kbd>: everything else.</li>
 </ul>

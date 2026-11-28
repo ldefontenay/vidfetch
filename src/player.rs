@@ -70,6 +70,9 @@ struct Shared {
     at_end: AtomicBool,
     /// The volume in percent, as Windows has it.
     volume: AtomicU32,
+    /// The sound's length in milliseconds; nought until it is known, or when
+    /// the source does not say.
+    length_ms: AtomicU64,
     /// Why it stopped, if it failed.
     failed: Mutex<Option<String>>,
 }
@@ -85,23 +88,17 @@ pub struct Player {
     send: Sender<Command>,
     shared: Arc<Shared>,
     thread: Option<std::thread::JoinHandle<()>>,
-    secs: f64,
     speed: f64,
 }
 
 impl Player {
     /// A player for `source`, a file or a web address, paused at the start,
     /// to play at `speed`; `cut_silence`: every silence cut to a second.
+    /// Returns at once: the source is opened on the player's own thread, as
+    /// a web address can take seconds, and a window waiting for it would not
+    /// answer the screen reader meanwhile (milestone 9 test, 5). If it cannot
+    /// be read, `take_failure` says why.
     pub fn open(source: &str, speed: f64, cut_silence: bool) -> Result<Player, String> {
-        let secs = {
-            let s = source.to_string();
-            std::thread::spawn(move || {
-                let _session = media::Session::start()?;
-                media::length(&s)
-            })
-            .join()
-            .map_err(|_| "The sound could not be read.".to_string())??
-        };
         let (send, receive) = channel();
         let shared = Arc::new(Shared::default());
         shared.volume.store(100, Ordering::Relaxed);
@@ -109,7 +106,7 @@ impl Player {
         let theirs = shared.clone();
         let speed = speed.clamp(SLOWEST, FASTEST);
         let thread = std::thread::spawn(move || {
-            if let Err(why) = run(&source, speed, cut_silence, secs, receive, &theirs) {
+            if let Err(why) = run(&source, speed, cut_silence, receive, &theirs) {
                 theirs.playing.store(false, Ordering::Relaxed);
                 *theirs.failed.lock().unwrap() = Some(why);
             }
@@ -118,7 +115,6 @@ impl Player {
             send,
             shared,
             thread: Some(thread),
-            secs,
             speed,
         })
     }
@@ -148,15 +144,16 @@ impl Player {
         v
     }
 
-    /// The sound's length in seconds; nought when the source does not say.
+    /// The sound's length in seconds; nought until it is known, or when the
+    /// source does not say.
     pub fn secs(&self) -> f64 {
-        self.secs
+        self.shared.length_ms.load(Ordering::Relaxed) as f64 / 1000.0
     }
 
     /// The length, or as far as anything can go when it is not known.
     fn end(&self) -> f64 {
-        if self.secs > 0.0 {
-            self.secs
+        if self.secs() > 0.0 {
+            self.secs()
         } else {
             f64::MAX
         }
@@ -188,7 +185,7 @@ impl Player {
     pub fn play(&self) {
         // From the start again once it has played to the end.
         if self.shared.at_end.load(Ordering::Relaxed)
-            || (self.secs > 0.0 && self.at() >= self.secs - 0.05)
+            || (self.secs() > 0.0 && self.at() >= self.secs() - 0.05)
         {
             self.seek(0.0);
         }
@@ -541,11 +538,14 @@ fn run(
     source: &str,
     speed: f64,
     cut_silence: bool,
-    secs: f64,
     commands: Receiver<Command>,
     shared: &Shared,
 ) -> Result<(), String> {
     let _session = media::Session::start()?;
+    let secs = media::length(source)?;
+    shared
+        .length_ms
+        .store((secs.max(0.0) * 1000.0) as u64, Ordering::Relaxed);
     let mut out = Out::open()?;
     out.secs_known = secs > 1.0;
     shared.volume.store(out.volume, Ordering::Relaxed);
@@ -655,6 +655,32 @@ fn run(
 mod on_a_file {
     use super::*;
 
+    /// Waits for the player's thread to have opened the source.
+    fn known(p: &Player) {
+        for _ in 0..100 {
+            if p.secs() > 0.0 {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    #[test]
+    fn opens_at_once_and_says_why_it_cannot_play() {
+        let started = std::time::Instant::now();
+        let p = Player::open(r"C:\no such folder\nothing.m4a", 1.0, false).unwrap();
+        assert!(started.elapsed() < Duration::from_millis(200));
+        let mut why = None;
+        for _ in 0..100 {
+            why = p.take_failure();
+            if why.is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(why.is_some());
+    }
+
     /// Needs a sound file over 70 seconds long, or its web address:
     /// `VF_TEST_SOUND=<path> cargo test plays -- --ignored`. Plays at no volume.
     #[test]
@@ -662,6 +688,7 @@ mod on_a_file {
     fn plays_pauses_and_skips() {
         let path = std::env::var("VF_TEST_SOUND").unwrap();
         let p = Player::open(&path, 1.0, false).unwrap();
+        known(&p);
         assert!(p.secs() > 70.0);
         let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
         p.play();
@@ -757,6 +784,78 @@ mod on_a_file {
         assert_eq!(run.quiet, 0);
         run.cut_silence = false;
         assert_eq!(run.keep(&quiet), 0);
+    }
+
+    /// A YouTube video's sound, found straight from YouTube and read in
+    /// pieces: how long to find, start, jump ahead, and jump back.
+    /// `VF_TEST_VIDEO=<id> [VF_TEST_JUMP=<secs>] cargo test from_youtube -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn plays_from_youtube_in_pieces() {
+        let id = std::env::var("VF_TEST_VIDEO").unwrap_or_else(|_| "dQw4w9WgXcQ".into());
+        let jump: f64 = std::env::var("VF_TEST_JUMP")
+            .ok()
+            .and_then(|j| j.parse().ok())
+            .unwrap_or(150.0);
+        let asked = std::time::Instant::now();
+        let url = crate::youtube::sound(&id, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        println!("found in {:.1} s", asked.elapsed().as_secs_f64());
+        let voice = url.split('&').find(|p| p.starts_with("xtags="));
+        println!("voice: {}", voice.unwrap_or("only one"));
+        crate::stream::belongs_to(&url, &id);
+        let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+        let started = std::time::Instant::now();
+        let p = Player::open(&url, 1.0, false).unwrap();
+        p.play();
+        while p.at() == 0.0 && started.elapsed() < Duration::from_secs(20) {
+            wait(50);
+        }
+        println!("started after {:.1} s", started.elapsed().as_secs_f64());
+        assert!(p.at() > 0.0, "never started: {:?}", p.take_failure());
+        for to in [jump, 10.0] {
+            p.seek(to);
+            let moved = std::time::Instant::now();
+            while (p.at() < to + 0.5 || p.at() > to + 5.0)
+                && moved.elapsed() < Duration::from_secs(20)
+            {
+                wait(50);
+            }
+            println!("moved to {to} after {:.1} s", moved.elapsed().as_secs_f64());
+            assert!(p.at() > to + 0.5 && p.at() < to + 5.0, "{}", p.at());
+        }
+        wait(3000);
+        assert!(p.take_failure().is_none());
+        println!("length {:.0} s, at {:.1} s", p.secs(), p.at());
+    }
+
+    /// A YouTube video's sound decoded from start to end, as fast as it
+    /// comes: every piece read, with no gap in the times.
+    /// `VF_TEST_VIDEO=<id> cargo test whole_from_youtube -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn reads_the_whole_of_a_youtube_sound() {
+        let id = std::env::var("VF_TEST_VIDEO").unwrap_or_else(|_| "dQw4w9WgXcQ".into());
+        let url = crate::youtube::sound(&id, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        let _session = media::Session::start().unwrap();
+        let secs = media::length(&url).unwrap();
+        let started = std::time::Instant::now();
+        let (mut last, mut gaps, mut end) = (0.0f64, 0, 0.0f64);
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        media::sound_from(&url, 0.0, RATE, CHANNELS, &stop, &mut |at, s| {
+            if at - last > 0.5 {
+                gaps += 1;
+            }
+            last = at;
+            end = at + (s.len() / CHANNELS as usize) as f64 / RATE as f64;
+            Ok(())
+        })
+        .unwrap();
+        println!(
+            "{secs:.0} s of sound read in {:.1} s, to {end:.1} s, {gaps} gaps",
+            started.elapsed().as_secs_f64()
+        );
+        assert_eq!(gaps, 0);
+        assert!((end - secs).abs() < 2.0, "{end} of {secs}");
     }
 
     /// A web address, such as yt-dlp's `-g` gives: slower to start than a

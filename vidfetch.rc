@@ -100,6 +100,10 @@ END
 #define IDC_B_SEARCH        1121
 #define IDC_B_CLOSE         1122
 #define IDD_SEARCH          112
+#define IDD_HOTKEY          113
+#define IDC_K_USE           1140
+#define IDC_K_KEY           1141
+#define IDC_K_HOW           1142
 #define IDC_S_TEXT          1130
 #define IDC_S_WHAT          1131
 #define IDC_S_SORT          1132
@@ -150,6 +154,10 @@ END
 #define IDM_PLAY_NEXT       2060
 #define IDM_CUT_SILENCE     2061
 #define IDM_OFFER_COPIED    2062
+#define IDM_HOME            2067
+#define IDM_START_HOME      2068
+#define IDM_PLAY_COPIED     2069
+#define IDM_PLAY_HOTKEY     2070
 #define IDM_HISTORY         2048
 #define IDM_CAPTIONS_TEXT   2049
 #define IDM_ADD             2023
@@ -237,6 +245,7 @@ BEGIN
 
     POPUP "&YouTube"
     BEGIN
+        MENUITEM "YouTube &home\tCtrl+Y", IDM_HOME
         MENUITEM "&Search YouTube...\tCtrl+F", IDM_SEARCH
         MENUITEM "&New videos from channels\tCtrl+L", IDM_NEW_VIDEOS
         MENUITEM "&Your channels\tCtrl+Shift+L", IDM_CHANNELS
@@ -276,6 +285,9 @@ BEGIN
         MENUITEM "Continuous &play", IDM_PLAY_NEXT
         MENUITEM "Cut si&lences when playing", IDM_CUT_SILENCE
         MENUITEM "Offer copied &web addresses", IDM_OFFER_COPIED
+        MENUITEM "Play YouTube links I cop&y", IDM_PLAY_COPIED
+        MENUITEM "Hot&key to play a copied link...", IDM_PLAY_HOTKEY
+        MENUITEM "Start in YouTube &home", IDM_START_HOME
     END
 
     POPUP "&Help"
@@ -310,13 +322,38 @@ BEGIN
 
     POPUP "&Go"
     BEGIN
+        MENUITEM "&Home\tCtrl+Y", IDM_HOME
         MENUITEM "&Search YouTube...\tCtrl+F", IDM_SEARCH
         MENUITEM "&New videos from channels\tCtrl+L", IDM_NEW_VIDEOS
         MENUITEM "&Your channels\tCtrl+Shift+L", IDM_CHANNELS
         MENUITEM "&Recently played\tCtrl+H", IDM_HISTORY
         MENUITEM SEPARATOR
         MENUITEM "&Back\tBackspace", IDM_BACK
-        MENUITEM "&Close window", IDM_CLOSE
+        MENUITEM "Your &downloads, in the main window\tEscape", IDM_CLOSE
+    END
+
+    POPUP "&Options"
+    BEGIN
+        POPUP "&Download as"
+        BEGIN
+            MENUITEM "-", 2100
+        END
+        POPUP "Picture &quality"
+        BEGIN
+            MENUITEM "-", 2200
+        END
+        MENUITEM "&Number playlist files in order", IDM_NUMBER
+        MENUITEM "Save &captions file", IDM_CAPTIONS
+        POPUP "Playing &speed"
+        BEGIN
+            MENUITEM "-", 2300
+        END
+        MENUITEM "Continuous &play", IDM_PLAY_NEXT
+        MENUITEM "Cut si&lences when playing", IDM_CUT_SILENCE
+        MENUITEM "Offer copied &web addresses", IDM_OFFER_COPIED
+        MENUITEM "Play YouTube links I cop&y", IDM_PLAY_COPIED
+        MENUITEM "Hot&key to play a copied link...", IDM_PLAY_HOTKEY
+        MENUITEM "Start in YouTube &home", IDM_START_HOME
     END
 
     POPUP "&Help"
@@ -407,6 +444,21 @@ BEGIN
     EDITTEXT   IDC_N_NAME, 7, 18, 246, 12, ES_AUTOHSCROLL | WS_TABSTOP
     DEFPUSHBUTTON "OK", IDOK, 149, 40, 50, 14, WS_TABSTOP
     PUSHBUTTON "Cancel", IDCANCEL, 203, 40, 50, 14, WS_TABSTOP
+END
+
+// Options, Hotkey to play a copied link (hotkeybox.rs): typed as words in a
+// plain box, as StableSound does it. Letters: u, h, w.
+IDD_HOTKEY DIALOGEX 0, 0, 280, 84
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Hotkey to play a copied link - VidFetch"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    AUTOCHECKBOX "&Use a hotkey, from any program, to play the YouTube link I copied", IDC_K_USE, 7, 7, 266, 10, WS_TABSTOP
+    LTEXT      "&Hotkey to play the YouTube link I copied:", -1, 7, 24, 266, 8
+    EDITTEXT   IDC_K_KEY, 7, 35, 266, 12, ES_AUTOHSCROLL | WS_TABSTOP
+    PUSHBUTTON "How to &write a hotkey", IDC_K_HOW, 7, 62, 100, 14, WS_TABSTOP
+    DEFPUSHBUTTON "OK", IDOK, 169, 62, 50, 14, WS_TABSTOP
+    PUSHBUTTON "Cancel", IDCANCEL, 223, 62, 50, 14, WS_TABSTOP
 END
 
 // A new download (addvideo.rs): a web address, how to download it, and what

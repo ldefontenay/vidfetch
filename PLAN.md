@@ -132,4 +132,17 @@ Picture quality and Save captions in it.
 10. **The public release.** The repository was made public on 10 November 2026, with the user's
    permission (log entry 8, Q1), and its guide is online. Version 0.7.0-beta.1 is built as a draft
    release, published once the user approves `release-notes.md` (log entry 9, Q1).
-11. Proposed: a home list at the top of the YouTube window, opening at start (log entry 9, Q2).
+   Published 10 November 2026, as an ordinary release titled beta, so the "latest" links work.
+11. **YouTube home** (branch `m12-home`): a home list at the bottom of the YouTube window's lists,
+   opening at start; Ctrl+Y; Backspace in the main window opens it; an option to start on the
+   downloads. Built 10 November 2026; tested by the user (`test-milestone-9.txt`). Then the user's
+   notes: "YouTube Home Menu", the Options menu in the YouTube window, the Play window no longer
+   waiting on the network as a sound starts; awaiting `test-milestone-10.txt`. Log entry 11.
+   Version 0.8.0-beta.1, released once the user approves `release-notes.md`.
+12. **Listening straight from YouTube** (branch `m13-stream`): the sound address asked of YouTube's
+   app clients, read in 1 MB pieces, jumping by the `sidx` index; the original voice. Tested by the
+   user (`test-milestone-11.txt`, log entries 12 to 14).
+13. **Links from other programs, and updating** (branch `m14-links`): the hotkey, Play YouTube links
+   I copy, Help installing the update, one VidFetch at a time. Tested by the user
+   (`test-milestone-12.txt`, log entries 15 and 16). Milestones 11 to 13 merged into `main` and
+   released as 0.8.0-beta.1 on 28 November 2026 (log entry 15, Q2).

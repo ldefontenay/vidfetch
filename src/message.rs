@@ -71,6 +71,11 @@ pub fn transcript(owner: HWND, text: &str) {
     );
 }
 
+/// How to write something, such as a hotkey, to read with the arrow keys.
+pub fn how_to(owner: HWND, text: &str) {
+    show(owner, text, MB_OK, "&How to write it:");
+}
+
 /// A finished job's report, to read with the arrow keys.
 pub fn report(owner: HWND, text: &str) {
     show(owner, text, MB_ICONINFORMATION, REPORT_HEADING);

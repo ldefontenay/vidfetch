@@ -2,6 +2,500 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 16 — Your milestone 12 results, the Overcast guide, and the release (2026-11-28)
+
+Every section of `test-milestone-12.txt` passed, except that the guide had no "YouTube links from
+other programs" section. That was my mistake. I added the section two minutes after building the
+copy you tested, so the guide inside that copy was the old one. The section itself was fine all
+along. I checked that nothing else was missed: everything else you tested was in that copy. The
+new build has the section, and I made sure of it before building the release.
+
+**The player now comes to the front** when you copy a YouTube link with Play YouTube links I copy
+on, as you preferred in section 4. It now behaves as the hotkey does, without the key. Windows lets a
+program take the front when its hotkey is pressed, but not when something is copied. So VidFetch
+borrows, for a moment, the input of the program in front, which is the usual way to come forward.
+I checked it: with Notepad in front, a copied link brought "Playing Me at the zoo - VidFetch" to the
+front within four seconds. You have not yet tried it by ear. The menu's message, the guide and the
+release notes now say it comes to the front.
+
+**The Overcast guide**, as you asked, is a separate file, as it is not about VidFetch alone:
+`C:\Users\ldefo\Documents\Putting your own audio into Overcast.txt`. It covers finding the files,
+uploading them at overcast.fm/uploads with the Windows Open window, where they appear on the phone,
+and keeping space free. I wrote it from Overcast's published descriptions, not by using the page,
+so the button names may differ; its last section says so. Uploads were reported in 2025 as 10 GB in
+all, 1 GB a file. If you would like VidFetch to help more, for instance a command that opens a
+category's folder ready for uploading, say so after you have tried it.
+
+**The release:** as you agreed (entry 15, Q2), 0.8.0-beta.1 is merged into `main` and published,
+with `release-notes.md` and the online guide. Its draft is built by GitHub, which also publishes the
+checksum that Help, Check for a newer version checks. Your copy of 0.7.0-beta.1 does not install
+updates, so get this one from the release page once by hand. Every later update can come from the
+Help menu.
+
+## Entry 15 — YouTube links from other programs, updating from Help, and your podcast idea (2026-11-28)
+
+Your answers to entry 14 are all built, on a new branch, `m14-links`, built on `m13-stream`. They
+go into 0.8.0-beta.1. Nothing is merged, pushed or released. The test is `test-milestone-12.txt`.
+
+### What changed
+
+- **The hotkey, Ctrl+Win+Y**, from any program: VidFetch comes to the front and plays the YouTube
+  link you copied, even when minimised. A playlist's or channel's link opens its videos. With no
+  YouTube link on the clipboard, it says so.
+- **Choosing the hotkey:** Options, Hotkey to play a copied link. It works as StableSound's does: a
+  checkbox to use one, the hotkey typed as words in a plain box, and a button, How to write a hotkey.
+  The parsing and the advice are StableSound's own code, so everything that was settled in its test
+  rounds carries over: any order, the punctuation keys, and a refusal that says what is wrong and
+  how to write one. If another program has the combination, VidFetch says so and asks for another.
+  The same is said a moment after start if the hotkey could not be claimed.
+- **Options, Play YouTube links I copy**, off to begin with: a YouTube video's link copied in any
+  program plays at once, behind that program. Opened that way, the Play window does not hush JAWS,
+  so what you were reading is not cut off. A link copied in VidFetch itself is not played.
+- **A link copied while something plays** takes its place, by either way.
+- **Help, Check for a newer version installs the update.** It fetches the new vidfetch.exe, checks it
+  against the checksum GitHub publishes, puts it in place and restarts. "VidFetch is updated to
+  version ..." is said a moment after start. It waits while a download runs. If it cannot install,
+  it says why and offers the page. The weekly check still only tells you. `CLAUDE.md` records the
+  exception to the rule about starting programs.
+- **Only one VidFetch runs.** Starting it again brings the running one to the front. Two copies would
+  both have played every copied link.
+- The guide has a new section, "YouTube links from other programs", and the hotkey is in the quick
+  reference. The release notes have two new lines.
+
+### What I checked
+
+- The hotkey window, with the accessibility probe: no defects. Each control is named by its own
+  label, and the letters u, h and w are unique. Focus starts on the checkbox; it first landed on OK,
+  which I fixed.
+- **The hotkey is held** while VidFetch runs, and given back when it closes: I tried claiming
+  Ctrl+Win+Y from another program both times.
+- **A second VidFetch closes itself** at once.
+- **The update, against the real release on GitHub**, into a scratch folder: 0.7.0-beta.1 was
+  fetched, checked and put in place, with the old copy kept aside. A file that did not match the
+  checksum was refused, and nothing was moved.
+- Lint and all 84 tests pass.
+
+**Not tested by me:** pressing the hotkey, copying a link in another program, and the restart after
+an update. These need keys pressed and menus used, which I do not do for you. Sections 2, 4 and 5 of
+the test cover them.
+
+**One slip, now put right:** a scratch copy of VidFetch that I started read your real downloads
+folder, as I had set its settings apart but not its output folder. It only read the list: I checked,
+and nothing in the folder changed. Every later run used a folder of its own.
+
+### Your podcast idea
+
+It is a good idea, and the feed itself is easy: a list of a category's files in the standard podcast
+format, which VidFetch could write in a few dozen lines. The hard part is getting it to Overcast.
+
+- **Overcast reads every feed from its own servers**, not from your phone. Its page for podcasters
+  says: "Overcast uses server-side crawling, centrally fetching your RSS feed for all Overcast
+  listeners." The phone then downloads the audio files itself.
+- **So a feed served only on your own computer cannot work with Overcast:** Overcast's servers
+  cannot reach your home network. Someone on Overcast's Reddit asked exactly this, "Local LAN podcast
+  feed won't add".
+
+That leaves these ways:
+
+- **(a) Overcast's own Uploads.** With Overcast Premium, files uploaded at overcast.fm/uploads appear
+  in Overcast as episodes, with no feed at all. There is no programming interface for it, so VidFetch
+  cannot upload by itself. It could make the files easy to find, a category's folder opened in File
+  Explorer, ready to choose in the upload page. Simple, and nothing of yours is made public.
+- **(b) A feed in your cloud storage.** VidFetch would copy a category's files into a shared folder,
+  such as Dropbox, and write the feed there. The service would serve both to Overcast and your
+  phone, whether or not your computer is on. The cost: VidFetch would need a Dropbox account link
+  and that service's programming interface, which is more to build and keep working. Also, anyone who
+  learned the feed's address could listen.
+- **(c) A feed served from your computer, reached through a tunnel** such as Tailscale Funnel or
+  Cloudflare Tunnel, free programs that give a computer a private address on the internet. VidFetch
+  would serve the feed itself. But the computer would need to be on when Overcast checks, a
+  separate program has to be installed and set up, and your computer would be reachable from the
+  internet. I would not suggest it.
+- **(d) Another way to the phone, without a podcast app.** For example, files shared to the iPhone's
+  Files app through iCloud Drive or OneDrive. These play, but without a podcast app's place-keeping
+  and speed.
+
+My suggestion: first check whether you have, or would get, Overcast Premium (Q1). If so, (a) is the
+quickest route and needs little from VidFetch. If you want a true feed, (b) is the sound way, as a
+milestone of its own after the release.
+
+### Questions
+
+**Q1.** Do you have Overcast Premium, or would you consider it, for its Uploads? Or would you rather
+have a real feed, through cloud storage (b)?
+ANSWER: I have Overcast premium, so would want to try A first. Please outline the workflow in a separate little guide, as it sounds like this isn't specific to VidFetch.
+
+**Q2.** Once section 5 of the test passes, release 0.8.0-beta.1, with all of milestones 10 to 12?
+That means merging into `main`, publishing the release with `release-notes.md`, and the online guide
+updating with it.
+ANSWER: Yes please.
+
+## Entry 14 — Your milestone 11 results, and your three questions (2026-11-28)
+
+Every section of `test-milestone-11.txt` passed, apart from the long pause (section 5), which you will
+try later. Thank you for the kind words.
+
+### Your question 1: downloading the new way, with yt-dlp as the backup
+
+It could be done, but **I would not do it for now**. The gain is smaller than it looks, and the cost
+is real.
+
+- **The extra step stays either way.** "Taking out the sound" is not caused by yt-dlp. YouTube's
+  sound file comes cut into parts for streaming, as I found for jumping. Windows cannot tag such a
+  file, and some players cannot wind through it, so VidFetch copies it into an ordinary M4A. Getting
+  the file directly would bring the same cut-up file. The copy is quick, as nothing is re-encoded.
+- **The gain is a few seconds for each download.** yt-dlp itself downloads quickly, in pieces as the
+  player now does. What would be saved is the time it takes yt-dlp to start and ask YouTube, about 5
+  to 15 seconds for each video. A download runs in the background, so you rarely wait for it.
+- **The cost:**
+  - A second way of downloading to keep working: video quality, Windows' picture formats,
+    captions, playlists.
+  - When YouTube breaks the direct way, listening and downloading would both fall back at once.
+  - yt-dlp would still be needed for every other site, for captions and as the backup.
+
+**What I suggest instead:** keep downloads on yt-dlp. Revisit the idea if yt-dlp ever becomes
+unreliable or slow for YouTube. Your answer to Q1 decides it.
+
+### Your question 2: keeping up with YouTube, and updating from the Help menu
+
+- **The check-up is written:** `MAINTAINING-YOUTUBE.md`. Listening, search and channels now depend on
+  the direct way, so this is worth having whatever you decide about downloads. Ask me to "go through
+  MAINTAINING-YOUTUBE.md", say once a month, or whenever something seems slow or broken. It runs the
+  live tests, finds which part broke, and says where the fix usually lies. It ends with a log entry
+  and asks before releasing.
+- **A new live test goes with it.** It checks each of YouTube's apps on its own, as otherwise one app
+  covers for another that has died. Today: the Vision Pro app works; the Android VR app works for
+  one test video and is refused for the other.
+- **Updating from the Help menu (Q2).** Help, Check for a newer version, now tells you and opens the
+  release page; that is what you asked for in entry 6. It could install the update instead:
+  1. It downloads the new vidfetch.exe from the GitHub release.
+  2. It checks the file against the checksum GitHub publishes, as it already does for yt-dlp.
+  3. It moves the running program aside, puts the new one in its place, and offers to restart.
+  4. Your settings, channels and downloads are untouched, as they live elsewhere.
+
+  One rule is in the way: "Nothing starts a second process except yt-dlp.exe." Restarting means
+  VidFetch starting itself again, once. I would allow that one exception, with your agreement. Without
+  it, VidFetch would say "Updated: close VidFetch and start it again", which also works.
+
+### Your question 3: YouTube links opening in VidFetch
+
+Windows makes this harder than it sounds. A program cannot claim just YouTube's links. Windows sends
+every web link to the default browser. Links clicked inside the browser never leave it at all. The
+"app links" that make a site's links open in its app need the site, here YouTube, to vouch for the
+app. So the ways open to us are:
+
+- **(a) Copy a link, VidFetch plays it.** A setting, "Play YouTube links I copy". When you copy a
+  YouTube link anywhere, VidFetch plays it straight away, in the background, without coming to the
+  front. Unticked, it stays as it is now: "Offer copied web addresses", which asks when you come back
+  to VidFetch. This works in every program, with JAWS's own "copy link" too, and needs nothing
+  registered with Windows. **This is my suggestion.**
+- **(b) A key from anywhere,** such as Ctrl+Alt+Y, which plays the copied link. Simpler than (a)
+  for people who copy links for other reasons, as nothing happens until you press it. It could
+  come with (a), or be offered instead of it.
+- **(c) VidFetch as your default browser.** It would play YouTube links itself, and pass every other
+  link on to your real browser. You would choose it in Windows' Settings, Default apps, for links.
+  This catches links clicked in email, in Mastodon apps and in documents, but not in the browser
+  itself. The risk: if VidFetch has a fault, every link on the computer is affected. I would not
+  suggest it.
+
+Each of these needs a setting that can be turned off.
+
+### Questions
+
+**Q1.** Keep downloads on yt-dlp, as I suggest, or try direct downloads anyway?
+ANSWER: Keep on YT-DLP.
+
+**Q2.** Shall Help, Check for a newer version, install the update itself, and may VidFetch restart
+itself afterwards (the one exception to the rule), or should it ask you to restart it?
+ANSWER: Make an exception to the rule.
+
+**Q3.** For YouTube links: (a) copy and it plays, (b) a key from anywhere, both, or (c)?
+ANSWER: Both A and B, with A as a toggle and hotkey for B configurable. You can see my StableSound project for how we implemented configurable hotkeys accessibly.
+
+**Q4.** Release 0.8.0-beta.1 now, as it is, with these questions for the next version? That means
+merging `m13-stream` into `main`, publishing the release with `release-notes.md`, and the online
+guide updating with it. Entry 11's Q1 asked whether the release notes are right; they now include
+the new listening.
+ANSWER: Implement these features prior to release.
+
+### Question from me:
+How possible would it be to transfer downloaded audio to my phone using a podcast feed? That would make it very nice to listen to documentaries on the go. I'm imagining a feature where I could subscribe to a podcast feed on my phone's podcast app, currently Overcast, and have VidFetch serve the feed. A feed could be assigned to a category, e.g. Documentaries. What do you think?
+
+## Entry 13 — Listening straight from YouTube, done (2026-11-28)
+
+Your answers to entry 12 said to do it now, and to choose the original voice. It is done, on a new
+branch, `m13-stream`, built on `m12-home`, so it goes into 0.8.0-beta.1. Nothing is merged, pushed or
+released. The test is `test-milestone-11.txt`.
+
+### What changed
+
+- **The sound's address comes from YouTube itself**, asked as YouTube's Vision Pro app, then as its
+  Android VR app. If both refuse, VidFetch asks yt-dlp, as before.
+- **The player reads YouTube's sound 1 MB at a time**, fetching the next piece while one plays.
+  This also applies to an address from yt-dlp.
+- **Jumping uses the file's own index.** YouTube's sound comes in parts of about 10 seconds, with an
+  index at the start of the file. A jump asks only for the part that holds the place.
+- **After a long pause**, when YouTube stops accepting the old address, VidFetch asks for a fresh one
+  and carries on at the same place.
+- **The original voice** is chosen where a video has several languages. Downloads needed no change:
+  yt-dlp already picks the track YouTube marks as the original, and I checked that on a video with a
+  dozen languages.
+- **Playing a YouTube video no longer asks to fetch yt-dlp first**, since it is not needed for that.
+  It is still needed for downloads, transcripts, and listening to other sites.
+- The guide has a new paragraph, in the part about searching. The release notes have two new lines.
+
+### What I measured (silently, in tests)
+
+| | Before | Now |
+|---|---|---|
+| Finding the sound | about 15 s (yt-dlp) | 0.3 to 0.4 s |
+| From asking to sound | | 0.4 to 1.5 s |
+| A whole 3½-minute song, read as fast as it comes | 107 s | 1.9 s, no gaps |
+| Jumping 5 minutes ahead | 17 s | under 1 s |
+| Jumping an hour in, on a 2-hour video | | 1.0 s |
+| Jumping 14 hours in, on a 15½-hour video | | 1.0 s |
+| An address from yt-dlp: start, and 5 minutes ahead | | 0.7 s and 0.9 s |
+
+I also tested a video of 19 seconds, an address deliberately spoiled to act as expired (a fresh one
+was fetched and reading carried on), and the choice of the original voice on a MrBeast video.
+
+### Two findings worth knowing
+
+- **YouTube's iPhone app is left out.** The library foo_ytpyp uses asks as three apps. YouTube now
+  gives the iPhone app addresses that stop after the first megabyte, as they need a token that only a
+  real iPhone can make. A video would have started and then broken off, which is worse than falling
+  back to yt-dlp at once. yt-dlp's own notes say the same.
+- **The Android VR app was refused for some videos** with "confirm you're not a bot", after I had made
+  a dozen or so requests. That is why the Vision Pro app is asked first. If YouTube starts refusing
+  both, listening falls back to yt-dlp: slower, not broken.
+
+### Not tested
+
+- **By ear:** my tests play silence. Whether the sound is smooth over a long listen, and whether a
+  jump sounds clean, is for you (sections 2 and 3).
+- **A real long pause:** the expired address was simulated, not waited for (section 5).
+- **The fallback to yt-dlp inside the app:** I tested yt-dlp's address in the player, but could not
+  make YouTube refuse both apps on demand.
+
+### No questions this time
+
+Entry 11's two questions are still open: whether the release notes are right, and whether the YouTube
+window needs a new name. The release notes now include the new listening.
+
+## Entry 12 — What foo_ytpyp does, and what VidFetch could take from it (2026-11-27)
+
+You asked me to look at aman's Mastodon post about foo_ytpyp, a YouTube component for foobar2000. I
+read its code and that of its Rust library, lib_YTPYP (both MIT, so we may borrow, with a credit), and
+tried its method against YouTube myself. Nothing in VidFetch has changed.
+
+### What it does
+
+- **Search, playlists, channels and mixes:** it asks YouTube's own web API directly. VidFetch already
+  does exactly this, since milestone 3 (`youtube.rs`), so there is nothing new for us there.
+- **The sound:** this is the new part. It asks YouTube for the video the way YouTube's own apps do (the
+  Apple Vision Pro app, then the iPhone app, then the Android VR headset app). YouTube gives those apps
+  plain, ready-to-use addresses for the sound. No JavaScript runs, nothing is unscrambled, and yt-dlp is
+  not needed. VidFetch asks yt-dlp for this address instead, which takes about 15 seconds.
+- **Playing:** it reads the sound in pieces of 1 MB, asking for each piece by position, instead of
+  fetching the file in one long stream. That is why its seeking is instant.
+- **Small touches:** it prefers the original voice over YouTube's AI-dubbed tracks; it gets a fresh
+  address when the old one expires after a long pause; and it retries when the connection drops.
+
+### What I measured today
+
+I asked once, as the Android VR app, for a public music video.
+
+- **YouTube answered in under half a second**, with plain addresses for all 26 of its formats,
+  including the M4A sound VidFetch uses. yt-dlp takes about 15 seconds for the same answer.
+- **The whole sound in one stream, as VidFetch's player now reads it, was held back hard by YouTube:**
+  3.4 MB took 107 seconds, for a song that lasts 3 minutes 33. That is barely twice as fast as it plays.
+- **The same address asked for 1 MB at a time:** one piece from the middle came in 0.7 seconds.
+
+The second point matters. VidFetch hands the address to Windows (Media Foundation), which reads it as
+one long stream. If YouTube holds that stream back the same way, any slow moment leaves almost nothing
+in reserve, so the sound breaks up. That would explain the sound breaking up you reported in entry 11.
+It would also explain the 17 seconds it took to jump 5 minutes ahead (entry 3). I have not proved this:
+I measured with a test tool, not with VidFetch's player, and yt-dlp's address may behave a little
+differently from the Android VR app's.
+
+### What I suggest (Q1, Q2)
+
+A milestone of its own, with two parts:
+
+1. **Listening gets its address straight from YouTube**, in about half a second, trying the app
+   clients in turn. If all of them fail, it falls back to yt-dlp, as search already does. The
+   15-second wait before a video plays would become a second or two.
+2. **The player reads the sound in 1 MB pieces** through WinHTTP, which VidFetch already uses, handing
+   each piece to Media Foundation as if it were a file. Seeking should then take about a second, and
+   the sound would no longer depend on one long stream that YouTube holds back. When an address expires,
+   it gets a fresh one and carries on from the same place.
+
+Both fit our rules: no new program (one fewer start of yt-dlp, in fact), no new crate, and no FFmpeg.
+I would start with part 2 against yt-dlp's address, which would show whether the pieces cure the
+breaking up on their own.
+
+**The honest cost:** this way works only while YouTube keeps giving those apps plain addresses. When it
+stops, VidFetch needs a new version, where yt-dlp updates itself. The fallback to yt-dlp means
+listening would become slow again then, not broken.
+
+**Downloads stay with yt-dlp**, in my view. Downloads are not in a hurry. yt-dlp also handles the other
+sites, captions, and YouTube's changes, and a download starting a few seconds later costs nothing.
+
+**Q1.** Shall I plan this as the next milestone, after 0.8.0 is released: the address straight from
+YouTube with yt-dlp as the fallback, and the player reading in pieces?
+ANSWER:
+Do it asap, I won't make the release public until this is tested.
+**Q2.** Shall listening also choose the original voice over YouTube's AI-dubbed tracks, where a video
+has both? I would do the same for downloads, through yt-dlp's choice of format.
+ANSWER:
+Yes, unless there is any good reason not to do so.
+## Entry 11 — Your milestone 9 notes, and 0.8.0-beta.1 ready to release (2026-11-10)
+
+Everything is on the branch `m12-home`, with the version now 0.8.0-beta.1. Nothing is merged, pushed
+or released yet: the online guide follows `main`, so merging would publish the new guide before the
+program. The test is `test-milestone-10.txt`, a short one. The new release notes are in
+`release-notes.md` (Q1).
+
+### The sporadic sound and JAWS going quiet
+
+I looked through the player, and found one real fault. It is the likely cause of JAWS going quiet,
+but I am less sure about the sound.
+
+- **Found and fixed: the window froze as each sound started.** When a video's sound was found, the Play
+  window opened it over the internet while making everything else wait, including JAWS. JAWS waits for the window
+  it is reading, so it went silent. I measured it: the window did not answer for just over a second.
+  On a slow moment of YouTube's, it could be much longer. That now happens behind the scenes. Over a
+  minute of streaming, the window answered within 17 thousandths of a second every time.
+- **Checked and found sound: everything else.** The player keeps a full second of sound queued ahead,
+  through the ordinary Windows sound output, and used little of the computer's effort while playing.
+  The step that hushes JAWS as the Play window opens stops after its four tries, so it cannot keep
+  silencing JAWS.
+- **Not explained: sound breaking up for a long time.** If YouTube itself sends the sound slowly, the
+  second queued ahead runs out, and the sound breaks up. Nothing in VidFetch could prevent that, apart from
+  fetching the whole sound first, which is slower to start. My scratch tests played silently, so I could not
+  hear it. Section 2 of the test asks you to note the circumstances if it happens again.
+
+### Your other notes
+
+- **"Where to go" is replaced:** the list is now called "YouTube Home Menu". Alt+W still moves to
+  it, as in every other list, though JAWS will no longer announce Alt+W for this list, as the name has no W.
+- **The guide now says plainly that YouTube home is not the main window,** in "Words you will meet"
+  and in "The YouTube window".
+- **The Back item in the main window's Download menu** was still greyed out at the top level, though
+  Backspace there now opens home. It is enabled now.
+
+### The menus in the YouTube window: my thinking
+
+You were right that it can confuse. I thought about calling the window "YouTube shortcuts", as you
+suggested. But the confusion is less about the name than about two things: some menus are missing, and nothing says
+where they went. So I did three things instead:
+
+1. **The YouTube window now has the Options menu**, the same as the main window's. Its choices
+   matter while you browse: sound or video before Ctrl+D, the playing speed, and the rest. Each choice
+   is said there, and saved.
+2. **The way out says where it leads.** The last line of home is now "Your downloads, in the main
+   window: 41", and the Go menu's last item is "Your downloads, in the main window".
+3. **The guide says so too.** The YouTube window has the menus that apply to it, Video, Go, Options and Help,
+   and Escape goes to the main window for the rest.
+
+The File and Category menus stay in the main window. Their contents, such as the output folder, import and
+categories, are about your downloads. If you would still like the window renamed, it is one line to change (Q2).
+
+### Questions
+
+**Q1.** Are the new release notes in `release-notes.md` right? When you say yes, I merge this branch into
+`main`, tag 0.8.0-beta.1, publish the release with these notes, and the guide online updates with it.
+
+ANSWER:
+
+**Q2.** With the Options menu added and the way out named, is the YouTube window clear enough now, or
+would you still like it renamed?
+
+ANSWER:
+
+## Entry 10 — Released, and YouTube home (2026-11-10)
+
+### The release is out
+
+**VidFetch 0.7.0-beta.1 is published**, at https://github.com/ldefontenay/vidfetch/releases, with your
+approved notes. Both download links, in the README and in the guide, now work: I fetched both files to
+check.
+
+**One change from what I told you.** I said I would mark it as a pre-release. But GitHub leaves
+pre-releases out of its "latest" links, so the download links on the README and in the guide would
+have stayed broken. I published it as an ordinary release instead. Its title says "(beta)", and its
+notes say it is a beta. If you would rather have GitHub's pre-release label, the links would need to
+name the version, and change with each release. I don't recommend that.
+
+I have not announced it anywhere, as you said you will (Q3).
+
+### YouTube home (your Q2)
+
+Built on a new branch, `m12-home`, not merged or pushed. It is not in the released version, and the
+online guide does not describe it yet. They change together at the next release. The test is
+`test-milestone-9.txt`.
+
+- **VidFetch opens on YouTube home**, the first list in the YouTube window. It has six lines:
+  - Search YouTube
+  - New videos from your channels
+  - Your channels: 23
+  - Recently played: 12
+  - Listen to or download a web address
+  - Your downloads: 41
+
+  Enter opens one. "Listen to or download a web address" opens New download, as Ctrl+N does.
+- **Home is always the first list**, however you reached the YouTube window, with Ctrl+F or Ctrl+L
+  for example. So **Backspace always comes back to it**, a list at a time. **Ctrl+Y** goes straight
+  there, from the YouTube window or the main window.
+- **Escape still goes to your downloads**, from any list, as before. The Close window button and the
+  Go menu's item, now called "Your downloads", do the same.
+- **In the main window, Backspace at the top level now opens home.** Inside a playlist's videos it
+  still goes back to all your downloads first. Backspace thus always leads towards home.
+- **Options menu, Start in YouTube home**, is on unless you turn it off, including for you: your
+  settings file has no line for it yet, so it starts on.
+- When VidFetch offers to carry on with an unfinished queue at start, or shows the welcome the first
+  time, home opens after you have answered, not underneath.
+
+**Tried by me in scratch copies**, with the window driven by a script. Home opens at start, and after the
+welcome on a first start. Each line's Enter does what it says. Backspace from search results returns to
+home. Ctrl+Y and Backspace in the main window reopen home. The accessibility probe found every control
+named, and no repeated or missing letters.
+**Not tried:** how JAWS reads it all. Also untried: the start-up order with a queue left over,
+as my scratch copies had none.
+
+### The welcome message, rewritten
+
+New users see it once, so you will not see it unless you start with empty settings. Here it is:
+
+> Welcome to VidFetch, an accessible interface for YouTube, which can also download from many other
+> video sites.
+>
+> When you close this, VidFetch opens on YouTube home: a short list of where to go. Search YouTube,
+> the new videos from channels you follow, your channels, what you played lately, a web address, and
+> your downloads. Move with the arrow keys and press Enter.
+>
+> In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes
+> back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.
+>
+> Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) chooses video instead,
+> and whether VidFetch starts on home or on your downloads.
+>
+> F1 opens the guide, which takes you through it all step by step.
+
+The old one said Ctrl+F twice and explained Ctrl+N at length; home now does that work.
+
+### Questions
+
+**Q1.** After your test, shall I merge home into `main` and release it as 0.8.0-beta.1, with release notes
+for you to read first, as before?
+
+ANSWER: Yes.
+
+**Q2.** Home has six lines. Would you add anything, or take anything off? For example, a line for the
+queue when something is downloading, or for the categories of your downloads.
+
+ANSWER: No, good for now.
+
 ## Entry 9 — VidFetch is public; the release waits for you (2026-11-10)
 
 ### Done, with your permission (entry 8, Q1 and Q2)

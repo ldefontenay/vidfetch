@@ -16,11 +16,12 @@ newest entry at the top.
 
 Split off from a Video Scribe session on 2 November 2026; this repository is now worked on on its own.
 
-- Milestones 1 to 9 are on `main`, tested and pushed. Log entry 9 has the open questions.
+- Everything up to `m14-links` is on `main`, tested, and released as 0.8.0-beta.1 (28 November 2026).
 - The repository is **public** since 10 November 2026; the guide is at
-  https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is tagged and built as a **draft**
-  release; publish it (`gh release edit v0.7.0-beta.1 --draft=false --prerelease`) only once the user
-  approves `release-notes.md`. Never put private details in anything committed now.
+  https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is published as an ordinary
+  release titled beta (a pre-release would break the README's "latest" links). Never put private
+  details in anything committed now. Pushing `src/help.html` to `main` republishes the online guide,
+  so merge a feature into `main` only when releasing it.
 - `src/announce.rs` raises UI Automation notifications on a provider of its own, and uses a hidden
   live region when NVDA is running. `hush()` stops JAWS through its COM API for the quiet Play window.
 - Deno is optional, in `tools\deno`, fetched on request; yt-dlp starts it, not VidFetch.
@@ -35,6 +36,15 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
 - The user now uses VidFetch for real: their settings are in `%APPDATA%\VidFetch` and yt-dlp in
   `%LOCALAPPDATA%\VidFetch\tools`. Test with `APPDATA` and `LOCALAPPDATA` pointed at a temporary
   folder (copy yt-dlp.exe into its `VidFetch\tools`), and never touch theirs.
+- Listening gets YouTube's sound address itself (`youtube::sound`, as the Vision Pro then Android VR
+  app; the iPhone app's addresses stop after 1 MB) with yt-dlp as the fallback, and `src/stream.rs`
+  reads googlevideo sound in 1 MB pieces as an IStream for Media Foundation, jumping by the file's
+  `sidx` index.
+- `m14-links`: Options, Play YouTube links I copy (clipboard listener, comes to the front and
+  plays); a global hotkey, Ctrl+Win+Y by default, typed as words (`hotkey.rs`, from StableSound;
+  `hotkeybox.rs`); Help, Check for a newer version installs the update, checked by GitHub's SHA-256;
+  only one VidFetch runs (a named mutex). `VF_PROBE=hotkey` opens the hotkey window at start, for the
+  probe. MAINTAINING-YOUTUBE.md is the YouTube check-up.
 - Video Scribe's yt-dlp encoding fix (`--encoding utf-8`) came from here and lives in that repository.
 
 ## Editing practice
@@ -64,7 +74,9 @@ modify them from a VidFetch session.
 3. Keyboard first. Every state change the user causes is audible or announced.
 4. Small. Prefer Windows built-ins (Media Foundation, WinHTTP, CNG, the property system) to crates.
    **FFmpeg does not ship**: Media Foundation joins YouTube's separate picture and sound.
-5. Nothing starts a second process except `yt-dlp.exe`.
+5. Nothing starts a second process except `yt-dlp.exe`, with one exception the user agreed to (log
+   entry 14, Q2): after Help, Check for a newer version installs an update, VidFetch starts the new
+   copy of itself (`newer::restart`).
 6. A download is written under a temporary name and renamed when whole, never half-written under its
    real name.
 
@@ -93,5 +105,8 @@ VF_URL=<address> VF_OUT=<folder> [VF_FORMAT=m4a|mp3] [VF_WHOLE=1] [VF_STOP_AT=3]
 
 - **Video Scribe**, **NoteFetch**, **Photo Scribe**: same author, MIT; code reused with a note in each
   module saying where it came from.
+- **lib_YTPYP** (MIT, Aman Kumar Gupta), the library of foo_ytpyp: the method of asking YouTube's app
+  clients for the sound, and reading it in pieces. Its client details are reused, with a note in
+  `youtube.rs` and `stream.rs`.
 - **yt-dlp** (Unlicense): downloaded at run time from its GitHub release, checked against its checksum,
   never shipped.

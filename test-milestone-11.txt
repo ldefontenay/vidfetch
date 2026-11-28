@@ -1,0 +1,113 @@
+VidFetch - milestone 11: listening straight from YouTube
+=========================================================
+
+Why: your answers to log entry 12. Log entry 13 says what changed. Listening now asks YouTube for
+the sound itself, the way YouTube's own apps do, instead of waiting for yt-dlp, and reads the sound a
+piece at a time. It should start sooner, jump sooner, and not break up.
+
+How to start it: run
+C:\Users\ldefo\dev\VidFetch\target\release\vidfetch.exe
+Help, About still says 0.8.0-beta.1: this goes into the same release.
+
+
+Section 1 - starting to play
+----------------------------
+
+1.1  Search YouTube for anything, and press Enter on a video. About how long is it from Enter to
+     the sound? Before, it was about 15 seconds the first time.
+ANSWER: The first time, maybe 2-3 seconds, then very quick with page-down.
+
+1.2  Press Page Down a few times, letting each one play a moment. Does each start quickly? Does
+     JAWS stay responsive?
+ANSWER: Yes.
+
+1.3  Press Escape, choose a different video further down the list, and press Enter. Quick too?
+ANSWER: Yes
+
+ANYTHING ODD:
+No
+
+Section 2 - jumping about
+-------------------------
+
+2.1  Search for something long, such as "audiobook", and play a video of an hour or more.
+     Press End. How long until the sound carries on, near the end? Before, a jump of 5 minutes
+     took about 17 seconds.
+ANSWER: An 8-hour jump was virtually instant.
+
+2.2  Press Home, then Alt+F a few times, then the Right arrow a few times. Does each jump land
+     quickly, and does T say the place you expect?
+ANSWER: Yes
+
+2.3  Press End, then Left a few times. Does going back work as well as going forward?
+ANSWER: Yes
+
+ANYTHING ODD:
+No.
+
+Section 3 - smooth sound
+------------------------
+
+3.1  Let one video play for ten minutes or more, at normal speed, then at a faster speed
+     (Shift+Up). Does the sound stay smooth all the way? If it breaks up, note the time, the video,
+     and whether a download was running.
+ANSWER: Sound stayed smooth.
+
+3.2  If you can, do the same while a download runs in the main window.
+ANSWER: Sound remained smooth while downloading a long audiobook and playing another, skipping around a lot.
+
+ANYTHING ODD:
+No.
+
+Section 4 - the original voice
+------------------------------
+
+4.1  Search for "MrBeast" and play one of his recent videos. Many of them carry the sound in a
+     dozen languages. Do you hear the original English voice?
+ANSWER: Yes
+
+ANYTHING ODD:
+No.
+
+Section 5 - a long pause
+------------------------
+
+YouTube's link to a sound stops working after some hours. VidFetch should get a fresh one and
+carry on. This one can wait until it suits you.
+
+5.1  Play a long video, pause it with Alt+P, and leave the Play window open for a few hours, or
+     overnight, or let the computer sleep. Then press Alt+P again. Does it carry on where you were?
+ANSWER: Will test later, trusting it for now.
+
+ANYTHING ODD:
+No.
+
+Section 6 - a web address, and downloads
+----------------------------------------
+
+6.1  Copy the address of a YouTube video. On YouTube home, choose "Listen to or download a web
+     address", paste it, and choose to listen. Is the title said quickly, and does it play?
+ANSWER: Yes
+
+6.2  Download one video as sound, as you normally would. Did it work as before? Downloads still go
+     through yt-dlp, so nothing should have changed.
+ANSWER: Yes, all good.
+
+ANYTHING ODD:
+No.
+
+Section 7 - the guide
+---------------------
+
+7.1  Press F1 and find the paragraph beginning "Listening asks YouTube directly too", in the
+     part about searching. Is it clear?
+ANSWER: Yes
+
+ANYTHING ODD:
+No.
+
+## Questions:
+1. Would there be any disadvantage in downloading with the new method too and having YT-DLP as the backup for downloads? Might that avoid the aditional sound extraction stage? Just wondering.
+2. If this is a sensible idea, please create a workflow in a markdown file to maintain the app's compatibility with Youtube, which I can ask you to go through on a schedule or when the app breaks. The realeased app should then also include an easy mechanism to update the app under the help menu.
+3. This is the best Youtube player I've ever had the pleasure of using under Windows. Could features be implemented to make Youtube links automatically open and start playing in VidFetch? This should be a setting that the user can toggle.
+

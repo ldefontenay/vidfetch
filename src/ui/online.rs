@@ -67,6 +67,63 @@ pub enum Row {
     More(String),
     /// Something played lately.
     Played(Played),
+    /// A line of YouTube home: where it goes, and the line as shown.
+    Home(Place, String),
+}
+
+/// Where a line of YouTube home goes.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Place {
+    Search,
+    New,
+    Channels,
+    History,
+    Address,
+    Downloads,
+}
+
+/// YouTube home: everything VidFetch does, one line each, so a newcomer finds
+/// it all with the arrow keys (log entry 9, Q2).
+fn home_rows(app: &App) -> Vec<Row> {
+    let channels = app.channels.len();
+    let played = history::load().len();
+    let downloads = library::list_all(&app.cfg.output_folder(), None).len();
+    vec![
+        Row::Home(Place::Search, "Search YouTube".into()),
+        Row::Home(
+            Place::New,
+            if channels == 0 {
+                "New videos from your channels: you follow none yet".into()
+            } else {
+                "New videos from your channels".into()
+            },
+        ),
+        Row::Home(
+            Place::Channels,
+            if channels == 0 {
+                "Your channels: none yet".into()
+            } else {
+                format!("Your channels: {channels}")
+            },
+        ),
+        Row::Home(
+            Place::History,
+            if played == 0 {
+                "Recently played: nothing yet".into()
+            } else {
+                format!("Recently played: {played}")
+            },
+        ),
+        Row::Home(Place::Address, "Listen to or download a web address".into()),
+        Row::Home(
+            Place::Downloads,
+            if downloads == 0 {
+                "Your downloads, in the main window: none yet".into()
+            } else {
+                format!("Your downloads, in the main window: {downloads}")
+            },
+        ),
+    ]
 }
 
 impl Row {
@@ -113,6 +170,7 @@ impl Row {
                 )
             }
             Row::More(_) => "More: Enter fetches the next page.".into(),
+            Row::Home(_, line) => line.clone(),
         }
     }
 
@@ -161,6 +219,7 @@ pub enum Shows {
     Playlists(Channel),
     Playlist(Playlist),
     History,
+    Home,
 }
 
 /// One list, and which row was chosen when it was left.
@@ -262,6 +321,7 @@ fn label(o: &Online) -> String {
             plain(&p.title)
         ),
         Shows::History => "&What you played lately, newest first:".into(),
+        Shows::Home => "YouTube Home Menu:".into(),
     }
 }
 
@@ -278,6 +338,7 @@ fn title(o: &Online) -> String {
         Shows::Playlist(p) if p.title.is_empty() => "Playlist".into(),
         Shows::Playlist(p) => p.title.clone(),
         Shows::History => "Recently played".into(),
+        Shows::Home => "YouTube home".into(),
     };
     format!("{what} - VidFetch")
 }
@@ -289,6 +350,7 @@ fn enter_words(row: Option<&Row>) -> &'static str {
         Some(Row::Playlists(_)) => "O&pen playlists  Enter",
         Some(Row::Playlist(_)) => "O&pen playlist  Enter",
         Some(Row::More(_)) => "Fetch &more  Enter",
+        Some(Row::Home(..)) => "O&pen  Enter",
         _ => "&Play  Enter",
     }
 }
@@ -344,6 +406,14 @@ fn open<F: FnOnce(HWND, &mut App)>(hwnd: HWND, app: &mut App, first: F) {
         }
     };
     app.browse = Some(b);
+    // Home is always at the bottom, so Backspace comes back to it.
+    app.online.push(Online {
+        shows: Shows::Home,
+        rows: home_rows(app),
+        at: 0,
+        loading: false,
+    });
+    show_top(b, app);
     unsafe {
         let _ = EnableWindow(main, false);
         let _ = ShowWindow(b, SW_SHOW);
@@ -371,6 +441,12 @@ fn run(b: HWND) {
             return;
         }
         let ours = msg.hwnd == b || unsafe { IsChild(b, msg.hwnd) }.as_bool();
+        // Alt+W is the list's letter in every list, and YouTube Home Menu's
+        // name has no W to carry it.
+        if ours && msg.message == WM_SYSKEYDOWN && msg.wParam.0 == b'W' as usize {
+            focus(b, IDC_LIST);
+            continue;
+        }
         if ours && msg.message == WM_KEYDOWN {
             if let Some(id) = shortcut(msg.wParam.0 as u16) {
                 unsafe {
@@ -411,6 +487,7 @@ fn shortcut(key: u16) -> Option<i32> {
         b'R' => Some(IDM_RELATED),
         b'K' => Some(IDM_COMMENTS),
         b'T' => Some(IDM_TRANSCRIPT),
+        b'Y' => Some(IDM_HOME),
         _ => None,
     }
 }
@@ -669,12 +746,58 @@ fn spoken(label: &str) -> String {
         .to_string()
 }
 
+/// Opens the YouTube window on its home, or goes back to it.
+pub fn home(hwnd: HWND, app: &mut App) {
+    open(hwnd, app, go_home);
+}
+
+/// Back to YouTube home, from however far in.
+fn go_home(hwnd: HWND, app: &mut App) {
+    if app.online.len() <= 1 {
+        // Just opened, or there already: the window or list says itself.
+        if app.online.len() == 1 {
+            app.online[0].rows = home_rows(app);
+            show_top(hwnd, app);
+        }
+        focus(hwnd, IDC_LIST);
+        return;
+    }
+    stop_looking(hwnd, app);
+    app.online.truncate(1);
+    app.online[0].rows = home_rows(app);
+    show_top(hwnd, app);
+    say(hwnd, "YouTube home.");
+    focus(hwnd, IDC_LIST);
+}
+
+/// Enter on a line of YouTube home.
+fn go_to(hwnd: HWND, app: &mut App, place: Place) {
+    match place {
+        Place::Search => search(hwnd, app),
+        Place::New => new_videos(hwnd, app),
+        Place::Channels => your_channels(hwnd, app),
+        Place::History => recently_played(hwnd, app),
+        Place::Downloads => close(hwnd, app),
+        Place::Address => {
+            let main = main_of(hwnd, app);
+            close(hwnd, app);
+            unsafe {
+                let _ = PostMessageW(Some(main), WM_COMMAND, WPARAM(IDM_ADD as usize), LPARAM(0));
+            }
+        }
+    }
+}
+
 /// Back one list; from the first, the window closes.
 fn back(hwnd: HWND, app: &mut App) {
     app.online.pop();
     if app.online.is_empty() {
         close(hwnd, app);
         return;
+    }
+    if app.online.len() == 1 && matches!(app.online[0].shows, Shows::Home) {
+        // What it counts may have changed meanwhile.
+        app.online[0].rows = home_rows(app);
     }
     show_top(hwnd, app);
     let l = app.online.last().map(label).unwrap_or_default();
@@ -1215,7 +1338,8 @@ fn show_transcript(hwnd: HWND, app: &mut App, id: String, name: String) {
 // ---------------------------------------------------------------- listening
 
 /// The address of a video's sound, found on a thread, or at once if it was
-/// found lately: yt-dlp takes about 4 seconds.
+/// found lately: about half a second from YouTube itself, or about 4
+/// seconds through yt-dlp.
 fn sound_of(app: &App, url: &str) -> mpsc::Receiver<Result<String, String>> {
     let (tx, rx) = mpsc::channel();
     let sounds = app.sounds.clone();
@@ -1286,6 +1410,11 @@ fn ytdlp_exe() -> Option<PathBuf> {
     })
 }
 
+/// The video id of a YouTube address; None for other sites.
+fn youtube_id(url: &str) -> Option<String> {
+    ytdlp::video_id(url).filter(|_| ytdlp::is_youtube(url))
+}
+
 fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
     let started = Instant::now();
     loop {
@@ -1303,7 +1432,13 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    let r = match ytdlp_exe() {
+    // Straight from YouTube, in about half a second; yt-dlp if that fails.
+    let video = youtube_id(url);
+    let direct = match video.as_deref() {
+        Some(id) => youtube::sound(id, &AtomicBool::new(false)),
+        None => Err(String::new()),
+    };
+    let r = direct.or_else(|_| match ytdlp_exe() {
         None => Err(
             "listening needs yt-dlp, which VidFetch fetches the first time you \
                      download something."
@@ -1314,10 +1449,13 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
             ytdlp::sound_address(&exe, url, &stop)
                 .and_then(|a| a.ok_or_else(|| "it was stopped.".to_string()))
         }
-    };
+    });
     let mut all = sounds.lock().unwrap();
     match &r {
         Ok(a) => {
+            if let Some(id) = &video {
+                crate::stream::belongs_to(a, id);
+            }
             all.insert(url.to_string(), Sound::Found(a.clone(), Instant::now()));
         }
         Err(_) => {
@@ -1378,9 +1516,6 @@ fn track_at(hwnd: HWND, app: &mut App, i: usize) -> Option<listen::Track> {
 /// Enter on a video, or on something played lately: the Play window, which
 /// goes on through the list with Page Down and Page Up.
 fn play_row(hwnd: HWND, app: &mut App, i: usize) {
-    if matches!(top_row(app, Some(i)), Some(Row::Video { .. })) && !may_use_ytdlp(hwnd) {
-        return;
-    }
     if let Some(Row::Played(p)) = top_row(app, Some(i)) {
         if p.video().is_none() && !std::path::Path::new(&p.key).exists() {
             let p = p.clone();
@@ -1486,14 +1621,19 @@ pub fn listen_address(hwnd: HWND, app: &mut App, url: String) {
         Some(id) => format!("https://www.youtube.com/watch?v={id}"),
         None => url,
     };
-    if !may_use_ytdlp(hwnd) {
+    // A YouTube video needs no yt-dlp: its sound and name come from YouTube.
+    let video = youtube_id(&url);
+    if video.is_none() && !may_use_ytdlp(hwnd) {
         return;
     }
     say(hwnd, "Please wait.");
     prefetch(app, &url);
     look(hwnd, app, move |stop| {
-        let name = ytdlp_exe()
-            .and_then(|exe| ytdlp::title(&exe, &url, false, stop))
+        let name = video
+            .and_then(|id| youtube::details(&id, stop).ok())
+            .map(|d| d.title)
+            .filter(|t| !t.is_empty())
+            .or_else(|| ytdlp_exe().and_then(|exe| ytdlp::title(&exe, &url, false, stop)))
             .unwrap_or_else(|| url.clone());
         if stop.load(Ordering::Relaxed) {
             return None;
@@ -2216,6 +2356,15 @@ fn follows(app: &App, c: &Channel) -> bool {
 
 /// A command in the YouTube window. False for what it does not know.
 fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
+    if super::is_option(id) {
+        // The main window keeps the options; what it says is said here.
+        let main = main_of(hwnd, app);
+        HUSH.with(|h| h.set(true));
+        super::command(main, app, id);
+        HUSH.with(|h| h.set(false));
+        say(hwnd, &get_text(main, IDC_STATUS));
+        return true;
+    }
     let row = chosen_row(hwnd, app);
     let r = row.as_ref().map(|(_, r)| r);
     match id {
@@ -2224,6 +2373,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         IDM_CHANNELS => your_channels(hwnd, app),
         IDM_HISTORY => recently_played(hwnd, app),
         IDM_BACK => back(hwnd, app),
+        IDM_HOME => go_home(hwnd, app),
         IDM_CLOSE => close(hwnd, app),
         IDM_HELP => help(hwnd),
         IDM_RELATED => match r.and_then(Row::video) {
@@ -2249,6 +2399,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             Some((_, Row::Playlists(c))) => show_playlists(hwnd, app, c),
             Some((_, Row::Playlist(p))) => show_playlist(hwnd, app, p),
             Some((_, Row::More(t))) => more(hwnd, app, t),
+            Some((_, Row::Home(place, _))) => go_to(hwnd, app, place),
             None => say(hwnd, "The list is empty. Backspace goes back."),
         },
         IDM_DOWNLOAD => match row {
@@ -2383,6 +2534,8 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 /// Greys out what cannot apply to the row chosen, as the user asked
 /// (milestone 4 test, section 1); the buttons stay as they are.
 fn init_menu(hwnd: HWND, app: &App, menu: HMENU) {
+    // The Options menu is the third, after Video and Go.
+    super::fill_options(super::submenu(unsafe { GetMenu(hwnd) }, 2), &app.cfg, menu);
     let row = chosen_row(hwnd, app).map(|(_, r)| r);
     let r = row.as_ref();
     let video = r.and_then(Row::video);
@@ -2493,6 +2646,7 @@ fn context_menu(hwnd: HWND, app: &mut App, at: LPARAM) {
             (IDM_BROWSER, "Open in &browser"),
         ],
         Row::More(_) => vec![(IDM_OPEN, "Fetch &more\tEnter")],
+        Row::Home(..) => vec![(IDM_OPEN, "&Open\tEnter")],
         Row::Played(p) => {
             let mut items = vec![(IDM_OPEN, "&Play, from where you stopped\tEnter")];
             if p.video().is_some() {

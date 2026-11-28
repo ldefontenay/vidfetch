@@ -94,6 +94,10 @@ const IDM_DELETE_CATEGORY: i32 = 2052;
 const IDM_PLAY_NEXT: i32 = 2060;
 const IDM_CUT_SILENCE: i32 = 2061;
 const IDM_OFFER_COPIED: i32 = 2062;
+const IDM_HOME: i32 = 2067;
+const IDM_START_HOME: i32 = 2068;
+const IDM_PLAY_COPIED: i32 = 2069;
+const IDM_PLAY_HOTKEY: i32 = 2070;
 const IDM_HISTORY: i32 = 2048;
 const IDM_CAPTIONS_TEXT: i32 = 2049;
 const IDM_ADD: i32 = 2023;
@@ -132,8 +136,17 @@ const WM_SETTLE: u32 = WM_APP + 14;
 const WM_RESUME: u32 = WM_APP + 15;
 /// VidFetch has come to the front with a web address newly copied.
 const WM_OFFER: u32 = WM_APP + 16;
+/// A YouTube link, copied or from the hotkey, is waiting to play.
+const WM_PLAY_LINK: u32 = WM_APP + 30;
 /// What the look for a newer version found: a boxed `(asked, answer)`.
 const WM_NEWER: u32 = WM_APP + 17;
+/// A newer VidFetch has been fetched and put in place, or could not be.
+const WM_INSTALLED: u32 = WM_APP + 31;
+/// What is said a moment after start, once the first window has been read.
+const START_NOTE_TIMER: usize = 31;
+const START_NOTE_MS: u32 = 2500;
+/// VidFetch has started, and what it says first is done: open YouTube home.
+const WM_HOME: u32 = WM_APP + 18;
 const IDM_IMPORT: i32 = 2063;
 const IDM_BACKUP: i32 = 2064;
 const IDM_DENO: i32 = 2065;
@@ -148,24 +161,24 @@ thread_local! {
 
 const WELCOME: &str = "Welcome to VidFetch, an accessible interface for YouTube, which can also \
 download from many other video sites.\n\n\
-Ctrl+F searches YouTube: Enter on a video listens to it, and Ctrl+D downloads it. Ctrl+L shows \
-what is new from the channels you follow, with no account needed.\n\n\
-To use an address instead, copy the address of a video or a playlist in your browser, with Alt+D then Ctrl+C, then press \
-Ctrl+N here: the address is already filled in, so Enter starts the download. Each download takes \
-its place in the list of downloads, where Enter plays it and the Applications key opens a menu of \
-what else can be done. A playlist gets a folder of its own: Enter on it shows its videos, and \
-Ctrl+U fetches only its new ones.\n\n\
-Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O), and the New download \
-window, choose video instead, and the picture quality. While one download runs, Ctrl+N adds the \
-next to a queue.\n\n\
-Ctrl+F searches YouTube: Enter on a video plays its sound straight away, and Ctrl+D downloads it. \
-Follow a channel from a video's context menu, and Ctrl+L shows what is new from your channels. \
-F1 opens the help.";
+When you close this, VidFetch opens on YouTube home: a short list of where to go. Search YouTube, \
+the new videos from channels you follow, your channels, what you played lately, a web address, \
+and your downloads. Move with the arrow keys and press Enter.\n\n\
+In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes \
+back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.\n\n\
+Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) chooses video instead, \
+and whether VidFetch starts on home or on your downloads.\n\n\
+F1 opens the guide, which takes you through it all step by step.";
 
 struct App {
     cfg: Config,
     /// No settings file yet: say hello and explain.
     welcome: bool,
+    /// Started by an update of itself, which is said.
+    updated: bool,
+    /// Said a moment after start: the update, or a hotkey another program
+    /// has. Said, not shown, so it does not stand in the way each time.
+    start_note: Vec<String>,
     /// The job running now, by its stop flag.
     job: Option<Arc<AtomicBool>>,
     /// What the job running now is, unless it is updating yt-dlp.
@@ -206,6 +219,12 @@ struct App {
     /// The clipboard's number when VidFetch last looked at it, so a copy is
     /// offered only once.
     clip_seen: u32,
+    /// The hotkey that plays a copied link, while it is held.
+    play_key: Option<crate::hotkey::Registration>,
+    /// A YouTube link waiting to play, once the Play window has closed; and
+    /// how many times it has waited.
+    link: Option<String>,
+    link_waits: u32,
     /// The YouTube channels followed.
     channels: Vec<channels::Channel>,
     /// What is being looked up online now: its number, to know its answer,
@@ -218,10 +237,12 @@ struct App {
     tidied: usize,
 }
 
-pub fn run(cfg: Config, welcome: bool) {
+pub fn run(cfg: Config, welcome: bool, updated: bool) {
     let app = Box::new(App {
         cfg,
         welcome,
+        updated,
+        start_note: Vec::new(),
         job: None,
         current: None,
         queue: VecDeque::new(),
@@ -239,6 +260,9 @@ pub fn run(cfg: Config, welcome: bool) {
         online: Vec::new(),
         sounds: Default::default(),
         clip_seen: 0,
+        play_key: None,
+        link: None,
+        link_waits: 0,
         channels: channels::load(),
         lookup: None,
         next_lookup: 0,
@@ -342,6 +366,30 @@ unsafe extern "system" fn dialog_proc(
                         count(app.tidied)
                     );
                 }
+                let _ = windows::Win32::System::DataExchange::AddClipboardFormatListener(hwnd);
+                if app.updated {
+                    app.start_note.push(format!(
+                        "VidFetch is updated to version {}.",
+                        env!("CARGO_PKG_VERSION")
+                    ));
+                }
+                if let Some(why) = claim_hotkey(hwnd, app) {
+                    ready = format!("{ready} {why}");
+                    app.start_note.push(why);
+                }
+                if !app.start_note.is_empty() {
+                    SetTimer(Some(hwnd), START_NOTE_TIMER, START_NOTE_MS, None);
+                }
+                // For checking a window with the accessibility probe, which
+                // cannot open menus: VF_PROBE=hotkey opens that one at start.
+                if std::env::var("VF_PROBE").as_deref() == Ok("hotkey") {
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        WM_COMMAND,
+                        WPARAM(IDM_PLAY_HOTKEY as usize),
+                        LPARAM(0),
+                    );
+                }
                 set_text(hwnd, IDC_STATUS, &ready);
                 focus(hwnd, IDC_LIST);
             }
@@ -358,12 +406,25 @@ unsafe extern "system" fn dialog_proc(
             }
             if app(hwnd).is_some_and(|a| !a.resume.is_empty()) {
                 let _ = PostMessageW(Some(hwnd), WM_RESUME, WPARAM(0), LPARAM(0));
+            } else if app(hwnd).is_some_and(|a| !a.welcome) {
+                // Otherwise after the welcome, or after the queue is offered:
+                // a message box there would let it in underneath.
+                let _ = PostMessageW(Some(hwnd), WM_HOME, WPARAM(0), LPARAM(0));
             }
             0 // zero: we set the focus ourselves
         }
         WM_RESUME => {
             if let Some(app) = app(hwnd) {
                 resume(hwnd, app);
+            }
+            let _ = PostMessageW(Some(hwnd), WM_HOME, WPARAM(0), LPARAM(0));
+            1
+        }
+        WM_HOME => {
+            if let Some(app) = app(hwnd) {
+                if app.cfg.start_home && app.browse.is_none() && IsWindowEnabled(hwnd).as_bool() {
+                    online::home(hwnd, app);
+                }
             }
             1
         }
@@ -387,9 +448,20 @@ unsafe extern "system" fn dialog_proc(
             1
         }
         WM_NEWER => {
-            let (asked, answer) =
-                *Box::from_raw(lparam.0 as *mut (bool, Result<Option<String>, String>));
-            newer_found(hwnd, asked, answer);
+            let (asked, answer) = *Box::from_raw(
+                lparam.0 as *mut (bool, Result<Option<crate::newer::Release>, String>),
+            );
+            if let Some(app) = app(hwnd) {
+                newer_found(hwnd, app, asked, answer);
+            }
+            1
+        }
+        WM_INSTALLED => {
+            let (tag, done) =
+                *Box::from_raw(lparam.0 as *mut (String, Result<Option<PathBuf>, String>));
+            if let Some(app) = app(hwnd) {
+                installed(hwnd, app, &tag, done);
+            }
             1
         }
         WM_WELCOME => {
@@ -399,6 +471,7 @@ unsafe extern "system" fn dialog_proc(
                 app.cfg.save();
             }
             focus(hwnd, IDC_LIST);
+            let _ = PostMessageW(Some(hwnd), WM_HOME, WPARAM(0), LPARAM(0));
             1
         }
         WM_COMMAND => {
@@ -461,8 +534,8 @@ unsafe extern "system" fn dialog_proc(
             let Some(app) = app(hwnd) else { return -1 };
             if key == VK_DELETE.0 {
                 command(hwnd, app, IDM_DELETE);
-            } else if key == VK_BACK.0 && app.inside.is_some() {
-                back(hwnd, app);
+            } else if key == VK_BACK.0 {
+                command(hwnd, app, IDM_BACK);
             } else {
                 return -1;
             }
@@ -517,6 +590,33 @@ unsafe extern "system" fn dialog_proc(
         WM_OFFER => {
             if let Some(app) = app(hwnd) {
                 offer(hwnd, app);
+            }
+            1
+        }
+        WM_CLIPBOARDUPDATE => {
+            if let Some(app) = app(hwnd) {
+                link_copied(hwnd, app);
+            }
+            0
+        }
+        WM_HOTKEY if wparam.0 as i32 == crate::hotkey::PLAY_ID => {
+            if let Some(app) = app(hwnd) {
+                hotkey_pressed(hwnd, app);
+            }
+            0
+        }
+        WM_TIMER if wparam.0 == START_NOTE_TIMER => {
+            let _ = KillTimer(Some(hwnd), START_NOTE_TIMER);
+            if let Some(app) = app(hwnd) {
+                let note = std::mem::take(&mut app.start_note).join(" ");
+                let front = listen::window().or(app.browse).unwrap_or(hwnd);
+                crate::announce::say(front, &note);
+            }
+            0
+        }
+        WM_PLAY_LINK => {
+            if let Some(app) = app(hwnd) {
+                play_waiting_link(hwnd, app);
             }
             1
         }
@@ -739,6 +839,210 @@ fn copied(hwnd: HWND, app: &mut App) {
     app.clip_seen = seq;
     unsafe {
         let _ = PostMessageW(Some(hwnd), WM_OFFER, WPARAM(0), LPARAM(0));
+    }
+}
+
+// ------------------------------------------------- YouTube links from elsewhere
+
+/// Claims the hotkey that plays a copied link, if it is used, letting go of
+/// any held before; why not, if another program has it.
+fn claim_hotkey(hwnd: HWND, app: &mut App) -> Option<String> {
+    app.play_key = None;
+    if !app.cfg.use_play_hotkey {
+        return None;
+    }
+    match app.cfg.play_hotkey.register(hwnd, crate::hotkey::PLAY_ID) {
+        Ok(r) => {
+            app.play_key = Some(r);
+            None
+        }
+        Err(_) => Some(format!(
+            "The hotkey {} could not be claimed, as another program has it, so it plays \
+             nothing. Choose another with Options, Hotkey to play a copied link.",
+            app.cfg.play_hotkey
+        )),
+    }
+}
+
+/// Whether the window in front is one of VidFetch's own: what is copied
+/// there, such as Copy link, is not played.
+fn ours_in_front() -> bool {
+    unsafe {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid));
+        pid == windows::Win32::System::Threading::GetCurrentProcessId()
+    }
+}
+
+/// The YouTube address on the clipboard, if that is all it holds; with
+/// `video`, only a video's.
+fn youtube_on_clipboard(video: bool) -> Option<String> {
+    let text = crate::addvideo::clipboard()?;
+    let t = text.trim();
+    let wanted = is_address(t) && ytdlp::is_youtube(t) && (!video || ytdlp::video_id(t).is_some());
+    wanted.then(|| t.to_string())
+}
+
+/// Something was copied, in any program: a YouTube video's link plays at
+/// once, in front, if Play YouTube links I copy is on (log entry 14, Q3a;
+/// in front, not behind, from the milestone 12 test, section 4).
+fn link_copied(hwnd: HWND, app: &mut App) {
+    if !app.cfg.play_copied || ours_in_front() {
+        return;
+    }
+    let seq = unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() };
+    if seq == app.clip_seen {
+        return;
+    }
+    let Some(url) = youtube_on_clipboard(true) else {
+        return;
+    };
+    // Played, so not offered again as VidFetch comes to the front.
+    app.clip_seen = seq;
+    come_forward(hwnd, app);
+    play_link(hwnd, app, url);
+}
+
+/// VidFetch comes to the front, restored if minimised: the Play window if
+/// open, else the YouTube window, else the main one. Returns that window.
+/// A hotkey's press gives the right to take the front; a copy does not, so
+/// for a moment VidFetch shares the input of the program in front, which
+/// Windows then allows.
+fn come_forward(hwnd: HWND, app: &App) -> HWND {
+    use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+    }
+    let front = listen::window().or(app.browse).unwrap_or(hwnd);
+    unsafe {
+        let _ = SetForegroundWindow(front);
+        let other = GetForegroundWindow();
+        if other != front {
+            let theirs = GetWindowThreadProcessId(other, None);
+            let ours = GetCurrentThreadId();
+            if theirs != 0 && theirs != ours {
+                let joined = AttachThreadInput(ours, theirs, true).as_bool();
+                let _ = BringWindowToTop(front);
+                let _ = SetForegroundWindow(front);
+                if joined {
+                    let _ = AttachThreadInput(ours, theirs, false);
+                }
+            }
+        }
+    }
+    front
+}
+
+/// The hotkey, from any program: VidFetch comes to the front and plays the
+/// YouTube link on the clipboard (log entry 14, Q3b).
+fn hotkey_pressed(hwnd: HWND, app: &mut App) {
+    let front = come_forward(hwnd, app);
+    match youtube_on_clipboard(false) {
+        Some(url) => {
+            app.clip_seen =
+                unsafe { windows::Win32::System::DataExchange::GetClipboardSequenceNumber() };
+            play_link(hwnd, app, url);
+        }
+        None => say(
+            front,
+            &format!(
+                "The clipboard holds no YouTube link. Copy a video's link, then press {}.",
+                app.cfg.play_hotkey
+            ),
+        ),
+    }
+}
+
+/// Plays `url` as soon as it can: at once, or once the Play window, if open,
+/// has closed.
+fn play_link(hwnd: HWND, app: &mut App, url: String) {
+    app.link = Some(url);
+    app.link_waits = 0;
+    unsafe {
+        let _ = PostMessageW(Some(hwnd), WM_PLAY_LINK, WPARAM(0), LPARAM(0));
+    }
+}
+
+fn play_waiting_link(hwnd: HWND, app: &mut App) {
+    let Some(url) = app.link.clone() else {
+        return;
+    };
+    if listen::is_open() {
+        // Closed first, then tried again, once it has.
+        app.link_waits += 1;
+        if app.link_waits > 20 {
+            app.link = None;
+            return;
+        }
+        listen::close_soon();
+        unsafe {
+            let _ = PostMessageW(Some(hwnd), WM_PLAY_LINK, WPARAM(0), LPARAM(0));
+        }
+        return;
+    }
+    app.link = None;
+    let owner = app.browse.unwrap_or(hwnd);
+    if !in_front(owner) {
+        say(
+            owner,
+            "The copied link was not played, as a window is open in VidFetch. Close it, then \
+             copy the link again.",
+        );
+        return;
+    }
+    online::listen_address(owner, app, url);
+}
+
+/// Options, Hotkey to play a copied link: asked until the hotkey chosen can
+/// be claimed, or the user cancels.
+fn choose_hotkey(hwnd: HWND, app: &mut App) {
+    let mut start = crate::hotkeybox::Chosen {
+        used: app.cfg.use_play_hotkey,
+        key: app.cfg.play_hotkey,
+        typed: app.cfg.play_hotkey.to_string(),
+    };
+    // Over the YouTube window when it is open; the hotkey stays the main
+    // window's, which hears it.
+    let owner = app.browse.unwrap_or(hwnd);
+    loop {
+        let Some(chosen) = crate::hotkeybox::ask(owner, start) else {
+            say(hwnd, "The hotkey is as it was.");
+            return;
+        };
+        let (old_used, old_key) = (app.cfg.use_play_hotkey, app.cfg.play_hotkey);
+        app.cfg.use_play_hotkey = chosen.used;
+        app.cfg.play_hotkey = chosen.key;
+        match claim_hotkey(hwnd, app) {
+            None => {
+                app.cfg.save();
+                let said = if chosen.used {
+                    format!(
+                        "{} now plays the YouTube link you copied, from any program.",
+                        chosen.key
+                    )
+                } else {
+                    "No hotkey plays a copied link now.".to_string()
+                };
+                say(hwnd, &said);
+                return;
+            }
+            Some(_) => {
+                message::problem(
+                    owner,
+                    &format!(
+                        "{} is already taken by another program, so VidFetch cannot use it. \
+                         Choose another, such as one with more modifiers.",
+                        chosen.key
+                    ),
+                );
+                app.cfg.use_play_hotkey = old_used;
+                app.cfg.play_hotkey = old_key;
+                let _ = claim_hotkey(hwnd, app);
+                start = chosen;
+            }
+        }
     }
 }
 
@@ -1216,7 +1520,7 @@ fn look_for_newer(hwnd: HWND, asked: bool) {
     std::thread::spawn(move || {
         let stop = AtomicBool::new(false);
         let answer = crate::newer::latest(&stop)
-            .map(|tag| tag.filter(|t| crate::newer::is_newer(t, env!("CARGO_PKG_VERSION"))));
+            .map(|r| r.filter(|r| crate::newer::is_newer(&r.tag, env!("CARGO_PKG_VERSION"))));
         let raw = Box::into_raw(Box::new((asked, answer)));
         unsafe {
             if PostMessageW(
@@ -1233,33 +1537,116 @@ fn look_for_newer(hwnd: HWND, asked: bool) {
     });
 }
 
-/// Tells, and installs nothing (log entry 6, A2).
-fn newer_found(hwnd: HWND, asked: bool, answer: Result<Option<String>, String>) {
-    match answer {
-        Ok(Some(tag)) if asked => {
-            if message::ask(
+/// Says what was found; asked, offers to install it (log entry 14, Q2).
+fn newer_found(
+    hwnd: HWND,
+    app: &mut App,
+    asked: bool,
+    answer: Result<Option<crate::newer::Release>, String>,
+) {
+    let release = match answer {
+        Ok(Some(r)) if asked => r,
+        Ok(Some(r)) => {
+            say(
                 hwnd,
                 &format!(
-                    "VidFetch {tag} is available; you have {}. Open its page in the browser?",
-                    env!("CARGO_PKG_VERSION")
+                    "VidFetch {} is available. Check for a newer version, in the Help menu, \
+                     installs it.",
+                    r.tag
                 ),
-                "&Open the page",
-                "&Not now",
-                true,
-            ) && !downloads::browse(RELEASES)
-            {
-                say(hwnd, "Windows could not open the browser.");
-            }
-            focus(hwnd, IDC_LIST);
+            );
+            return;
         }
-        Ok(Some(tag)) => say(
+        Ok(None) if asked => {
+            say(hwnd, "This is the latest version of VidFetch.");
+            return;
+        }
+        Err(_) if asked => {
+            say(
+                hwnd,
+                "GitHub could not be reached to look for a newer version.",
+            );
+            return;
+        }
+        _ => return,
+    };
+    let tag = release.tag.clone();
+    if app.job.is_some() || !app.queue.is_empty() {
+        say(
             hwnd,
-            &format!("VidFetch {tag} is available. Check for a newer version, in the Help menu, has its page."),
-        ),
-        Ok(None) if asked => say(hwnd, "This is the latest version of VidFetch."),
-        Err(_) if asked => say(hwnd, "GitHub could not be reached to look for a newer version."),
-        _ => {}
+            &format!(
+                "VidFetch {tag} is available. It can be installed once the downloads have \
+                 finished: then choose Check for a newer version again."
+            ),
+        );
+        return;
     }
+    let yes = message::ask(
+        hwnd,
+        &format!(
+            "VidFetch {tag} is available; you have {}. Install it now? It takes a few seconds, \
+             then VidFetch starts again by itself. Your settings, channels and downloads stay as \
+             they are. What is new is on its page, which Help, Check for a newer version opens \
+             if the installing fails.",
+            env!("CARGO_PKG_VERSION")
+        ),
+        "&Install now",
+        "&Not now",
+        true,
+    );
+    focus(hwnd, IDC_LIST);
+    if !yes {
+        return;
+    }
+    say(hwnd, &format!("Fetching VidFetch {tag}. Please wait."));
+    let to = hwnd.0 as isize;
+    std::thread::spawn(move || {
+        let done = crate::newer::install(&release, &AtomicBool::new(false));
+        let raw = Box::into_raw(Box::new((release.tag, done)));
+        unsafe {
+            if PostMessageW(
+                Some(HWND(to as *mut _)),
+                WM_INSTALLED,
+                WPARAM(0),
+                LPARAM(raw as isize),
+            )
+            .is_err()
+            {
+                drop(Box::from_raw(raw));
+            }
+        }
+    });
+}
+
+/// The new VidFetch is in place: it is started, and this one closes. If it
+/// could not be, says why and offers its page.
+fn installed(hwnd: HWND, app: &mut App, tag: &str, done: Result<Option<PathBuf>, String>) {
+    let why = match done.and_then(|exe| match exe {
+        Some(exe) => crate::newer::restart(&exe),
+        None => Err("it was stopped".into()),
+    }) {
+        Ok(()) => {
+            app.cfg.save();
+            save_queue(app);
+            // Everything else is saved as it changes.
+            std::process::exit(0);
+        }
+        Err(why) => why,
+    };
+    if message::ask(
+        hwnd,
+        &format!(
+            "VidFetch {tag} could not be installed: {why}. This version goes on working. Open the \
+             new version's page in the browser, to download it yourself?"
+        ),
+        "&Open the page",
+        "&Not now",
+        true,
+    ) && !downloads::browse(RELEASES)
+    {
+        say(hwnd, "Windows could not open the browser.");
+    }
+    focus(hwnd, IDC_LIST);
 }
 
 /// A file to read, chosen in Windows' own window.
@@ -1806,13 +2193,29 @@ fn submenu(menu: HMENU, pos: i32) -> HMENU {
     unsafe { GetSubMenu(menu, pos) }
 }
 
-/// A menu is about to open: tick what is chosen, fill the lists of choices,
-/// and grey out what cannot apply now, as the user asked (milestone 4 test,
-/// section 1). The buttons are never greyed: they say why instead.
-fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
-    let bar = unsafe { GetMenu(hwnd) };
-    let options = submenu(bar, OPTIONS_MENU);
-    let cfg = &app.cfg;
+/// Whether `id` is one of the Options menu's, which the YouTube window
+/// shares (milestone 9 test, 3).
+fn is_option(id: i32) -> bool {
+    let in_list = |first: i32, len: usize| (first..first + len as i32).contains(&id);
+    [
+        IDM_NUMBER,
+        IDM_CAPTIONS,
+        IDM_PLAY_NEXT,
+        IDM_CUT_SILENCE,
+        IDM_OFFER_COPIED,
+        IDM_PLAY_COPIED,
+        IDM_PLAY_HOTKEY,
+        IDM_START_HOME,
+    ]
+    .contains(&id)
+        || in_list(IDM_FORMAT, FORMATS.len())
+        || in_list(IDM_QUALITY, QUALITIES.len())
+        || in_list(IDM_SPEED, SPEEDS.len())
+}
+
+/// The Options menu as `menu`, part of it, opens: `options` is the Options
+/// menu of whichever window it is in.
+fn fill_options(options: HMENU, cfg: &Config, menu: HMENU) {
     if menu == submenu(options, FORMAT_MENU) {
         let items: Vec<String> = FORMATS.iter().map(|f| f.1.to_string()).collect();
         let at = FORMATS.iter().position(|f| f.0 == cfg.format);
@@ -1838,6 +2241,17 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
     tick(IDM_PLAY_NEXT, cfg.play_next);
     tick(IDM_CUT_SILENCE, cfg.cut_silence);
     tick(IDM_OFFER_COPIED, cfg.offer_copied);
+    tick(IDM_PLAY_COPIED, cfg.play_copied);
+    tick(IDM_START_HOME, cfg.start_home);
+}
+
+/// A menu is about to open: tick what is chosen, fill the lists of choices,
+/// and grey out what cannot apply now, as the user asked (milestone 4 test,
+/// section 1). The buttons are never greyed: they say why instead.
+fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
+    let bar = unsafe { GetMenu(hwnd) };
+    fill_options(submenu(bar, OPTIONS_MENU), &app.cfg, menu);
+    let cfg = &app.cfg;
     let e = downloads::chosen(list(hwnd)).and_then(|i| app.entries.get(i));
     let file = e.is_some_and(|e| e.is_file());
     let playlist = e.is_some_and(|e| e.is_playlist());
@@ -1851,7 +2265,6 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
     };
     enable(IDM_OPEN, e.is_some());
     enable(IDM_EXTERNAL, e.is_some());
-    enable(IDM_BACK, app.inside.is_some());
     enable(IDM_UPDATE, playlist || app.inside.is_some());
     enable(IDM_DESCRIBE, video);
     enable(IDM_RELATED, video);
@@ -1952,6 +2365,7 @@ fn shortcut(key: u16) -> Option<i32> {
         b'R' => Some(IDM_RELATED),
         b'K' => Some(IDM_COMMENTS),
         b'T' => Some(IDM_TRANSCRIPT),
+        b'Y' => Some(IDM_HOME),
         _ => None,
     }
 }
@@ -1967,6 +2381,19 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         return true;
     }
     let said = match id {
+        IDM_HOME => {
+            online::home(hwnd, app);
+            return true;
+        }
+        IDM_START_HOME => {
+            app.cfg.start_home = !app.cfg.start_home;
+            if app.cfg.start_home {
+                "VidFetch now opens on YouTube home.".to_string()
+            } else {
+                "VidFetch now opens on your downloads. Ctrl+Y or Backspace goes to YouTube home."
+                    .to_string()
+            }
+        }
         IDM_IMPORT => {
             import_channels(hwnd, app);
             return true;
@@ -2032,6 +2459,20 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             } else {
                 "VidFetch no longer offers web addresses you copy.".to_string()
             }
+        }
+        IDM_PLAY_COPIED => {
+            app.cfg.play_copied = !app.cfg.play_copied;
+            if app.cfg.play_copied {
+                "When you copy a YouTube video's link in any program, VidFetch now plays it at \
+                 once, in the Play window, in front."
+                    .to_string()
+            } else {
+                "Copying a YouTube link no longer plays it.".to_string()
+            }
+        }
+        IDM_PLAY_HOTKEY => {
+            choose_hotkey(hwnd, app);
+            return true;
         }
         IDM_PLAY_NEXT => {
             app.cfg.play_next = !app.cfg.play_next;
@@ -2111,11 +2552,9 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             return true;
         }
         IDM_BACK => {
+            // From all the downloads, back is YouTube home (log entry 9, Q2).
             if !back(hwnd, app) {
-                say(
-                    hwnd,
-                    "The list already shows all downloads. Enter on a playlist shows its videos.",
-                );
+                online::home(hwnd, app);
             }
             return true;
         }
