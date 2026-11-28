@@ -1338,7 +1338,8 @@ fn show_transcript(hwnd: HWND, app: &mut App, id: String, name: String) {
 // ---------------------------------------------------------------- listening
 
 /// The address of a video's sound, found on a thread, or at once if it was
-/// found lately: yt-dlp takes about 4 seconds.
+/// found lately: about half a second from YouTube itself, or about 4
+/// seconds through yt-dlp.
 fn sound_of(app: &App, url: &str) -> mpsc::Receiver<Result<String, String>> {
     let (tx, rx) = mpsc::channel();
     let sounds = app.sounds.clone();
@@ -1409,6 +1410,11 @@ fn ytdlp_exe() -> Option<PathBuf> {
     })
 }
 
+/// The video id of a YouTube address; None for other sites.
+fn youtube_id(url: &str) -> Option<String> {
+    ytdlp::video_id(url).filter(|_| ytdlp::is_youtube(url))
+}
+
 fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
     let started = Instant::now();
     loop {
@@ -1426,7 +1432,13 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    let r = match ytdlp_exe() {
+    // Straight from YouTube, in about half a second; yt-dlp if that fails.
+    let video = youtube_id(url);
+    let direct = match video.as_deref() {
+        Some(id) => youtube::sound(id, &AtomicBool::new(false)),
+        None => Err(String::new()),
+    };
+    let r = direct.or_else(|_| match ytdlp_exe() {
         None => Err(
             "listening needs yt-dlp, which VidFetch fetches the first time you \
                      download something."
@@ -1437,10 +1449,13 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
             ytdlp::sound_address(&exe, url, &stop)
                 .and_then(|a| a.ok_or_else(|| "it was stopped.".to_string()))
         }
-    };
+    });
     let mut all = sounds.lock().unwrap();
     match &r {
         Ok(a) => {
+            if let Some(id) = &video {
+                crate::stream::belongs_to(a, id);
+            }
             all.insert(url.to_string(), Sound::Found(a.clone(), Instant::now()));
         }
         Err(_) => {
@@ -1501,9 +1516,6 @@ fn track_at(hwnd: HWND, app: &mut App, i: usize) -> Option<listen::Track> {
 /// Enter on a video, or on something played lately: the Play window, which
 /// goes on through the list with Page Down and Page Up.
 fn play_row(hwnd: HWND, app: &mut App, i: usize) {
-    if matches!(top_row(app, Some(i)), Some(Row::Video { .. })) && !may_use_ytdlp(hwnd) {
-        return;
-    }
     if let Some(Row::Played(p)) = top_row(app, Some(i)) {
         if p.video().is_none() && !std::path::Path::new(&p.key).exists() {
             let p = p.clone();
@@ -1609,14 +1621,19 @@ pub fn listen_address(hwnd: HWND, app: &mut App, url: String) {
         Some(id) => format!("https://www.youtube.com/watch?v={id}"),
         None => url,
     };
-    if !may_use_ytdlp(hwnd) {
+    // A YouTube video needs no yt-dlp: its sound and name come from YouTube.
+    let video = youtube_id(&url);
+    if video.is_none() && !may_use_ytdlp(hwnd) {
         return;
     }
     say(hwnd, "Please wait.");
     prefetch(app, &url);
     look(hwnd, app, move |stop| {
-        let name = ytdlp_exe()
-            .and_then(|exe| ytdlp::title(&exe, &url, false, stop))
+        let name = video
+            .and_then(|id| youtube::details(&id, stop).ok())
+            .map(|d| d.title)
+            .filter(|t| !t.is_empty())
+            .or_else(|| ytdlp_exe().and_then(|exe| ytdlp::title(&exe, &url, false, stop)))
             .unwrap_or_else(|| url.clone());
         if stop.load(Ordering::Relaxed) {
             return None;

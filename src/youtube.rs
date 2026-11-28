@@ -524,6 +524,220 @@ fn details_of(v: &serde_json::Value) -> Option<Details> {
     })
 }
 
+/// One of YouTube's own apps, as VidFetch poses as it to ask for a video's
+/// sound. YouTube gives these apps plain addresses for the sound, where its
+/// web page gets scrambled ones that only yt-dlp can unscramble. From
+/// lib_YTPYP (MIT, Aman Kumar Gupta), the library of foo_ytpyp, as it
+/// follows NewPipe (log entry 12).
+///
+/// Its iPhone app is left out: YouTube now gives it addresses that stop
+/// after the first megabyte without a token VidFetch cannot make (log entry
+/// 13). Android VR is refused for some videos, as YouTube suspects a robot.
+struct App {
+    name: &'static str,
+    host: &'static str,
+    path: &'static str,
+    agent: &'static str,
+    client: &'static str,
+    /// Sends a playback nonce, and adds it to the address: without it,
+    /// YouTube cuts the sound off part way.
+    nonce: bool,
+    /// First asks for an anonymous visitor's token, as a newly installed
+    /// app does.
+    visitor: bool,
+}
+
+const VISION_AGENT: &str =
+    "com.google.visionos.youtube/1.02(RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X; GB)";
+const VISION_CLIENT: &str = r#"{"clientName":"VISIONOS","clientVersion":"1.02","clientScreen":"WATCH","platform":"MOBILE","deviceMake":"Apple","deviceModel":"RealityDevice14,1","osName":"visionOS","osVersion":"25.6.0.23O471","hl":"en-GB","gl":"GB","utcOffsetMinutes":0}"#;
+
+const APPS: [App; 2] = [
+    App {
+        name: "Vision Pro",
+        host: "youtubei.googleapis.com",
+        path: "/youtubei/v1/player?prettyPrint=false",
+        agent: VISION_AGENT,
+        client: VISION_CLIENT,
+        nonce: true,
+        visitor: true,
+    },
+    App {
+        name: "Android VR",
+        host: HOST,
+        path: "/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8&prettyPrint=false",
+        agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        client: r#"{"clientName":"ANDROID_VR","clientVersion":"1.56.21","hl":"en","gl":"US"}"#,
+        nonce: false,
+        visitor: false,
+    },
+];
+
+/// The anonymous visitor's token, and when it came: kept a day, and only
+/// in memory.
+static VISITOR: std::sync::Mutex<Option<(String, std::time::Instant)>> =
+    std::sync::Mutex::new(None);
+
+/// An anonymous visitor's token for the Vision Pro app; empty if YouTube
+/// gave none, which it is asked without.
+fn visitor(stop: &AtomicBool) -> String {
+    if let Some((token, when)) = &*VISITOR.lock().unwrap() {
+        if when.elapsed() < std::time::Duration::from_secs(24 * 3600) {
+            return token.clone();
+        }
+    }
+    let body = format!(r#"{{"context":{{"client":{VISION_CLIENT}}}}}"#);
+    let token = net::post_json_as(
+        HOST,
+        "/youtubei/v1/visitor_id?prettyPrint=false",
+        &body,
+        VISION_AGENT,
+        "",
+        stop,
+    )
+    .ok()
+    .flatten()
+    .and_then(|a| serde_json::from_slice::<serde_json::Value>(&a).ok())
+    .and_then(|v| {
+        v["responseContext"]["visitorData"]
+            .as_str()
+            .map(String::from)
+    })
+    .unwrap_or_default();
+    if !token.is_empty() {
+        *VISITOR.lock().unwrap() = Some((token.clone(), std::time::Instant::now()));
+    }
+    token
+}
+
+/// The address of a video's sound, straight from YouTube, in about half a
+/// second where yt-dlp takes 15: M4A, two channels at most, the original
+/// voice rather than an AI-dubbed one. Each of YouTube's apps is asked in
+/// turn; the error says why each failed. Listening falls back to yt-dlp.
+pub fn sound(id: &str, stop: &AtomicBool) -> Result<String, String> {
+    let mut why = Vec::new();
+    for app in &APPS {
+        match sound_as(app, id, stop) {
+            Ok(address) => return Ok(address),
+            Err(e) if e == "Stopped." => return Err(e),
+            Err(e) => why.push(format!("as the {} app: {e}", app.name)),
+        }
+    }
+    Err(format!(
+        "YouTube did not give the sound of {id} {}.",
+        why.join("; ")
+    ))
+}
+
+fn sound_as(app: &App, id: &str, stop: &AtomicBool) -> Result<String, String> {
+    let nonce = if app.nonce { nonce() } else { String::new() };
+    let mut client: serde_json::Value = serde_json::from_str(app.client).unwrap_or_default();
+    if app.visitor {
+        let token = visitor(stop);
+        if !token.is_empty() {
+            client["visitorData"] = token.into();
+        }
+    }
+    let mut body = serde_json::json!({
+        "context": { "client": client },
+        "videoId": id,
+        "contentCheckOk": true,
+        "racyCheckOk": true,
+    });
+    if app.nonce {
+        body["cpn"] = nonce.clone().into();
+    }
+    let answer = net::post_json_as(
+        app.host,
+        app.path,
+        &body.to_string(),
+        app.agent,
+        "X-Goog-Api-Format-Version: 2\r\n",
+        stop,
+    )?
+    .ok_or_else(|| "Stopped.".to_string())?;
+    let v: serde_json::Value = serde_json::from_slice(&answer)
+        .map_err(|e| format!("its answer could not be read: {e}"))?;
+    let mut address = sound_in(&v, id)?;
+    if app.nonce && !address.contains("&cpn=") {
+        address.push_str("&cpn=");
+        address.push_str(&nonce);
+    }
+    Ok(address)
+}
+
+/// The best sound in a player answer for `id`.
+fn sound_in(v: &serde_json::Value, id: &str) -> Result<String, String> {
+    let status = v["playabilityStatus"]["status"]
+        .as_str()
+        .unwrap_or_default();
+    if status != "OK" {
+        let reason = v["playabilityStatus"]["reason"].as_str().unwrap_or(status);
+        return Err(if reason.is_empty() {
+            "no answer".into()
+        } else {
+            reason.to_string()
+        });
+    }
+    if v["videoDetails"]["videoId"].as_str() != Some(id) {
+        return Err("it answered about another video".into());
+    }
+    let data = &v["streamingData"];
+    let plain = |f: &&serde_json::Value| f["url"].is_string();
+    let mime = |f: &serde_json::Value, kind: &str| {
+        f["mimeType"]
+            .as_str()
+            .is_some_and(|m| m.starts_with(kind) && m.contains("mp4a"))
+    };
+    let best = data["adaptiveFormats"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(plain)
+        .filter(|f| mime(f, "audio/mp4") && f["audioChannels"].as_u64().unwrap_or(2) <= 2)
+        .max_by_key(|f| rank(f))
+        // A video with its sound in one, which plays as well, if larger.
+        .or_else(|| {
+            data["formats"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(plain)
+                .find(|f| mime(f, "video/mp4"))
+        });
+    match best {
+        Some(f) => Ok(f["url"].as_str().unwrap_or_default().to_string()),
+        None => Err("it gave no sound VidFetch can play".into()),
+    }
+}
+
+/// How good a sound is; higher is better. The original voice first, rather
+/// than one YouTube dubbed; then the full range of loud and quiet, rather
+/// than one with it squeezed (DRC); then the bit rate.
+fn rank(f: &serde_json::Value) -> (bool, bool, u64) {
+    let track = &f["audioTrack"];
+    let original = !track.is_object()
+        || track["audioIsDefault"].as_bool().unwrap_or(false)
+        || track["displayName"]
+            .as_str()
+            .is_some_and(|n| n.to_lowercase().contains("original"));
+    let squeezed = f["isDrc"].as_bool().unwrap_or(false);
+    (original, !squeezed, f["bitrate"].as_u64().unwrap_or(0))
+}
+
+/// A client playback nonce: 16 characters of YouTube's alphabet, at random.
+fn nonce() -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let seed = format!(
+        "{:?}{:?}",
+        std::time::SystemTime::now(),
+        std::thread::current().id()
+    );
+    net::sha256(seed.as_bytes())[..16]
+        .iter()
+        .map(|b| ALPHABET[(*b & 63) as usize] as char)
+        .collect()
+}
+
 /// The channel an address belongs to: a channel's own address, by its id or
 /// its handle (`/@name`), or a video's, by the video's channel. Its id and
 /// name.
@@ -893,6 +1107,46 @@ pub fn ago(now: i64, then: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chooses_the_original_voice_in_m4a() {
+        let answer = serde_json::json!({
+            "playabilityStatus": { "status": "OK" },
+            "videoDetails": { "videoId": "abcdefghijk" },
+            "streamingData": { "adaptiveFormats": [
+                { "url": "https://x/opus", "mimeType": "audio/webm; codecs=\"opus\"", "bitrate": 160000 },
+                { "url": "https://x/dub", "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 140000,
+                  "audioTrack": { "displayName": "German", "audioIsDefault": false } },
+                { "url": "https://x/drc", "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 135000,
+                  "isDrc": true, "audioTrack": { "displayName": "English original", "audioIsDefault": true } },
+                { "url": "https://x/surround", "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 384000,
+                  "audioChannels": 6 },
+                { "url": "https://x/original", "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 130000,
+                  "audioTrack": { "displayName": "English original", "audioIsDefault": true } },
+                { "signatureCipher": "s=...", "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"", "bitrate": 999999 }
+            ]}
+        });
+        assert_eq!(
+            sound_in(&answer, "abcdefghijk").as_deref(),
+            Ok("https://x/original")
+        );
+        assert!(sound_in(&answer, "another-one").is_err());
+        let refused = serde_json::json!({ "playabilityStatus": {
+            "status": "LOGIN_REQUIRED", "reason": "Sign in to confirm you're not a bot" } });
+        assert_eq!(
+            sound_in(&refused, "abcdefghijk"),
+            Err("Sign in to confirm you're not a bot".to_string())
+        );
+    }
+
+    #[test]
+    fn a_nonce_is_sixteen_of_youtubes_letters() {
+        let n = nonce();
+        assert_eq!(n.len(), 16);
+        assert!(n
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    }
 
     fn words(text: &str) -> Query {
         Query {

@@ -786,6 +786,78 @@ mod on_a_file {
         assert_eq!(run.keep(&quiet), 0);
     }
 
+    /// A YouTube video's sound, found straight from YouTube and read in
+    /// pieces: how long to find, start, jump ahead, and jump back.
+    /// `VF_TEST_VIDEO=<id> [VF_TEST_JUMP=<secs>] cargo test from_youtube -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn plays_from_youtube_in_pieces() {
+        let id = std::env::var("VF_TEST_VIDEO").unwrap_or_else(|_| "dQw4w9WgXcQ".into());
+        let jump: f64 = std::env::var("VF_TEST_JUMP")
+            .ok()
+            .and_then(|j| j.parse().ok())
+            .unwrap_or(150.0);
+        let asked = std::time::Instant::now();
+        let url = crate::youtube::sound(&id, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        println!("found in {:.1} s", asked.elapsed().as_secs_f64());
+        let voice = url.split('&').find(|p| p.starts_with("xtags="));
+        println!("voice: {}", voice.unwrap_or("only one"));
+        crate::stream::belongs_to(&url, &id);
+        let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+        let started = std::time::Instant::now();
+        let p = Player::open(&url, 1.0, false).unwrap();
+        p.play();
+        while p.at() == 0.0 && started.elapsed() < Duration::from_secs(20) {
+            wait(50);
+        }
+        println!("started after {:.1} s", started.elapsed().as_secs_f64());
+        assert!(p.at() > 0.0, "never started: {:?}", p.take_failure());
+        for to in [jump, 10.0] {
+            p.seek(to);
+            let moved = std::time::Instant::now();
+            while (p.at() < to + 0.5 || p.at() > to + 5.0)
+                && moved.elapsed() < Duration::from_secs(20)
+            {
+                wait(50);
+            }
+            println!("moved to {to} after {:.1} s", moved.elapsed().as_secs_f64());
+            assert!(p.at() > to + 0.5 && p.at() < to + 5.0, "{}", p.at());
+        }
+        wait(3000);
+        assert!(p.take_failure().is_none());
+        println!("length {:.0} s, at {:.1} s", p.secs(), p.at());
+    }
+
+    /// A YouTube video's sound decoded from start to end, as fast as it
+    /// comes: every piece read, with no gap in the times.
+    /// `VF_TEST_VIDEO=<id> cargo test whole_from_youtube -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn reads_the_whole_of_a_youtube_sound() {
+        let id = std::env::var("VF_TEST_VIDEO").unwrap_or_else(|_| "dQw4w9WgXcQ".into());
+        let url = crate::youtube::sound(&id, &std::sync::atomic::AtomicBool::new(false)).unwrap();
+        let _session = media::Session::start().unwrap();
+        let secs = media::length(&url).unwrap();
+        let started = std::time::Instant::now();
+        let (mut last, mut gaps, mut end) = (0.0f64, 0, 0.0f64);
+        let stop = std::sync::atomic::AtomicBool::new(false);
+        media::sound_from(&url, 0.0, RATE, CHANNELS, &stop, &mut |at, s| {
+            if at - last > 0.5 {
+                gaps += 1;
+            }
+            last = at;
+            end = at + (s.len() / CHANNELS as usize) as f64 / RATE as f64;
+            Ok(())
+        })
+        .unwrap();
+        println!(
+            "{secs:.0} s of sound read in {:.1} s, to {end:.1} s, {gaps} gaps",
+            started.elapsed().as_secs_f64()
+        );
+        assert_eq!(gaps, 0);
+        assert!((end - secs).abs() < 2.0, "{end} of {secs}");
+    }
+
     /// A web address, such as yt-dlp's `-g` gives: slower to start than a
     /// file. `VF_TEST_STREAM=<address> cargo test streams -- --ignored`.
     #[test]

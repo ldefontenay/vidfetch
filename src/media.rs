@@ -334,12 +334,44 @@ fn unreadable(e: windows::core::Error, source: &str) -> String {
     }
 }
 
+/// A reader for `source`, a file or a web address. YouTube's sound is read
+/// in pieces (stream.rs); anything else, Media Foundation reads itself.
+fn reader_of(source: &str) -> Result<IMFSourceReader, String> {
+    let fail = |e| unreadable(e, source);
+    unsafe {
+        if !crate::stream::is_piecewise(source) {
+            return MFCreateSourceReaderFromURL(&HSTRING::from(source), None).map_err(fail);
+        }
+        let stream = crate::stream::open(source)
+            .map_err(|why| format!("The sound could not be had from YouTube: {why}."))?;
+        reader_on(&stream, source)
+    }
+}
+
+/// A reader for YouTube's sound, read in pieces through `stream`.
+fn reader_on(
+    stream: &windows::Win32::System::Com::IStream,
+    source: &str,
+) -> Result<IMFSourceReader, String> {
+    let fail = |e| unreadable(e, source);
+    unsafe {
+        let bytes = MFCreateMFByteStreamOnStream(stream).map_err(fail)?;
+        // What kind of file it is, as there is no name to tell by.
+        if let Ok(about) = windows::core::Interface::cast::<IMFAttributes>(&bytes) {
+            let _ = about.SetString(
+                &MF_BYTESTREAM_CONTENT_TYPE,
+                &HSTRING::from(crate::stream::mime_of(source)),
+            );
+        }
+        MFCreateSourceReaderFromByteStream(&bytes, None).map_err(fail)
+    }
+}
+
 /// How long `source`, a file or a web address, plays, in seconds; nought if
 /// it does not say. For the player, from Video Scribe's media.rs.
 pub fn length(source: &str) -> Result<f64, String> {
     unsafe {
-        let r = MFCreateSourceReaderFromURL(&HSTRING::from(source), None)
-            .map_err(|e| unreadable(e, source))?;
+        let r = reader_of(source)?;
         Ok(secs_of(&r))
     }
 }
@@ -358,14 +390,26 @@ pub fn sound_from(
 ) -> Result<bool, String> {
     let fail = |e| unreadable(e, source);
     unsafe {
-        let r = MFCreateSourceReaderFromURL(&HSTRING::from(source), None).map_err(fail)?;
+        // YouTube's sound starts at the part that holds `from`, its times
+        // counted from there or from the start, whichever Windows does.
+        let mut part = None;
+        if from > 0.0 && crate::stream::is_piecewise(source) {
+            part = crate::stream::open_at(source, from)
+                .map_err(|why| format!("The sound could not be had from YouTube: {why}."))?;
+        }
+        let r = match &part {
+            Some((stream, _)) => reader_on(stream, source)?,
+            None => reader_of(source)?,
+        };
+        let starts = part.as_ref().map(|(_, s)| *s);
+        let mut shift = None;
         r.SetStreamSelection(ALL, false).map_err(fail)?;
         if r.SetStreamSelection(AUDIO, true).is_err() {
             return Err("It has no sound to play.".into());
         }
         r.SetCurrentMediaType(AUDIO, None, &pcm_at(rate, channels).map_err(fail)?)
             .map_err(fail)?;
-        if from > 0.0 {
+        if from > 0.0 && starts.is_none() {
             r.SetCurrentPosition(
                 &GUID::zeroed(),
                 &windows::Win32::System::Com::StructuredStorage::PROPVARIANT::from(
@@ -393,7 +437,11 @@ pub fn sound_from(
                     .map(|b| i16::from_le_bytes(*b)),
             );
             let _ = buf.Unlock();
-            take(at, &piece)?;
+            let shift = *shift.get_or_insert(match starts {
+                Some(s) if at < s - 1.0 => s,
+                _ => 0.0,
+            });
+            take(at + shift, &piece)?;
         }
         Ok(true)
     }

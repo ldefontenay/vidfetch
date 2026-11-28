@@ -120,7 +120,6 @@ the <kbd>Up</kbd> and <kbd>Down</kbd> arrows; <kbd>Enter</kbd> opens one.</p>
 <li>On the YouTube Home Menu, press <kbd>Enter</kbd> on Search YouTube, or press <kbd>Ctrl+F</kbd> from
 anywhere. Type what you are looking for and press <kbd>Enter</kbd>. The other boxes in this window
 are optional, and you can come back to them another time.</li>
-<li>The first time you listen, VidFetch asks to fetch yt-dlp. Say yes.</li>
 <li>A list of videos takes the place of home. Move through it with the <kbd>Up</kbd> and
 <kbd>Down</kbd> arrows. Each line has the title, the channel, the length and how old it is.</li>
 <li>Press <kbd>Enter</kbd> on one. You hear "Please wait", and then it plays.</li>
@@ -359,6 +358,12 @@ it while it is live.</p>
 <p>Searching asks YouTube directly, which is quick; if that ever fails, it searches with yt-dlp
 instead, which is slower. The last line, More, fetches the next page when you press
 <kbd>Enter</kbd> on it.</p>
+<p>Listening asks YouTube directly too, the way YouTube's own apps do: the sound starts within a
+second or two, and jumping ahead takes about a second, even hours into a long video. Where a video
+has its sound in several languages, you hear the original voice, not a dubbed one. If YouTube
+will not give the sound that way, VidFetch asks yt-dlp instead, which takes a few seconds longer,
+once yt-dlp is here: VidFetch fetches it with your first download. After a long pause, VidFetch
+gets a fresh link from YouTube and carries on where you were.</p>
 
 <h3>Following channels</h3>
 <p>VidFetch keeps its own list of channels you follow, with no account and no signing in. To follow
