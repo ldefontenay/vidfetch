@@ -37,6 +37,10 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
 - The user now uses VidFetch for real: their settings are in `%APPDATA%\VidFetch` and yt-dlp in
   `%LOCALAPPDATA%\VidFetch\tools`. Test with `APPDATA` and `LOCALAPPDATA` pointed at a temporary
   folder (copy yt-dlp.exe into its `VidFetch\tools`), and never touch theirs.
+- Listening gets YouTube's sound address itself (`youtube::sound`, as the Vision Pro then Android VR
+  app; the iPhone app's addresses stop after 1 MB) with yt-dlp as the fallback, and `src/stream.rs`
+  reads googlevideo sound in 1 MB pieces as an IStream for Media Foundation, jumping by the file's
+  `sidx` index. On `m13-stream`, awaiting `test-milestone-11.txt` (log entry 13).
 - Video Scribe's yt-dlp encoding fix (`--encoding utf-8`) came from here and lives in that repository.
 
 ## Editing practice
@@ -95,5 +99,8 @@ VF_URL=<address> VF_OUT=<folder> [VF_FORMAT=m4a|mp3] [VF_WHOLE=1] [VF_STOP_AT=3]
 
 - **Video Scribe**, **NoteFetch**, **Photo Scribe**: same author, MIT; code reused with a note in each
   module saying where it came from.
+- **lib_YTPYP** (MIT, Aman Kumar Gupta), the library of foo_ytpyp: the method of asking YouTube's app
+  clients for the sound, and reading it in pieces. Its client details are reused, with a note in
+  `youtube.rs` and `stream.rs`.
 - **yt-dlp** (Unlicense): downloaded at run time from its GitHub release, checked against its checksum,
   never shipped.

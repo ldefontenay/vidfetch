@@ -2,6 +2,67 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 13 — Listening straight from YouTube, done (2026-11-28)
+
+Your answers to entry 12 said to do it now, and to choose the original voice. It is done, on a new
+branch, `m13-stream`, built on `m12-home`, so it goes into 0.8.0-beta.1. Nothing is merged, pushed or
+released. The test is `test-milestone-11.txt`.
+
+### What changed
+
+- **The sound's address comes from YouTube itself**, asked as YouTube's Vision Pro app, then as its
+  Android VR app. If both refuse, VidFetch asks yt-dlp, as before.
+- **The player reads YouTube's sound 1 MB at a time**, fetching the next piece while one plays.
+  This also applies to an address from yt-dlp.
+- **Jumping uses the file's own index.** YouTube's sound comes in parts of about 10 seconds, with an
+  index at the start of the file. A jump asks only for the part that holds the place.
+- **After a long pause**, when YouTube stops accepting the old address, VidFetch asks for a fresh one
+  and carries on at the same place.
+- **The original voice** is chosen where a video has several languages. Downloads needed no change:
+  yt-dlp already picks the track YouTube marks as the original, and I checked that on a video with a
+  dozen languages.
+- **Playing a YouTube video no longer asks to fetch yt-dlp first**, since it is not needed for that.
+  It is still needed for downloads, transcripts, and listening to other sites.
+- The guide has a new paragraph, in the part about searching. The release notes have two new lines.
+
+### What I measured (silently, in tests)
+
+| | Before | Now |
+|---|---|---|
+| Finding the sound | about 15 s (yt-dlp) | 0.3 to 0.4 s |
+| From asking to sound | | 0.4 to 1.5 s |
+| A whole 3½-minute song, read as fast as it comes | 107 s | 1.9 s, no gaps |
+| Jumping 5 minutes ahead | 17 s | under 1 s |
+| Jumping an hour in, on a 2-hour video | | 1.0 s |
+| Jumping 14 hours in, on a 15½-hour video | | 1.0 s |
+| An address from yt-dlp: start, and 5 minutes ahead | | 0.7 s and 0.9 s |
+
+I also tested a video of 19 seconds, an address deliberately spoiled to act as expired (a fresh one
+was fetched and reading carried on), and the choice of the original voice on a MrBeast video.
+
+### Two findings worth knowing
+
+- **YouTube's iPhone app is left out.** The library foo_ytpyp uses asks as three apps. YouTube now
+  gives the iPhone app addresses that stop after the first megabyte, as they need a token that only a
+  real iPhone can make. A video would have started and then broken off, which is worse than falling
+  back to yt-dlp at once. yt-dlp's own notes say the same.
+- **The Android VR app was refused for some videos** with "confirm you're not a bot", after I had made
+  a dozen or so requests. That is why the Vision Pro app is asked first. If YouTube starts refusing
+  both, listening falls back to yt-dlp: slower, not broken.
+
+### Not tested
+
+- **By ear:** my tests play silence. Whether the sound is smooth over a long listen, and whether a
+  jump sounds clean, is for you (sections 2 and 3).
+- **A real long pause:** the expired address was simulated, not waited for (section 5).
+- **The fallback to yt-dlp inside the app:** I tested yt-dlp's address in the player, but could not
+  make YouTube refuse both apps on demand.
+
+### No questions this time
+
+Entry 11's two questions are still open: whether the release notes are right, and whether the YouTube
+window needs a new name. The release notes now include the new listening.
+
 ## Entry 12 — What foo_ytpyp does, and what VidFetch could take from it (2026-11-27)
 
 You asked me to look at aman's Mastodon post about foo_ytpyp, a YouTube component for foobar2000. I
