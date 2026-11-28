@@ -41,6 +41,11 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
   app; the iPhone app's addresses stop after 1 MB) with yt-dlp as the fallback, and `src/stream.rs`
   reads googlevideo sound in 1 MB pieces as an IStream for Media Foundation, jumping by the file's
   `sidx` index. On `m13-stream`, awaiting `test-milestone-11.txt` (log entry 13).
+- `m14-links`: Options, Play YouTube links I copy (clipboard listener, plays behind the program in
+  front); a global hotkey, Ctrl+Win+Y by default, typed as words (`hotkey.rs`, from StableSound;
+  `hotkeybox.rs`); Help, Check for a newer version installs the update, checked by GitHub's SHA-256;
+  only one VidFetch runs (a named mutex). `VF_PROBE=hotkey` opens the hotkey window at start, for the
+  probe. MAINTAINING-YOUTUBE.md is the YouTube check-up.
 - Video Scribe's yt-dlp encoding fix (`--encoding utf-8`) came from here and lives in that repository.
 
 ## Editing practice
@@ -70,7 +75,9 @@ modify them from a VidFetch session.
 3. Keyboard first. Every state change the user causes is audible or announced.
 4. Small. Prefer Windows built-ins (Media Foundation, WinHTTP, CNG, the property system) to crates.
    **FFmpeg does not ship**: Media Foundation joins YouTube's separate picture and sound.
-5. Nothing starts a second process except `yt-dlp.exe`.
+5. Nothing starts a second process except `yt-dlp.exe`, with one exception the user agreed to (log
+   entry 14, Q2): after Help, Check for a newer version installs an update, VidFetch starts the new
+   copy of itself (`newer::restart`).
 6. A download is written under a temporary name and renamed when whole, never half-written under its
    real name.
 

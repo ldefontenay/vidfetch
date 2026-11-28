@@ -144,6 +144,26 @@ thread_local! {
     static OPEN: Cell<Option<HWND>> = const { Cell::new(None) };
 }
 
+/// Whether the Play window is open.
+pub fn is_open() -> bool {
+    OPEN.with(|o| o.get().is_some())
+}
+
+/// The Play window, while it is open.
+pub fn window() -> Option<HWND> {
+    OPEN.with(|o| o.get())
+}
+
+/// Closes the Play window, as Escape does, when it next reads its messages:
+/// for a copied link to play in its place.
+pub fn close_soon() {
+    if let Some(h) = window() {
+        unsafe {
+            let _ = PostMessageW(Some(h), WM_COMMAND, WPARAM(IDCANCEL.0 as usize), LPARAM(0));
+        }
+    }
+}
+
 /// Opens the window and plays, from where the user stopped last time if they
 /// did, and on through the list as the user goes. Why the first could not
 /// play, if it could not.
@@ -302,14 +322,20 @@ fn start(hwnd: HWND, s: &mut State) {
 /// JAWS reads a window as it opens and nothing tells it not to, so what it is
 /// reading is stopped, a few times as it may start late; then, if the sound
 /// is still being found, "Please wait", the only thing said.
+///
+/// Opened behind another program, for a link copied there (log entry 14,
+/// Q3a), it stays quiet: JAWS is reading that program, not this window.
 fn hush_opening(hwnd: HWND, s: &mut State) {
-    crate::announce::hush();
+    let in_front = unsafe { GetForegroundWindow() } == hwnd;
+    if in_front {
+        crate::announce::hush();
+    }
     s.hushed += 1;
     if s.hushed >= HUSHES {
         unsafe {
             let _ = KillTimer(Some(hwnd), HUSH_TIMER);
         }
-        if s.player.is_none() {
+        if s.player.is_none() && in_front {
             say(hwnd, "Please wait.");
         }
     }

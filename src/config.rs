@@ -26,6 +26,13 @@ pub struct Config {
     pub offer_copied: bool,
     /// VidFetch opens on YouTube home, not on the downloads (log entry 9, Q2).
     pub start_home: bool,
+    /// A YouTube video's link copied in any program plays at once, without
+    /// VidFetch coming to the front (log entry 14, Q3a).
+    pub play_copied: bool,
+    /// The hotkey that plays the YouTube link on the clipboard, from any
+    /// program (log entry 14, Q3b), and whether it is used.
+    pub play_hotkey: crate::hotkey::Hotkey,
+    pub use_play_hotkey: bool,
     /// The category the list shows, and new downloads go into: None for all
     /// of them, with new downloads in Uncategorised.
     pub category: Option<String>,
@@ -97,6 +104,9 @@ impl Default for Config {
             cut_silence: false,
             offer_copied: false,
             start_home: true,
+            play_copied: false,
+            play_hotkey: crate::hotkey::Hotkey::default(),
+            use_play_hotkey: true,
             looked_for_newer: 0,
             category: None,
         }
@@ -184,6 +194,14 @@ impl Config {
                 "cut silences" => cfg.cut_silence = yes,
                 "offer copied web addresses" => cfg.offer_copied = yes,
                 "start in youtube home" => cfg.start_home = yes,
+                "play youtube links i copy" => cfg.play_copied = yes,
+                "use the hotkey to play a copied link" => cfg.use_play_hotkey = yes,
+                // A mistyped one keeps the default rather than leaving no key.
+                "hotkey to play a copied link" => {
+                    if let Some(k) = crate::hotkey::Hotkey::parse(value) {
+                        cfg.play_hotkey = k;
+                    }
+                }
                 "category shown" if !value.is_empty() => cfg.category = Some(value.to_string()),
                 "looked for a newer version" => cfg.looked_for_newer = value.parse().unwrap_or(0),
                 _ => {}
@@ -206,6 +224,9 @@ impl Config {
              cut silences = {}\r\n\
              offer copied web addresses = {}\r\n\
              start in youtube home = {}\r\n\
+             play youtube links i copy = {}\r\n\
+             use the hotkey to play a copied link = {}\r\n\
+             hotkey to play a copied link = {}\r\n\
              category shown = {}\r\n\
              looked for a newer version = {}\r\n",
             self.output_folder
@@ -221,6 +242,9 @@ impl Config {
             yn(self.cut_silence),
             yn(self.offer_copied),
             yn(self.start_home),
+            yn(self.play_copied),
+            yn(self.use_play_hotkey),
+            self.play_hotkey,
             self.category.as_deref().unwrap_or_default(),
             self.looked_for_newer,
         )
@@ -277,6 +301,9 @@ mod tests {
             cut_silence: true,
             offer_copied: true,
             start_home: false,
+            play_copied: true,
+            play_hotkey: crate::hotkey::Hotkey::parse("ctrl+alt+shift+p").unwrap(),
+            use_play_hotkey: false,
             looked_for_newer: 0,
             category: Some("Talks".into()),
         };

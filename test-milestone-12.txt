@@ -1,0 +1,134 @@
+VidFetch - milestone 12: YouTube links from other programs, and updating from Help
+===================================================================================
+
+Why: your answers to log entry 14. Log entry 15 says what changed. Three new things: a hotkey that
+plays a YouTube link you copied, from any program; a setting that plays a copied YouTube link by
+itself; and Help, Check for a newer version, which now installs the update.
+
+How to start it: close VidFetch if it is running, then run
+C:\Users\ldefo\dev\VidFetch\target\release\vidfetch.exe
+Help, About still says 0.8.0-beta.1.
+
+
+Section 1 - only one VidFetch
+-----------------------------
+
+1.1  With VidFetch open, run the same vidfetch.exe again. Does the open VidFetch come to the front,
+     with no second one starting?
+ANSWER:
+
+ANYTHING ODD:
+
+
+Section 2 - the hotkey
+----------------------
+
+2.1  Minimise VidFetch, or switch to another program. In your browser, or in a Mastodon app or an
+     email, copy the link of a YouTube video (Copy link, in the link's context menu). Press
+     Ctrl+Win+Y. Does VidFetch come to the front and play it?
+ANSWER:
+
+2.2  While it plays, switch to the browser, copy another video's link, and press Ctrl+Win+Y again.
+     Does the new one take the place of the first?
+ANSWER:
+
+2.3  Copy some ordinary text, not a link, and press Ctrl+Win+Y. Does VidFetch come to the front and
+     say the clipboard holds no YouTube link?
+ANSWER:
+
+2.4  Copy the link of a YouTube playlist or channel, and press Ctrl+Win+Y. Does its list of videos
+     open in the YouTube window?
+ANSWER:
+
+ANYTHING ODD:
+
+
+Section 3 - choosing the hotkey
+-------------------------------
+
+3.1  In VidFetch, open the Options menu. Are there two new items, "Play YouTube links I copy" and
+     "Hotkey to play a copied link"? Choose the hotkey one. Does the window read well: a checkbox, the
+     box with Ctrl+Win+Y in it, How to write a hotkey, OK and Cancel?
+ANSWER:
+
+3.2  Press How to write a hotkey. Is the explanation clear, and can you read it with the arrows?
+ANSWER:
+
+3.3  Type something wrong in the box, such as "ctrl+notakey", and press OK. Does it say what is wrong
+     and how to write one, and put you back in the box?
+ANSWER:
+
+3.4  Type another combination you would like, such as ctrl+alt+shift+p, and press OK. Is it said?
+     Does the new one work from another program, and Ctrl+Win+Y no longer?
+ANSWER:
+
+3.5  Set it back to whatever you prefer to keep. Untick the checkbox once, press OK: is it said that
+     no hotkey plays a copied link? Then turn it on again.
+ANSWER:
+
+ANYTHING ODD:
+
+
+Section 4 - Play YouTube links I copy
+-------------------------------------
+
+4.1  Options, Play YouTube links I copy. Is it said what it now does? Then switch to the browser and
+     copy a YouTube video's link, without pressing anything else. Does it start playing in the
+     background, while you stay in the browser? Does JAWS go on reading the browser, without being
+     cut off?
+ANSWER:
+
+4.2  Alt+Tab to VidFetch. Are you in the Play window, and can you pause it and move about?
+ANSWER:
+
+4.3  In VidFetch's YouTube window, use Copy web address on a video. It should not start playing, as
+     it was copied in VidFetch itself. Is that so?
+ANSWER:
+
+4.4  Turn Play YouTube links I copy off again, unless you would like to keep it. Is that said?
+ANSWER:
+
+ANYTHING ODD:
+
+
+Section 5 - updating from the Help menu
+---------------------------------------
+
+This needs a copy older than the newest release on GitHub, so I made one, labelled 0.7.0-beta.0.
+It keeps its own settings in its own folder, so yours are untouched. It will update itself to
+0.7.0-beta.1, the version you released, which is older than the one you are testing, so its menus
+will be the old ones.
+
+5.1  Close VidFetch first: the test copy would otherwise only bring yours to the front. Then, in File
+     Explorer, open C:\Users\ldefo\VidFetch update test, and run "Start update test.cmd". A welcome
+     may appear: close it. Is it VidFetch, and does Help, About say 0.7.0-beta.0?
+ANSWER:
+
+5.2  Help, Check for a newer version. Does it say 0.7.0-beta.1 is available, and offer Install now
+     and Not now? Is the question clear?
+ANSWER:
+
+5.3  Choose Install now. Does it say it is fetching, then close and start again by itself within a few
+     seconds? Does Help, About now say 0.7.0-beta.1?
+     (0.7.0-beta.1 does not know it was updated, so it will not say so; the next update will.)
+ANSWER:
+
+5.4  Close it. In the test folder, is there a file vidfetch.old.exe? That is the old copy kept
+     aside; from 0.8.0 on, it is deleted when the new one starts. Delete the whole test folder when
+     you are done.
+ANSWER:
+
+ANYTHING ODD:
+
+
+Section 6 - the guide
+---------------------
+
+6.1  Press F1 and find "YouTube links from other programs", in the contents under Part 3. Is it
+     clear? Is the hotkey also in the Quick reference, under "From any program"?
+ANSWER:
+
+6.2  Find "A newer VidFetch", in the part about yt-dlp. Does it describe the update well?
+ANSWER:
+
+ANYTHING ODD:

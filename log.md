@@ -2,6 +2,104 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 15 — YouTube links from other programs, updating from Help, and your podcast idea (2026-11-28)
+
+Your answers to entry 14 are all built, on a new branch, `m14-links`, built on `m13-stream`. They
+go into 0.8.0-beta.1. Nothing is merged, pushed or released. The test is `test-milestone-12.txt`.
+
+### What changed
+
+- **The hotkey, Ctrl+Win+Y**, from any program: VidFetch comes to the front and plays the YouTube
+  link you copied, even when minimised. A playlist's or channel's link opens its videos. With no
+  YouTube link on the clipboard, it says so.
+- **Choosing the hotkey:** Options, Hotkey to play a copied link. It works as StableSound's does: a
+  checkbox to use one, the hotkey typed as words in a plain box, and a button, How to write a hotkey.
+  The parsing and the advice are StableSound's own code, so everything that was settled in its test
+  rounds carries over: any order, the punctuation keys, and a refusal that says what is wrong and
+  how to write one. If another program has the combination, VidFetch says so and asks for another.
+  The same is said a moment after start if the hotkey could not be claimed.
+- **Options, Play YouTube links I copy**, off to begin with: a YouTube video's link copied in any
+  program plays at once, behind that program. Opened that way, the Play window does not hush JAWS,
+  so what you were reading is not cut off. A link copied in VidFetch itself is not played.
+- **A link copied while something plays** takes its place, by either way.
+- **Help, Check for a newer version installs the update.** It fetches the new vidfetch.exe, checks it
+  against the checksum GitHub publishes, puts it in place and restarts. "VidFetch is updated to
+  version ..." is said a moment after start. It waits while a download runs. If it cannot install,
+  it says why and offers the page. The weekly check still only tells you. `CLAUDE.md` records the
+  exception to the rule about starting programs.
+- **Only one VidFetch runs.** Starting it again brings the running one to the front. Two copies would
+  both have played every copied link.
+- The guide has a new section, "YouTube links from other programs", and the hotkey is in the quick
+  reference. The release notes have two new lines.
+
+### What I checked
+
+- The hotkey window, with the accessibility probe: no defects. Each control is named by its own
+  label, and the letters u, h and w are unique. Focus starts on the checkbox; it first landed on OK,
+  which I fixed.
+- **The hotkey is held** while VidFetch runs, and given back when it closes: I tried claiming
+  Ctrl+Win+Y from another program both times.
+- **A second VidFetch closes itself** at once.
+- **The update, against the real release on GitHub**, into a scratch folder: 0.7.0-beta.1 was
+  fetched, checked and put in place, with the old copy kept aside. A file that did not match the
+  checksum was refused, and nothing was moved.
+- Lint and all 84 tests pass.
+
+**Not tested by me:** pressing the hotkey, copying a link in another program, and the restart after
+an update. These need keys pressed and menus used, which I do not do for you. Sections 2, 4 and 5 of
+the test cover them.
+
+**One slip, now put right:** a scratch copy of VidFetch that I started read your real downloads
+folder, as I had set its settings apart but not its output folder. It only read the list: I checked,
+and nothing in the folder changed. Every later run used a folder of its own.
+
+### Your podcast idea
+
+It is a good idea, and the feed itself is easy: a list of a category's files in the standard podcast
+format, which VidFetch could write in a few dozen lines. The hard part is getting it to Overcast.
+
+- **Overcast reads every feed from its own servers**, not from your phone. Its page for podcasters
+  says: "Overcast uses server-side crawling, centrally fetching your RSS feed for all Overcast
+  listeners." The phone then downloads the audio files itself.
+- **So a feed served only on your own computer cannot work with Overcast:** Overcast's servers
+  cannot reach your home network. Someone on Overcast's Reddit asked exactly this, "Local LAN podcast
+  feed won't add".
+
+That leaves these ways:
+
+- **(a) Overcast's own Uploads.** With Overcast Premium, files uploaded at overcast.fm/uploads appear
+  in Overcast as episodes, with no feed at all. There is no programming interface for it, so VidFetch
+  cannot upload by itself. It could make the files easy to find, a category's folder opened in File
+  Explorer, ready to choose in the upload page. Simple, and nothing of yours is made public.
+- **(b) A feed in your cloud storage.** VidFetch would copy a category's files into a shared folder,
+  such as Dropbox, and write the feed there. The service would serve both to Overcast and your
+  phone, whether or not your computer is on. The cost: VidFetch would need a Dropbox account link
+  and that service's programming interface, which is more to build and keep working. Also, anyone who
+  learned the feed's address could listen.
+- **(c) A feed served from your computer, reached through a tunnel** such as Tailscale Funnel or
+  Cloudflare Tunnel, free programs that give a computer a private address on the internet. VidFetch
+  would serve the feed itself. But the computer would need to be on when Overcast checks, a
+  separate program has to be installed and set up, and your computer would be reachable from the
+  internet. I would not suggest it.
+- **(d) Another way to the phone, without a podcast app.** For example, files shared to the iPhone's
+  Files app through iCloud Drive or OneDrive. These play, but without a podcast app's place-keeping
+  and speed.
+
+My suggestion: first check whether you have, or would get, Overcast Premium (Q1). If so, (a) is the
+quickest route and needs little from VidFetch. If you want a true feed, (b) is the sound way, as a
+milestone of its own after the release.
+
+### Questions
+
+**Q1.** Do you have Overcast Premium, or would you consider it, for its Uploads? Or would you rather
+have a real feed, through cloud storage (b)?
+ANSWER:
+
+**Q2.** Once section 5 of the test passes, release 0.8.0-beta.1, with all of milestones 10 to 12?
+That means merging into `main`, publishing the release with `release-notes.md`, and the online guide
+updating with it.
+ANSWER:
+
 ## Entry 14 — Your milestone 11 results, and your three questions (2026-11-28)
 
 Every section of `test-milestone-11.txt` passed, apart from the long pause (section 5), which you will
