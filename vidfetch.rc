@@ -101,6 +101,8 @@ END
 #define IDC_B_CLOSE         1122
 #define IDD_SEARCH          112
 #define IDD_HOTKEY          113
+#define IDD_ASK_THREE       114
+#define IDC_ASK_OTHER       1021
 #define IDC_K_USE           1140
 #define IDC_K_KEY           1141
 #define IDC_K_HOW           1142
@@ -158,6 +160,7 @@ END
 #define IDM_START_HOME      2068
 #define IDM_PLAY_COPIED     2069
 #define IDM_PLAY_HOTKEY     2070
+#define IDM_INSTALLED       2071
 #define IDM_HISTORY         2048
 #define IDM_CAPTIONS_TEXT   2049
 #define IDM_ADD             2023
@@ -212,7 +215,7 @@ BEGIN
         MENUITEM "&New download...\tCtrl+N", IDM_ADD
         MENUITEM "Select &output folder...", IDM_FOLDER
         MENUITEM "Open library in file &explorer", IDM_EXPLORER
-        MENUITEM "&Update yt-dlp", IDM_UPDATE_YTDLP
+        MENUITEM "&Get or update yt-dlp", IDM_UPDATE_YTDLP
         MENUITEM "Fetch &Deno, which helps with YouTube...", IDM_DENO
         MENUITEM SEPARATOR
         MENUITEM "&Import channels from a file...", IDM_IMPORT
@@ -288,6 +291,7 @@ BEGIN
         MENUITEM "Play YouTube links I cop&y", IDM_PLAY_COPIED
         MENUITEM "Hot&key to play a copied link...", IDM_PLAY_HOTKEY
         MENUITEM "Start in YouTube &home", IDM_START_HOME
+        MENUITEM "Use the yt-dlp installed on this comp&uter", IDM_INSTALLED
     END
 
     POPUP "&Help"
@@ -299,9 +303,24 @@ BEGIN
 END
 
 // The YouTube window's menus (online.rs). Items that cannot apply to the row
-// chosen are greyed out as a menu opens.
+// chosen are greyed out as a menu opens. File and Help are the main window's,
+// so that nobody has to know which window has them (log entry 20, point 3).
 IDR_BROWSE MENU
 BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New download...\tCtrl+N", IDM_ADD
+        MENUITEM "Select &output folder...", IDM_FOLDER
+        MENUITEM "Open library in file &explorer", IDM_EXPLORER
+        MENUITEM "&Get or update yt-dlp", IDM_UPDATE_YTDLP
+        MENUITEM "Fetch &Deno, which helps with YouTube...", IDM_DENO
+        MENUITEM SEPARATOR
+        MENUITEM "&Import channels from a file...", IDM_IMPORT
+        MENUITEM "Save a &backup of your channels...", IDM_BACKUP
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit VidFetch", IDM_EXIT
+    END
+
     POPUP "&Video"
     BEGIN
         MENUITEM "&Play or open\tEnter", IDM_OPEN
@@ -354,11 +373,14 @@ BEGIN
         MENUITEM "Play YouTube links I cop&y", IDM_PLAY_COPIED
         MENUITEM "Hot&key to play a copied link...", IDM_PLAY_HOTKEY
         MENUITEM "Start in YouTube &home", IDM_START_HOME
+        MENUITEM "Use the yt-dlp installed on this comp&uter", IDM_INSTALLED
     END
 
     POPUP "&Help"
     BEGIN
         MENUITEM "&Help\tF1", IDM_HELP
+        MENUITEM "Check for a &newer version", IDM_NEWER
+        MENUITEM "&About VidFetch", IDM_ABOUT
     END
 END
 
@@ -433,6 +455,20 @@ BEGIN
                ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_GROUP | WS_TABSTOP
     PUSHBUTTON "Yes", IDOK, 7, 159, 143, 14, WS_GROUP | WS_TABSTOP
     PUSHBUTTON "No", IDCANCEL, 154, 159, 143, 14, WS_TABSTOP
+END
+
+// The same with three answers (message.rs, ask_three).
+IDD_ASK_THREE DIALOGEX 0, 0, 304, 180
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "VidFetch"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT      "&Question:", -1, 7, 7, 290, 8
+    EDITTEXT   IDC_ASK_TEXT, 7, 19, 290, 134,
+               ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_GROUP | WS_TABSTOP
+    PUSHBUTTON "Yes", IDOK, 7, 159, 100, 14, WS_GROUP | WS_TABSTOP
+    PUSHBUTTON "Other", IDC_ASK_OTHER, 111, 159, 110, 14, WS_TABSTOP
+    PUSHBUTTON "No", IDCANCEL, 225, 159, 72, 14, WS_TABSTOP
 END
 
 IDD_NAME DIALOGEX 0, 0, 260, 62

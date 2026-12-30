@@ -88,6 +88,7 @@ VF_URL=https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_Trailer_400p.ogv c
 cargo test fetches_the_folder_build -- --ignored --nocapture
 cargo test deno_is_fetched -- --ignored --nocapture
 cargo test installs_the_newest_release_in_place -- --ignored --nocapture
+VF_PIP_YTDLP=<path> cargo test one_installed_by_pip_refuses_and_is_recognised -- --ignored --nocapture
 ```
 
 | Test | Checks | If it fails |
@@ -98,6 +99,13 @@ cargo test installs_the_newest_release_in_place -- --ignored --nocapture
 | `fetches_the_folder_build` | yt-dlp fetched from GitHub, checked and run | the release's file names or checksum list, in `src/ytdlp.rs` |
 | `deno_is_fetched` | the same for Deno | as above |
 | `installs_the_newest_release_in_place` | VidFetch's own update, from its latest release | the release's files, or GitHub's answer, in `src/newer.rs` |
+| `one_installed_by_pip_refuses_and_is_recognised` | an older yt-dlp installed by pip will not update itself, and VidFetch knows why | yt-dlp's words have changed: `refusal` in `src/ytdlp.rs` |
+
+`one_installed_by_pip_refuses_and_is_recognised` needs a yt-dlp from pip in a scratch folder, and an
+**older** one, as the newest says it is up to date instead of refusing. In that folder:
+`python -m venv v`, then `v/Scripts/python -m pip install --no-deps "yt-dlp<YYYY.MM"`, with this
+month's year and month. `VF_PIP_YTDLP` is then the whole path of `v\Scripts\yt-dlp.exe`. If it
+breaks, updating only says yt-dlp's own words, without offering the command to copy.
 
 Live tests that are **not** part of the check-up, as they need a file or an address given by hand and
 nothing outside this computer can break them: `takeout_zip`,

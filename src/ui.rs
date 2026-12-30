@@ -98,6 +98,7 @@ const IDM_HOME: i32 = 2067;
 const IDM_START_HOME: i32 = 2068;
 const IDM_PLAY_COPIED: i32 = 2069;
 const IDM_PLAY_HOTKEY: i32 = 2070;
+const IDM_INSTALLED: i32 = 2071;
 const IDM_HISTORY: i32 = 2048;
 const IDM_CAPTIONS_TEXT: i32 = 2049;
 const IDM_ADD: i32 = 2023;
@@ -164,6 +165,8 @@ download from many other video sites.\n\n\
 When you close this, VidFetch opens on YouTube home: a short list of where to go. Search YouTube, \
 the new videos from channels you follow, your channels, what you played lately, a web address, \
 and your downloads. Move with the arrow keys and press Enter.\n\n\
+There is nothing else to install: when VidFetch needs something, such as yt-dlp for downloading, \
+it offers to fetch it for you. The File and Help menus are the same in every window.\n\n\
 In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes \
 back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.\n\n\
 Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) chooses video instead, \
@@ -192,6 +195,10 @@ struct App {
     /// queue is done and no other window is in front.
     problems: Vec<String>,
     reports: Vec<String>,
+    /// A download failed with the installed yt-dlp, which may be old: VidFetch
+    /// offers its own once the problem has been read, once a session.
+    offer_own: bool,
+    offered_own: bool,
     /// A download has ended and the queue is done: focus goes to the list when
     /// no other window is in front.
     ending: bool,
@@ -238,6 +245,7 @@ struct App {
 }
 
 pub fn run(cfg: Config, welcome: bool, updated: bool) {
+    ytdlp::prefer_installed(cfg.installed_ytdlp);
     let app = Box::new(App {
         cfg,
         welcome,
@@ -249,6 +257,8 @@ pub fn run(cfg: Config, welcome: bool, updated: bool) {
         quiet: false,
         problems: Vec::new(),
         reports: Vec::new(),
+        offer_own: false,
+        offered_own: false,
         ending: false,
         queue_window: None,
         resume: queue::load(),
@@ -609,8 +619,7 @@ unsafe extern "system" fn dialog_proc(
             let _ = KillTimer(Some(hwnd), START_NOTE_TIMER);
             if let Some(app) = app(hwnd) {
                 let note = std::mem::take(&mut app.start_note).join(" ");
-                let front = listen::window().or(app.browse).unwrap_or(hwnd);
-                crate::announce::say(front, &note);
+                crate::announce::say(front(hwnd, app), &note);
             }
             0
         }
@@ -650,7 +659,7 @@ unsafe extern "system" fn dialog_proc(
                 };
                 if let Some(what) = what {
                     if !message::ask(
-                        hwnd,
+                        front(hwnd, app),
                         &format!(
                             "{what} Exit now? What has not finished is kept, and VidFetch offers \
                              to carry on with it when it starts again."
@@ -864,6 +873,12 @@ fn claim_hotkey(hwnd: HWND, app: &mut App) -> Option<String> {
     }
 }
 
+/// The VidFetch window the user is in: the Play window if shown, else the
+/// YouTube window, else the main one. Questions belong to it.
+fn front(hwnd: HWND, app: &App) -> HWND {
+    listen::window().or(app.browse).or(app.main).unwrap_or(hwnd)
+}
+
 /// Whether the window in front is one of VidFetch's own: what is copied
 /// there, such as Copy link, is not played.
 fn ours_in_front() -> bool {
@@ -915,7 +930,7 @@ fn come_forward(hwnd: HWND, app: &App) -> HWND {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
     }
-    let front = listen::window().or(app.browse).unwrap_or(hwnd);
+    let front = front(hwnd, app);
     unsafe {
         let _ = SetForegroundWindow(front);
         let other = GetForegroundWindow();
@@ -1508,7 +1523,7 @@ fn fetch_deno(hwnd: HWND, app: &mut App) {
         focus(hwnd, IDC_LIST);
         return;
     }
-    app.job = Some(job::fetch_deno(hwnd));
+    app.job = Some(job::fetch_deno(app.main.unwrap_or(hwnd)));
     app.quiet = false;
     focus(hwnd, IDC_LIST);
 }
@@ -1571,6 +1586,7 @@ fn newer_found(
         _ => return,
     };
     let tag = release.tag.clone();
+    let front = front(hwnd, app);
     if app.job.is_some() || !app.queue.is_empty() {
         say(
             hwnd,
@@ -1581,8 +1597,18 @@ fn newer_found(
         );
         return;
     }
+    if !in_front(front) {
+        say(
+            hwnd,
+            &format!(
+                "VidFetch {tag} is available. Close the window that is open, then choose Check \
+                 for a newer version again to install it."
+            ),
+        );
+        return;
+    }
     let yes = message::ask(
-        hwnd,
+        front,
         &format!(
             "VidFetch {tag} is available; you have {}. Install it now? It takes a few seconds, \
              then VidFetch starts again by itself. Your settings, channels and downloads stay as \
@@ -1594,7 +1620,7 @@ fn newer_found(
         "&Not now",
         true,
     );
-    focus(hwnd, IDC_LIST);
+    focus(front, IDC_LIST);
     if !yes {
         return;
     }
@@ -1633,8 +1659,9 @@ fn installed(hwnd: HWND, app: &mut App, tag: &str, done: Result<Option<PathBuf>,
         }
         Err(why) => why,
     };
+    let front = front(hwnd, app);
     if message::ask(
-        hwnd,
+        front,
         &format!(
             "VidFetch {tag} could not be installed: {why}. This version goes on working. Open the \
              new version's page in the browser, to download it yourself?"
@@ -1646,7 +1673,7 @@ fn installed(hwnd: HWND, app: &mut App, tag: &str, done: Result<Option<PathBuf>,
     {
         say(hwnd, "Windows could not open the browser.");
     }
-    focus(hwnd, IDC_LIST);
+    focus(front, IDC_LIST);
 }
 
 /// A file to read, chosen in Windows' own window.
@@ -1730,7 +1757,7 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
                 return;
             }
             let folder = app.cfg.output_folder().join(category);
-            submit(hwnd, app, url, whole, None, folder);
+            submit_from(hwnd, app, url, whole, folder);
         }
         None => {
             say(
@@ -1746,6 +1773,21 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
             }
         }
     }
+}
+
+/// Downloads `url` as asked in `hwnd`, which may be the YouTube window: the
+/// main window has the downloads, and what it says is said here.
+fn submit_from(hwnd: HWND, app: &mut App, url: String, whole: bool, folder: PathBuf) {
+    let main = app.main.unwrap_or(hwnd);
+    if main == hwnd {
+        submit(hwnd, app, url, whole, None, folder);
+        return;
+    }
+    HUSH.with(|h| h.set(true));
+    submit(main, app, url, whole, None, folder);
+    HUSH.with(|h| h.set(false));
+    say(hwnd, &get_text(main, IDC_STATUS));
+    focus(hwnd, IDC_LIST);
 }
 
 /// This address is already saved at this format and quality, so a second copy
@@ -1766,7 +1808,7 @@ fn download_again(hwnd: HWND, app: &mut App, url: &str) -> bool {
         .to_string_lossy()
         .into_owned();
     let again = message::ask(
-        hwnd,
+        front(hwnd, app),
         &format!("Already downloaded as {name}, at this quality. Download it again?"),
         "&Download again",
         "&Cancel",
@@ -1774,7 +1816,7 @@ fn download_again(hwnd: HWND, app: &mut App, url: &str) -> bool {
     );
     if !again && app.inside.is_none() {
         app.select = Some(file);
-        refresh(hwnd, app);
+        refresh(app.main.unwrap_or(hwnd), app);
     }
     again
 }
@@ -1836,7 +1878,7 @@ fn submit(
 fn begin(hwnd: HWND, app: &mut App, mut q: Queued, quiet: bool) -> bool {
     if ytdlp::find().is_none() {
         q.settings.fetch_ytdlp = message::ask(
-            hwnd,
+            front(hwnd, app),
             "VidFetch downloads videos with yt-dlp, a free program that is not on this computer \
              yet. Download it now from its official page on GitHub? It is about 24 MB, is checked \
              against its published checksum, and is kept in VidFetch's own folder.",
@@ -1904,6 +1946,14 @@ fn settle(hwnd: HWND, app: &mut App) {
     if !problems.is_empty() {
         message::problem(hwnd, &problems.join("\n\n"));
     }
+    if std::mem::take(&mut app.offer_own) && !std::mem::replace(&mut app.offered_own, true) {
+        offer_own(
+            hwnd,
+            app,
+            "That download used the yt-dlp installed on this computer, which VidFetch does not \
+             update, and an old yt-dlp is the usual cause.",
+        );
+    }
     let reports = std::mem::take(&mut app.reports);
     if !reports.is_empty() {
         message::report(hwnd, &reports.join("\n\n"));
@@ -1911,6 +1961,92 @@ fn settle(hwnd: HWND, app: &mut App) {
     if std::mem::take(&mut app.ending) {
         focus(hwnd, IDC_LIST);
     }
+}
+
+/// Offers VidFetch's own yt-dlp in place of the one installed, after `why`,
+/// and fetches it if the user agrees. The one installed is left alone.
+fn offer_own(hwnd: HWND, app: &mut App, why: &str) {
+    let owner = front(hwnd, app);
+    if message::ask(
+        owner,
+        &format!(
+            "{why} VidFetch can fetch a copy of its own instead, about 24 MB, and keep it up to \
+             date. Yours is left as it is."
+        ),
+        "&Use VidFetch's own",
+        "&Not now",
+        true,
+    ) {
+        use_own(hwnd, app);
+    }
+    focus(owner, IDC_LIST);
+}
+
+/// From now on VidFetch's own yt-dlp is used, fetched if it is not here.
+fn use_own(hwnd: HWND, app: &mut App) {
+    app.cfg.installed_ytdlp = false;
+    app.cfg.save();
+    ytdlp::prefer_installed(false);
+    if ytdlp::own().is_some() {
+        say(
+            hwnd,
+            "VidFetch now uses its own yt-dlp, and keeps it up to date. Yours is as it was.",
+        );
+    } else if app.job.is_none() {
+        app.job = Some(job::fetch_own(app.main.unwrap_or(hwnd)));
+        app.quiet = false;
+    } else {
+        say(
+            hwnd,
+            "VidFetch is downloading. Once it has finished, choose Get or update yt-dlp, in the \
+             File menu, again.",
+        );
+    }
+}
+
+/// The yt-dlp installed would not update itself: says why, and what can be
+/// done instead (log entry 20, point 2).
+fn refused(hwnd: HWND, app: &mut App, refusal: &ytdlp::Refusal) {
+    let owner = front(hwnd, app);
+    let how = match refusal.command {
+        Some(_) => "was installed with pip, so only pip can update it.".to_string(),
+        None => format!("cannot update itself. It says: {}.", refusal.why),
+    };
+    let why = format!("The yt-dlp on this computer {how}");
+    if !in_front(owner) {
+        say(
+            hwnd,
+            &format!("{why} Choose Get or update yt-dlp again to see what you can do."),
+        );
+        return;
+    }
+    let Some(command) = refusal.command else {
+        offer_own(hwnd, app, &why);
+        return;
+    };
+    match message::ask_three(
+        owner,
+        &format!(
+            "{why} VidFetch can fetch a copy of its own instead, about 24 MB, and keep it up to \
+             date. Yours is left as it is.\n\nOr copy the command that updates yours, and run it \
+             in a terminal:\n\n{command}"
+        ),
+        "&Use VidFetch's own",
+        "&Copy the update command",
+        "C&ancel",
+    ) {
+        message::Answer::Yes => use_own(hwnd, app),
+        message::Answer::Other => {
+            let said = if downloads::copy(owner, command) {
+                "Copied. Paste it into a terminal, such as PowerShell, and press Enter."
+            } else {
+                "Windows would not let VidFetch use the clipboard. Try again."
+            };
+            say(owner, said);
+        }
+        message::Answer::No => say(owner, "yt-dlp is as it was."),
+    }
+    focus(owner, IDC_LIST);
 }
 
 /// The job running now has ended; `focus_after`: focus goes to the list once
@@ -1976,6 +2112,7 @@ fn job_event(hwnd: HWND, app: &mut App, event: Event) {
         }
         Event::Failed(why) => {
             refresh(hwnd, app);
+            app.offer_own |= why.contains("may need updating") && ytdlp::uses_installed();
             app.problems.push(why);
             if app.queue.is_empty() && in_front(hwnd) {
                 // The problem's own window says it at once.
@@ -1994,7 +2131,12 @@ fn job_event(hwnd: HWND, app: &mut App, event: Event) {
         }
         Event::Said(text) => {
             say(hwnd, &format!("{text}{}", more_waiting(app)));
+            online::refresh_home(app);
             ended(hwnd, app, false);
+        }
+        Event::Refused(refusal) => {
+            ended(hwnd, app, false);
+            refused(hwnd, app, &refusal);
         }
         Event::Stopped(text) => {
             refresh(hwnd, app);
@@ -2206,11 +2348,30 @@ fn is_option(id: i32) -> bool {
         IDM_PLAY_COPIED,
         IDM_PLAY_HOTKEY,
         IDM_START_HOME,
+        IDM_INSTALLED,
     ]
     .contains(&id)
         || in_list(IDM_FORMAT, FORMATS.len())
         || in_list(IDM_QUALITY, QUALITIES.len())
         || in_list(IDM_SPEED, SPEEDS.len())
+}
+
+/// Whether `id` is one of the File and Help menus', which the YouTube window
+/// has too: done from there as from the main window (log entry 20, point 3).
+fn is_shared(id: i32) -> bool {
+    [
+        IDM_ADD,
+        IDM_FOLDER,
+        IDM_EXPLORER,
+        IDM_UPDATE_YTDLP,
+        IDM_DENO,
+        IDM_IMPORT,
+        IDM_BACKUP,
+        IDM_EXIT,
+        IDM_NEWER,
+        IDM_ABOUT,
+    ]
+    .contains(&id)
 }
 
 /// The Options menu as `menu`, part of it, opens: `options` is the Options
@@ -2243,6 +2404,7 @@ fn fill_options(options: HMENU, cfg: &Config, menu: HMENU) {
     tick(IDM_OFFER_COPIED, cfg.offer_copied);
     tick(IDM_PLAY_COPIED, cfg.play_copied);
     tick(IDM_START_HOME, cfg.start_home);
+    tick(IDM_INSTALLED, cfg.installed_ytdlp);
 }
 
 /// A menu is about to open: tick what is chosen, fill the lists of choices,
@@ -2394,6 +2556,25 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                     .to_string()
             }
         }
+        IDM_INSTALLED => {
+            let on = !app.cfg.installed_ytdlp;
+            app.cfg.installed_ytdlp = on;
+            ytdlp::prefer_installed(on);
+            match (on, ytdlp::installed(), ytdlp::own()) {
+                (true, Some(_), _) => "VidFetch now uses the yt-dlp installed on this computer. \
+                                       Updating it is up to you."
+                    .to_string(),
+                (true, None, _) => "VidFetch will use the yt-dlp installed on this computer, but \
+                                    found none on its path, so it goes on using its own."
+                    .to_string(),
+                (false, _, Some(_)) => {
+                    "VidFetch now uses its own yt-dlp, and keeps it up to date.".to_string()
+                }
+                (false, _, None) => "VidFetch will use its own yt-dlp once it has one: Get or \
+                                     update yt-dlp, in the File menu, offers to fetch it."
+                    .to_string(),
+            }
+        }
         IDM_IMPORT => {
             import_channels(hwnd, app);
             return true;
@@ -2408,7 +2589,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         }
         IDM_NEWER => {
             say(hwnd, "Looking for a newer version.");
-            look_for_newer(hwnd, true);
+            look_for_newer(app.main.unwrap_or(hwnd), true);
             return true;
         }
         IDM_MOVE => {
@@ -2507,17 +2688,22 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             if app.job.is_some() {
                 say(
                     hwnd,
-                    "Already downloading. Update yt-dlp once this download has finished.",
+                    "Already downloading. Get or update yt-dlp once this download has finished.",
                 );
             } else {
-                app.job = Some(job::update_ytdlp(hwnd));
+                app.job = Some(job::update_ytdlp(app.main.unwrap_or(hwnd)));
                 app.quiet = false;
             }
             return true;
         }
         IDM_EXIT => {
             unsafe {
-                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+                let _ = PostMessageW(
+                    Some(app.main.unwrap_or(hwnd)),
+                    WM_CLOSE,
+                    WPARAM(0),
+                    LPARAM(0),
+                );
             }
             return true;
         }
@@ -2717,11 +2903,11 @@ fn choose_folder(hwnd: HWND, app: &mut App) {
         app.cfg.category = None;
         app.cfg.save();
         let moved = category::tidy(app);
-        category::fill(hwnd, app);
-        app.online.clear();
+        let main = app.main.unwrap_or(hwnd);
+        category::fill(main, app);
         app.inside = None;
-        name_list(hwnd, app);
-        refresh(hwnd, app);
+        name_list(main, app);
+        refresh(main, app);
         let moved = if moved > 0 {
             format!(" {} moved into Uncategorised.", count(moved))
         } else {
@@ -2730,7 +2916,7 @@ fn choose_folder(hwnd: HWND, app: &mut App) {
         say(
             hwnd,
             &format!(
-                "Downloads will be saved in {}. The list now shows the {} there.{moved}",
+                "Downloads will be saved in {}. Your list of downloads now shows the {} there.{moved}",
                 folder.display(),
                 count(app.entries.len())
             ),
@@ -2773,8 +2959,9 @@ fn about() -> String {
          from many other video sites, with a screen reader first. Free and open source, under the MIT licence.\n\n\
          By Laurent Cadet de Fontenay, with assistance from Claude. Downloads by yt-dlp \
          (Unlicense), fetched from its own page on GitHub; picture and sound put together by \
-         Windows' own Media Foundation.\n\nThe help (F1) has the details.",
-        env!("CARGO_PKG_VERSION")
+         Windows' own Media Foundation.\n\n{}\n\nThe help (F1) has the details.",
+        env!("CARGO_PKG_VERSION"),
+        ytdlp::in_use()
     )
 }
 

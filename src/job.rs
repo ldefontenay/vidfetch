@@ -41,6 +41,8 @@ pub enum Event {
     },
     /// A small job's result, said and shown.
     Said(String),
+    /// yt-dlp will not update itself: something else installed it.
+    Refused(ytdlp::Refusal),
     Failed(String),
     /// Stopped by the user: what was kept.
     Stopped(String),
@@ -89,21 +91,55 @@ pub fn fetch_deno(hwnd: HWND) -> Arc<AtomicBool> {
     })
 }
 
-/// Updates yt-dlp, on request from the File menu.
+/// Gets yt-dlp if it is not here, or updates it, from the File menu.
 pub fn update_ytdlp(hwnd: HWND) -> Arc<AtomicBool> {
     spawn(hwnd, |stop, post| {
         let Some(exe) = ytdlp::find() else {
-            return Ok(Event::Said(
-                "yt-dlp is not on this computer yet. VidFetch asks to download it the first time \
-                 you download a video."
-                    .into(),
+            return Ok(own_fetched(
+                stop,
+                post,
+                "yt-dlp is here now, and VidFetch keeps it up to date. You can download.",
             ));
         };
         post(Event::Step("Updating yt-dlp.".into()));
-        Ok(Event::Said(match ytdlp::update(&exe, stop) {
-            Ok(()) => "yt-dlp is up to date.".into(),
-            Err(why) => format!("yt-dlp could not update itself. It said: {why}"),
-        }))
+        Ok(match ytdlp::update(&exe, stop) {
+            Ok(None) => Event::Said("yt-dlp is up to date.".into()),
+            Ok(Some(refusal)) => Event::Refused(refusal),
+            Err(why) => Event::Said(format!("yt-dlp could not be updated: {why}")),
+        })
+    })
+}
+
+/// Fetches VidFetch's own yt-dlp, to use instead of the one installed.
+pub fn fetch_own(hwnd: HWND) -> Arc<AtomicBool> {
+    spawn(hwnd, |stop, post| {
+        Ok(own_fetched(
+            stop,
+            post,
+            "VidFetch now uses its own yt-dlp, and keeps it up to date. Yours is as it was.",
+        ))
+    })
+}
+
+fn own_fetched(stop: &AtomicBool, post: Post, done: &str) -> Event {
+    Event::Said(match fetch_ytdlp(stop, post) {
+        Ok(Some(_)) => done.into(),
+        Ok(None) => "Stopped: yt-dlp was not fetched.".into(),
+        Err(why) => format!("yt-dlp could not be fetched: {why}"),
+    })
+}
+
+/// yt-dlp from its own page on GitHub, saying how far it has got.
+fn fetch_ytdlp(stop: &AtomicBool, post: Post) -> Result<Option<PathBuf>, String> {
+    post(Event::Step("Downloading yt-dlp from GitHub.".into()));
+    let mut every = Every::new();
+    ytdlp::fetch(stop, &mut |done, total| {
+        if total > 0 && every.due() {
+            post(Event::Progress(format!(
+                "Downloading yt-dlp: {:.0}%.",
+                done as f64 * 100.0 / total as f64
+            )));
+        }
     })
 }
 
@@ -173,22 +209,10 @@ impl Every {
 fn ytdlp_exe(s: &Settings, stop: &AtomicBool, post: Post) -> Result<Option<PathBuf>, String> {
     let exe = match ytdlp::find() {
         Some(exe) => exe,
-        None if s.fetch_ytdlp => {
-            post(Event::Step("Downloading yt-dlp from GitHub.".into()));
-            let mut every = Every::new();
-            let got = ytdlp::fetch(stop, &mut |done, total| {
-                if total > 0 && every.due() {
-                    post(Event::Progress(format!(
-                        "Downloading yt-dlp: {:.0}%.",
-                        done as f64 * 100.0 / total as f64
-                    )));
-                }
-            })?;
-            match got {
-                Some(exe) => exe,
-                None => return Ok(None),
-            }
-        }
+        None if s.fetch_ytdlp => match fetch_ytdlp(stop, post)? {
+            Some(exe) => exe,
+            None => return Ok(None),
+        },
         None => {
             return Err(
                 "VidFetch needs yt-dlp to download videos, and it is not on this computer.".into(),

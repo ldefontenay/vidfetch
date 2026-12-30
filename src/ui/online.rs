@@ -37,6 +37,9 @@ const IDC_B_CLOSE: i32 = 1122;
 pub const IDM_PLAYLISTS: i32 = 2053;
 pub const IDM_CLOSE: i32 = 2054;
 
+/// Where the Options menu sits in this window, in step with vidfetch.rc.
+pub const OPTIONS_MENU: i32 = 3;
+
 /// How many channels are looked at at once.
 const AT_ONCE: usize = 8;
 /// How long a sound's address, from yt-dlp, is trusted: YouTube's last six
@@ -80,6 +83,8 @@ pub enum Place {
     History,
     Address,
     Downloads,
+    /// yt-dlp is not here yet: gets it.
+    SetUp,
 }
 
 /// YouTube home: everything VidFetch does, one line each, so a newcomer finds
@@ -88,7 +93,7 @@ fn home_rows(app: &App) -> Vec<Row> {
     let channels = app.channels.len();
     let played = history::load().len();
     let downloads = library::list_all(&app.cfg.output_folder(), None).len();
-    vec![
+    let mut rows = vec![
         Row::Home(Place::Search, "Search YouTube".into()),
         Row::Home(
             Place::New,
@@ -123,7 +128,36 @@ fn home_rows(app: &App) -> Vec<Row> {
                 format!("Your downloads, in the main window: {downloads}")
             },
         ),
-    ]
+    ];
+    if ytdlp::find().is_none() {
+        rows.push(Row::Home(
+            Place::SetUp,
+            "Set up downloading: yt-dlp is not here yet".into(),
+        ));
+    }
+    rows
+}
+
+/// YouTube home counts again, if it is shown and something it says has
+/// changed; the line chosen stays chosen.
+pub fn refresh_home(app: &mut App) {
+    let Some(b) = app.browse else { return };
+    let rows = home_rows(app);
+    let at = downloads::chosen(list(b)).unwrap_or(0);
+    let Some(o) = app
+        .online
+        .last_mut()
+        .filter(|o| matches!(o.shows, Shows::Home))
+    else {
+        return;
+    };
+    let line = |r: &Row| r.line(false);
+    if o.rows.iter().map(line).eq(rows.iter().map(line)) {
+        return;
+    }
+    o.at = at.min(rows.len() - 1);
+    o.rows = rows;
+    show_top(b, app);
 }
 
 impl Row {
@@ -479,6 +513,7 @@ fn shortcut(key: u16) -> Option<i32> {
         };
     }
     match key as u8 {
+        b'N' => Some(IDM_ADD),
         b'F' => Some(IDM_SEARCH),
         b'L' => Some(IDM_NEW_VIDEOS),
         b'D' => Some(IDM_DOWNLOAD),
@@ -779,11 +814,10 @@ fn go_to(hwnd: HWND, app: &mut App, place: Place) {
         Place::History => recently_played(hwnd, app),
         Place::Downloads => close(hwnd, app),
         Place::Address => {
-            let main = main_of(hwnd, app);
-            close(hwnd, app);
-            unsafe {
-                let _ = PostMessageW(Some(main), WM_COMMAND, WPARAM(IDM_ADD as usize), LPARAM(0));
-            }
+            command(hwnd, app, IDM_ADD);
+        }
+        Place::SetUp => {
+            command(hwnd, app, IDM_UPDATE_YTDLP);
         }
     }
 }
@@ -1366,6 +1400,13 @@ fn prefetch(app: &App, url: &str) {
     }
 }
 
+/// Why a sound was not found: YouTube would not give it, and yt-dlp, which
+/// might, is not here. The Play window then offers to fetch it (log entry
+/// 20, point 3).
+pub const NEEDS_YTDLP: &str = "YouTube would not give its sound directly, and yt-dlp, which may \
+                               get it another way, is not here yet. Get or update yt-dlp, in the \
+                               File menu, fetches it.";
+
 /// The user has agreed to fetching yt-dlp, for listening.
 static AGREED: AtomicBool = AtomicBool::new(false);
 /// One thread fetches it; the others wait for that one.
@@ -1439,11 +1480,7 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
         None => Err(String::new()),
     };
     let r = direct.or_else(|_| match ytdlp_exe() {
-        None => Err(
-            "listening needs yt-dlp, which VidFetch fetches the first time you \
-                     download something."
-                .to_string(),
-        ),
+        None => Err(NEEDS_YTDLP.to_string()),
         Some(exe) => {
             let stop = AtomicBool::new(false);
             ytdlp::sound_address(&exe, url, &stop)
@@ -2365,6 +2402,13 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         say(hwnd, &get_text(main, IDC_STATUS));
         return true;
     }
+    if super::is_shared(id) {
+        super::command(hwnd, app, id);
+        if let Some(app) = unsafe { super::app(hwnd) } {
+            refresh_home(app);
+        }
+        return true;
+    }
     let row = chosen_row(hwnd, app);
     let r = row.as_ref().map(|(_, r)| r);
     match id {
@@ -2534,8 +2578,11 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 /// Greys out what cannot apply to the row chosen, as the user asked
 /// (milestone 4 test, section 1); the buttons stay as they are.
 fn init_menu(hwnd: HWND, app: &App, menu: HMENU) {
-    // The Options menu is the third, after Video and Go.
-    super::fill_options(super::submenu(unsafe { GetMenu(hwnd) }, 2), &app.cfg, menu);
+    super::fill_options(
+        super::submenu(unsafe { GetMenu(hwnd) }, OPTIONS_MENU),
+        &app.cfg,
+        menu,
+    );
     let row = chosen_row(hwnd, app).map(|(_, r)| r);
     let r = row.as_ref();
     let video = r.and_then(Row::video);
@@ -2552,6 +2599,9 @@ fn init_menu(hwnd: HWND, app: &App, menu: HMENU) {
             MF_BYCOMMAND | if on { MF_ENABLED } else { MF_GRAYED },
         );
     };
+    enable(IDM_UPDATE_YTDLP, app.job.is_none());
+    enable(IDM_DENO, app.job.is_none());
+    enable(IDM_BACKUP, !app.channels.is_empty());
     enable(IDM_OPEN, r.is_some());
     enable(IDM_DOWNLOAD, video.is_some() || whole);
     enable(IDM_DESCRIBE, video.is_some());

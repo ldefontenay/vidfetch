@@ -142,16 +142,164 @@ fn old_copy() -> PathBuf {
     tools().join("yt-dlp.exe")
 }
 
-/// yt-dlp on the PATH, or our own copy. None when neither is there.
-pub fn find() -> Option<PathBuf> {
-    let on_path = std::env::var_os("PATH").and_then(|path| {
+/// The user would rather the yt-dlp installed on this computer were used,
+/// even once VidFetch has its own (Options menu).
+static PREFER_INSTALLED: AtomicBool = AtomicBool::new(false);
+
+pub fn prefer_installed(on: bool) {
+    PREFER_INSTALLED.store(on, Ordering::Relaxed);
+}
+
+/// The yt-dlp installed on this computer by something else: on the PATH.
+pub fn installed() -> Option<PathBuf> {
+    std::env::var_os("PATH").and_then(|path| {
         std::env::split_paths(&path)
             .map(|d| d.join("yt-dlp.exe"))
             .find(|p| p.is_file())
-    });
-    on_path
-        .or_else(|| Some(own_copy()).filter(|p| p.is_file()))
-        .or_else(|| Some(old_copy()).filter(|p| p.is_file()))
+    })
+}
+
+/// VidFetch's own copy, if there is one.
+pub fn own() -> Option<PathBuf> {
+    [own_copy(), old_copy()].into_iter().find(|p| p.is_file())
+}
+
+/// The yt-dlp to use: VidFetch's own once there is one, as only that is
+/// kept up to date, else the one installed (log entry 20, point 2). None
+/// when neither is there.
+pub fn find() -> Option<PathBuf> {
+    pick(own(), installed(), PREFER_INSTALLED.load(Ordering::Relaxed))
+}
+
+fn pick(
+    own: Option<PathBuf>,
+    installed: Option<PathBuf>,
+    prefer_installed: bool,
+) -> Option<PathBuf> {
+    if prefer_installed {
+        installed.or(own)
+    } else {
+        own.or(installed)
+    }
+}
+
+/// Whether the yt-dlp in use is one VidFetch did not fetch, and so does not
+/// keep up to date.
+pub fn uses_installed() -> bool {
+    find().is_some_and(|exe| !is_ours(&exe))
+}
+
+/// Which yt-dlp is in use, for Help, About: its version, if that can be told
+/// without starting it, whose it is, and where.
+pub fn in_use() -> String {
+    let Some(exe) = find() else {
+        return "yt-dlp: not here yet. VidFetch offers to fetch it when it is needed.".into();
+    };
+    let version = version_of(&exe).map_or(String::new(), |v| format!(" {v}"));
+    let whose = if is_ours(&exe) {
+        "VidFetch's own copy, which it keeps up to date"
+    } else {
+        "installed on this computer by something other than VidFetch, which does not update it"
+    };
+    format!("yt-dlp{version}: {whose}. It is at {}.", exe.display())
+}
+
+/// The version written in the file itself, or, for one installed by pip,
+/// whose file is only a launcher, in the name of the folder beside it.
+fn version_of(exe: &Path) -> Option<String> {
+    if let Some(v) = file_version(exe) {
+        return Some(v);
+    }
+    let scripts = exe.parent()?;
+    let root = scripts.parent()?;
+    [
+        root.join("Lib").join("site-packages"),
+        root.join("site-packages"),
+    ]
+    .iter()
+    .filter_map(|d| std::fs::read_dir(d).ok())
+    .flatten()
+    .flatten()
+    .find_map(|e| {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let v = name.strip_prefix("yt_dlp-")?.strip_suffix(".dist-info")?;
+        Some(v.to_string())
+    })
+}
+
+/// The FileVersion a program's file carries, if it has one.
+fn file_version(exe: &Path) -> Option<String> {
+    use windows::Win32::Storage::FileSystem::{
+        GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
+    };
+    let path = crate::wide(&exe.display().to_string());
+    unsafe {
+        let size = GetFileVersionInfoSizeW(PCWSTR(path.as_ptr()), None);
+        if size == 0 {
+            return None;
+        }
+        let mut data = vec![0u8; size as usize];
+        GetFileVersionInfoW(
+            PCWSTR(path.as_ptr()),
+            None,
+            size,
+            data.as_mut_ptr() as *mut _,
+        )
+        .ok()?;
+        let query = |what: &str| {
+            let what = crate::wide(what);
+            let (mut at, mut len) = (std::ptr::null_mut(), 0u32);
+            VerQueryValueW(
+                data.as_ptr() as *const _,
+                PCWSTR(what.as_ptr()),
+                &mut at,
+                &mut len,
+            )
+            .as_bool()
+            .then_some((at as *const u16, len as usize))
+            .filter(|(at, len)| !at.is_null() && *len > 0)
+        };
+        let (language, len) = query("\\VarFileInfo\\Translation")?;
+        if len < 4 {
+            return None;
+        }
+        let (at, len) = query(&format!(
+            "\\StringFileInfo\\{:04x}{:04x}\\FileVersion",
+            language.read_unaligned(),
+            language.add(1).read_unaligned()
+        ))?;
+        let text = String::from_utf16_lossy(std::slice::from_raw_parts(at, len));
+        let text = text.trim_end_matches('\0').trim();
+        (!text.is_empty()).then(|| text.to_string())
+    }
+}
+
+/// yt-dlp would not update itself, as something else installed it: its own
+/// words, and the command that updates it, when they say which.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Refusal {
+    pub why: String,
+    pub command: Option<&'static str>,
+}
+
+/// Whether what `-U` said is such a refusal, rather than a failure that may
+/// pass. The words are in yt-dlp's update.py, and, for pip's, its release.
+fn refusal(why: &str) -> Option<Refusal> {
+    let lower = why.to_lowercase();
+    let refused = [
+        "you installed yt-dlp",
+        "you cannot update when running from source",
+        "auto-update is not supported",
+        "cannot be updated",
+        "unofficial build",
+        "use that to update",
+    ];
+    refused.iter().any(|r| lower.contains(r)).then(|| Refusal {
+        why: why.to_string(),
+        command: lower
+            .contains("with pip")
+            .then_some("python -m pip install -U \"yt-dlp[default]\""),
+    })
 }
 
 /// The release's checksum of its folder build. None if stopped.
@@ -542,31 +690,27 @@ fn run(
 
 /// `yt-dlp -U` on our own copy. A failed update is not a reason to stop.
 /// What yt-dlp said, when it said why it could not update.
-pub fn update(exe: &Path, stop: &AtomicBool) -> Result<(), String> {
+pub fn update(exe: &Path, stop: &AtomicBool) -> Result<Option<Refusal>, String> {
     if is_ours(exe) {
         let Some(want) = latest_hash(stop)? else {
-            return Ok(());
+            return Ok(None);
         };
         let stamp = own_copy().with_file_name(STAMP);
         let have = std::fs::read_to_string(&stamp).unwrap_or_default();
         if exe == own_copy() && have.trim() == want {
             // Touched, so an up-to-date copy is not checked every time.
             let _ = std::fs::write(&stamp, &want);
-            return Ok(());
+            return Ok(None);
         }
-        return fetch_build(&want, stop, &mut |_, _| {}).map(|_| ());
+        return fetch_build(&want, stop, &mut |_, _| {}).map(|_| None);
     }
     match run(exe, &["-U".to_string()], stop, &mut |_| {}) {
-        Ok(Some((true, _))) => {
-            // Touch the file, so an up-to-date copy is not checked every time.
-            let _ = std::fs::OpenOptions::new()
-                .append(true)
-                .open(exe)
-                .and_then(|f| f.set_modified(SystemTime::now()));
-            Ok(())
+        Ok(Some((true, _))) => Ok(None),
+        Ok(Some((false, errors))) => {
+            let why = last_error(&errors);
+            refusal(&why).map(Some).ok_or(why)
         }
-        Ok(Some((false, errors))) => Err(last_error(&errors)),
-        Ok(None) => Ok(()),
+        Ok(None) => Ok(None),
         Err(e) => Err(e),
     }
 }
@@ -1194,8 +1338,8 @@ fn explain(errors: &[String], site: &str) -> String {
         " YouTube now wants a small program, Deno, to answer it. Choose Fetch Deno in the File \
          menu, then try again."
     } else if lower.contains("requested format is not available") && site == "YouTube" {
-        " If it is a live stream, VidFetch cannot take it while it is live. If not, Update yt-dlp \
-         in the File menu may help, or Fetch Deno, in the same menu."
+        " If it is a live stream, VidFetch cannot take it while it is live. If not, Get or \
+         update yt-dlp in the File menu may help, or Fetch Deno, in the same menu."
     } else if lower.contains("requested format is not available") {
         // Our formats ask for plain HTTP only (formats()).
         " This site offers the video only as a stream in pieces, which VidFetch cannot put \
@@ -1216,8 +1360,8 @@ fn explain(errors: &[String], site: &str) -> String {
     } else if lower.contains("unable to download") || lower.contains("getaddrinfo") {
         " Check the internet connection, and try again."
     } else {
-        " yt-dlp may need updating: video sites change often. Choose Update yt-dlp in the File \
-         menu, then try again."
+        " yt-dlp may need updating: video sites change often. Choose Get or update yt-dlp \
+         in the File menu, then try again."
     };
     format!("The video from {site} could not be downloaded. yt-dlp said: {last}{hint}")
 }
@@ -1366,6 +1510,53 @@ mod tests {
         assert!(has_deno());
     }
 
+    /// Its own copy first, once there is one, unless the user says otherwise.
+    #[test]
+    fn the_right_ytdlp_is_picked() {
+        let (own, theirs) = (PathBuf::from("own"), PathBuf::from("theirs"));
+        let (o, t) = (Some(own.clone()), Some(theirs.clone()));
+        assert_eq!(pick(o.clone(), t.clone(), false), o);
+        assert_eq!(pick(None, t.clone(), false), t);
+        assert_eq!(pick(o.clone(), t.clone(), true), t);
+        assert_eq!(pick(o.clone(), None, true), o);
+        assert_eq!(pick(None, None, false), None);
+    }
+
+    #[test]
+    fn a_refusal_to_update_is_told_from_a_failure() {
+        let pip = "You installed yt-dlp with pip or using the wheel from PyPi; Use that to update";
+        let r = refusal(pip).unwrap();
+        assert_eq!(r.why, pip);
+        assert!(r.command.unwrap().contains("pip install -U"));
+        for other in [
+            "You installed yt-dlp from a manual build or with a package manager; Use that to update",
+            "Auto-update is not supported for unpackaged executables; Re-download the latest release",
+            "You cannot update when running from source code; Use git to pull the latest changes",
+            "You are using an unofficial build of yt-dlp; Build the executable again",
+        ] {
+            assert_eq!(refusal(other).unwrap().command, None, "{other}");
+        }
+        assert_eq!(refusal("Unable to obtain version info (timed out)"), None);
+        assert_eq!(
+            refusal("Unable to write to yt-dlp.exe; try running as administrator"),
+            None
+        );
+    }
+
+    /// A yt-dlp installed by pip refuses to update itself, and that is
+    /// recognised; its version is found without starting it.
+    /// `VF_PIP_YTDLP=<its yt-dlp.exe> cargo test refuses -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn one_installed_by_pip_refuses_and_is_recognised() {
+        let exe = PathBuf::from(std::env::var("VF_PIP_YTDLP").expect("VF_PIP_YTDLP"));
+        println!("version {:?}", version_of(&exe));
+        assert!(version_of(&exe).is_some());
+        let r = update(&exe, &AtomicBool::new(false)).unwrap().unwrap();
+        println!("{} / {:?}", r.why, r.command);
+        assert!(r.command.is_some());
+    }
+
     #[test]
     fn a_checksum_is_found_whatever_surrounds_it() {
         let hash = "AB".repeat(32);
@@ -1397,8 +1588,10 @@ mod tests {
             started.elapsed().as_secs_f64()
         );
         assert!(out.status.success());
+        println!("version, unstarted: {:?}", version_of(&exe));
+        assert!(version_of(&exe).is_some());
         assert!(!stale(&exe));
-        update(&exe, &stop).unwrap();
+        assert_eq!(update(&exe, &stop).unwrap(), None);
         assert!(exe.is_file());
     }
 
