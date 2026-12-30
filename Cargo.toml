@@ -1,6 +1,6 @@
 [package]
 name = "vidfetch"
-version = "0.8.0-beta.1"
+version = "1.0.0"
 edition = "2021"
 description = "Downloads videos and playlists from YouTube and other sites, with a screen reader first"
 license = "MIT"

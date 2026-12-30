@@ -2,6 +2,61 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 21 — Version 1.0 is built, and ready for your test (2026-12-30)
+
+Everything in entry 20 is built, on the branch `m16-v1`. Nothing is pushed or released. The test is in
+**`test-milestone-13.txt`**, in eight short sections. It uses the release build, already made.
+
+### What is new
+
+- **Leave it playing.** F6 in the Play window goes back to your list, and the sound goes on. F6 again, or
+  Enter on what is playing, brings the window back. F7 to F12 work in both main windows, as in BlisStudio.
+  The YouTube window can be closed while its video plays on.
+- **A Playing menu**, and a context menu in the Play window.
+- **Your keyboard's play keys** work from any program, while VidFetch has something playing or paused.
+- **Lowering the sound** when you leave the Play window is in Options, off at first.
+- **Ctrl+I, Ctrl+K and Ctrl+T** in the Play window: description, comments and transcript.
+- **yt-dlp installed another way** is left alone. VidFetch's own copy comes first. When the installed one
+  refuses to update, a question offers VidFetch's own copy, or the command to copy.
+- **YouTube home has the File and Help menus.** While yt-dlp is missing, its last line is "Set up
+  downloading: yt-dlp is not here yet", and Enter fetches it.
+- **Help, About** says which yt-dlp is in use, where it is, and its version.
+
+### One change from the plan
+
+The Playing menu is **Alt+A**, not Alt+Y as entry 20 said. Alt+Y already opens the YouTube menu.
+
+### What I checked
+
+- The 91 automatic tests that need no network pass, and so do the live tests with YouTube, yt-dlp, a pip
+  copy, Deno and GitHub.
+- In the running app, on settings of its own: leaving and coming back, next, stop, lowering, going on to
+  the next one out of sight, closing the YouTube window while it plays, comments over the Play window, the
+  pip question, and fetching yt-dlp from YouTube home. Windows' own media controls worked too.
+- The accessibility probe found nothing wrong in the main window, YouTube home, the Play window or the new
+  question.
+- The live tests found one fault, now mended: VidFetch could not read the version of its own yt-dlp, so
+  About would have left it out.
+
+### What I could not check
+
+- What JAWS or NVDA says. That is the main reason for the test.
+- The play keys on a real keyboard or headset.
+- Ctrl+I and Ctrl+T in the Play window of the running app. Ctrl+K, which works the same way, was checked.
+
+One automatic test of the player, `plays_pauses_and_skips`, sometimes fails on timing. It does the same in
+the released version, so it is not new. It passed in the last run.
+
+### The monthly check-up
+
+One live test was added to `MAINTAINING-YOUTUBE.md`: that a pip copy still refuses in words VidFetch
+recognises. The rest of what is new does not depend on YouTube, or uses what the check-up already covers.
+
+### Next
+
+Once the test is done, version 1.0 can be released. Questions about that are in section 8 of the test
+file. Version 1.1 is entry 19, with your idea of a tree for comments and their replies.
+
 ## Entry 20 — BlisStudio's player, other copies of yt-dlp, and getting lost in YouTube home (2026-12-30)
 
 Three more points for the new version. Nothing is built yet. Entry 19 has four questions still open.

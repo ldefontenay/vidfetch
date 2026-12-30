@@ -17,6 +17,8 @@ newest entry at the top.
 Split off from a Video Scribe session on 2 November 2026; this repository is now worked on on its own.
 
 - Everything up to `m14-links` is on `main`, tested, and released as 0.8.0-beta.1 (28 November 2026).
+- `m16-v1` is version 1.0, built and awaiting the user's test (log entry 21). It includes `m15-upkeep`.
+  Version 1.1 is log entry 19.
 - The repository is **public** since 10 November 2026; the guide is at
   https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is published as an ordinary
   release titled beta (a pre-release would break the README's "latest" links). Never put private
@@ -29,6 +31,12 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
   videos and playlists, a playlist, recently played. It runs its own message loop in front of the
   disabled main window and shares the main window's `App`. `src/ui/category.rs` holds the
   categories. Both are children of `ui.rs` and use its private items.
+- The Play window (`listen.rs`) is modeless, owned by the main window, and hidden, not closed, when left
+  with F6. `show` returns at once; the main window hears WM_PLAY_OVER when it goes. What it plays next
+  comes from a closure with its own copy of the list, as the YouTube window may be gone by then. Its
+  function keys work through a message hook, and in both message loops through
+  `listen::dialog_message`. Never hold its state across a question: take the closure out first.
+- `ytdlp::find` picks VidFetch's own copy first, then one on the PATH; Options can turn that round.
 - yt-dlp is fetched as the release's folder build, `yt-dlp_win.zip`, into
   `%LOCALAPPDATA%\VidFetch\tools\yt-dlp`, and VidFetch updates it itself by checksum. An older single
   `tools\yt-dlp.exe` is still used until its next update replaces it.
@@ -44,7 +52,9 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
   plays); a global hotkey, Ctrl+Win+Y by default, typed as words (`hotkey.rs`, from StableSound;
   `hotkeybox.rs`); Help, Check for a newer version installs the update, checked by GitHub's SHA-256;
   only one VidFetch runs (a named mutex). `VF_PROBE=hotkey` opens the hotkey window at start, for the
-  probe. MAINTAINING-YOUTUBE.md is the monthly check-up.
+  probe; `play` and `leave` play the first download. In a debug build, VF_PROBE can also be a list of
+  command numbers, done one by one with what each left printed (`probe_step` in ui.rs); with
+  VF_SILENT=1 nothing is heard. MAINTAINING-YOUTUBE.md is the monthly check-up.
 - Video Scribe's yt-dlp encoding fix (`--encoding utf-8`) came from here and lives in that repository.
 
 ## Editing practice

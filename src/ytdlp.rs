@@ -227,10 +227,10 @@ fn version_of(exe: &Path) -> Option<String> {
     })
 }
 
-/// The FileVersion a program's file carries, if it has one.
+/// The version a program's file carries, if it has one.
 fn file_version(exe: &Path) -> Option<String> {
     use windows::Win32::Storage::FileSystem::{
-        GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
+        GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO,
     };
     let path = crate::wide(&exe.display().to_string());
     unsafe {
@@ -246,32 +246,37 @@ fn file_version(exe: &Path) -> Option<String> {
             data.as_mut_ptr() as *mut _,
         )
         .ok()?;
-        let query = |what: &str| {
-            let what = crate::wide(what);
-            let (mut at, mut len) = (std::ptr::null_mut(), 0u32);
-            VerQueryValueW(
-                data.as_ptr() as *const _,
-                PCWSTR(what.as_ptr()),
-                &mut at,
-                &mut len,
-            )
-            .as_bool()
-            .then_some((at as *const u16, len as usize))
-            .filter(|(at, len)| !at.is_null() && *len > 0)
-        };
-        let (language, len) = query("\\VarFileInfo\\Translation")?;
-        if len < 4 {
+        // The numbers, not the text: yt-dlp's file says its text is in one
+        // language and keeps it under another.
+        let root = crate::wide("\\");
+        let (mut at, mut len) = (std::ptr::null_mut(), 0u32);
+        let found = VerQueryValueW(
+            data.as_ptr() as *const _,
+            PCWSTR(root.as_ptr()),
+            &mut at,
+            &mut len,
+        )
+        .as_bool();
+        if !found || at.is_null() || (len as usize) < std::mem::size_of::<VS_FIXEDFILEINFO>() {
             return None;
         }
-        let (at, len) = query(&format!(
-            "\\StringFileInfo\\{:04x}{:04x}\\FileVersion",
-            language.read_unaligned(),
-            language.add(1).read_unaligned()
-        ))?;
-        let text = String::from_utf16_lossy(std::slice::from_raw_parts(at, len));
-        let text = text.trim_end_matches('\0').trim();
-        (!text.is_empty()).then(|| text.to_string())
+        let v = (at as *const VS_FIXEDFILEINFO).read_unaligned();
+        version_words(v.dwFileVersionMS, v.dwFileVersionLS)
     }
+}
+
+/// A file's version numbers as yt-dlp writes its own: "2026.03.04", with a
+/// fourth number only when there is one.
+fn version_words(high: u32, low: u32) -> Option<String> {
+    let (year, month, day, more) = (high >> 16, high & 0xFFFF, low >> 16, low & 0xFFFF);
+    if year == 0 {
+        return None;
+    }
+    let mut v = format!("{year}.{month:02}.{day:02}");
+    if more > 0 {
+        v += &format!(".{more}");
+    }
+    Some(v)
 }
 
 /// yt-dlp would not update itself, as something else installed it: its own
@@ -1555,6 +1560,19 @@ mod tests {
         let r = update(&exe, &AtomicBool::new(false)).unwrap().unwrap();
         println!("{} / {:?}", r.why, r.command);
         assert!(r.command.is_some());
+    }
+
+    #[test]
+    fn version_numbers_read_as_ytdlp_writes_them() {
+        assert_eq!(
+            version_words(2026 << 16 | 3, 4 << 16).as_deref(),
+            Some("2026.03.04")
+        );
+        assert_eq!(
+            version_words(2026 << 16 | 12, 12 << 16 | 232).as_deref(),
+            Some("2026.12.12.232")
+        );
+        assert_eq!(version_words(0, 0), None);
     }
 
     #[test]
