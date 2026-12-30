@@ -2,6 +2,123 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 20 — BlisStudio's player, other copies of yt-dlp, and getting lost in YouTube home (2026-12-30)
+
+Three more points for the new version. Nothing is built yet. Entry 19 has four questions still open.
+
+### 1. BlisStudio's player in VidFetch
+
+The two players share the same origin, so this fits well. **What VidFetch would gain, with the same keys:**
+
+- **F6** leaves the sound playing, and goes back to the list you came from. F6 there, or Enter on what
+  is playing, brings the Play window back. Escape still stops it.
+- **In every VidFetch window:** F7 pause/resume, Shift+F7 stop, F8 what is playing and where, F9 and
+  Shift+F9 next and previous, F11 and F12 quieter and louder. VidFetch uses none of these keys today.
+- **A Playing menu, Alt+Y,** in both windows, with the same commands.
+- **The keyboard's own play keys, and a headset's buttons,** from any program, while VidFetch has something
+  playing or paused.
+- **The sound lowered when you leave the Play window,** to a level F11 and F12 change (see Q1).
+- **A context menu in the Play window,** with everything its keys do.
+
+Searching, downloading, reading comments and following channels would all work while something plays.
+Continuous play carries on through the list you started in, even if you have moved to another. A
+copied link that plays takes the place of what is playing, as now.
+
+**Made for songs, so changed or left out:** liking, extending, marking for the trash, and reading along
+with the lyrics. In their place I suggest Ctrl+I, Ctrl+K and Ctrl+T in the Play window, for the
+description, comments and transcript of what is playing, the same keys as in the lists.
+
+**The hard part:** VidFetch has two windows, and the YouTube window can be closed while its video plays on.
+The player must belong to VidFetch itself, not to the window it was opened from. This is the largest of
+the three.
+
+### 2. When yt-dlp is already installed
+
+**What happens now.** If yt-dlp is on the computer's path, VidFetch uses that one, even if it has a copy
+of its own. Update yt-dlp then asks it to update itself, which one installed by pip refuses. There is
+also a quieter fault: VidFetch updates its own copy every two weeks, but never the installed one. That
+one grows old until downloads fail, and the message then sends the user to the menu item that cannot work.
+
+**What I suggest: VidFetch keeps a copy of its own, and leaves the installed one alone.**
+
+- VidFetch's own copy comes first, when there is one. The installed one is used until then, so nothing
+  changes for anyone it works for.
+- When the installed one cannot update itself, VidFetch says so plainly: "The yt-dlp on this computer was
+  installed with pip, so only pip can update it. VidFetch can fetch a copy of its own, and keep it up to date.
+  Yours is left as it is." The buttons: **Use VidFetch's own**, **Copy the update command**, and
+  **Cancel**.
+- The command is given only when yt-dlp says how it was installed. For pip, it is
+  `python -m pip install -U "yt-dlp[default]"`. If it does not say, VidFetch gives yt-dlp's own words.
+- A download that fails with an installed copy offers the same choice.
+- Help, About says which yt-dlp is in use, where it is, and its version. That helps with
+  support questions too.
+- For those who prefer their own, a choice in Options: use the yt-dlp installed on this computer.
+
+I would not have VidFetch run pip or winget itself. It breaks the rule that VidFetch starts no other
+program, and there are too many ways it could go wrong: several Pythons, or administrator rights.
+
+### 3. Getting lost in YouTube home
+
+**The cause.** VidFetch looks like one program, but it is two windows with different menus. YouTube home
+has Video, Go, Options and Help. File is only in the main window, and nothing in YouTube home says so.
+Its Help menu also has only the guide, without Check for a newer version or About.
+
+**yt-dlp makes it worse, in two ways I found:**
+
+- Nobody should have to look for it: VidFetch offers to fetch it at the first download. But the
+  File menu says Update yt-dlp, which sounds like a step to do first. If it is not there yet, choosing it only
+  says that VidFetch will ask later. **That is a dead end.**
+- If YouTube refuses the quick way of listening, the message says that listening needs yt-dlp, and to
+  download something first. It should simply offer to fetch it.
+
+**What I suggest, together:**
+
+- **(a) The same File menu in both windows,** first in the menu bar, with New download, the output
+  folder, yt-dlp, Deno, channels, backup and Exit. The full Help menu too. Then Alt+F works wherever
+  you are. This is the main cure.
+- **(b) The menu item becomes "Get or update yt-dlp",** and gets it if it is not there.
+- **(c) A last line in YouTube home while yt-dlp is missing:** "Set up downloading: yt-dlp is not here yet".
+  Enter fetches it, and the line goes. Those who only listen can ignore it.
+- **(d) The welcome says it in one sentence:** "There is nothing to install: VidFetch offers to fetch
+  what it needs."
+
+I considered two others. **Starting on the downloads** would bring File back, but greet a new user with an
+empty list. **Merging the two windows into one** would be the most thorough, but it rebuilds the heart of
+the app, and changes keys you and others know. I would see first whether (a) to (d) are enough.
+
+### The order I suggest
+
+1. **Point 3, then point 2:** small, and they stop people getting stuck today. They could be released by
+   themselves, as 0.8.1.
+2. **Playing in the background,** as 0.9.0, with the search in comments (entry 19, A).
+3. **Import from YouTube and Your library** (entry 19, B and C), once there is a real export to build from.
+
+For the monthly check-up: point 2 needs a check that the installed copy's refusal is still recognised.
+Points 1 and 3 need nothing, as they depend on nothing outside this computer.
+
+### Questions
+
+**Q1.** BlisStudio lowers music to 30 percent when you press F6. Most of what VidFetch plays is speech, which may
+be hard to follow that low. I suggest having the same option, but off to begin with. Agreed?
+ANSWER:
+
+**Q2.** In the Play window, are Ctrl+I, Ctrl+K and Ctrl+T, for description, comments and transcript, what you
+would want? Is there anything else from BlisStudio's player you would miss?
+ANSWER:
+
+**Q3.** For yt-dlp: do you agree that VidFetch's own copy comes first, once there is one?
+ANSWER:
+
+**Q4.** On the computer with pip's yt-dlp, is it all right for VidFetch to have a second copy, of about 24 MB
+to download?
+ANSWER:
+
+**Q5.** For YouTube home, shall I do (a) to (d)?
+ANSWER:
+
+**Q6.** Shall points 2 and 3 be released first, as 0.8.1, or all together as 0.9.0? I suggest first.
+ANSWER:
+
 ## Entry 19 — A user asks about watch history, Watch later, and searching comments (2026-12-30)
 
 ### What VidFetch does today
