@@ -136,6 +136,9 @@ pub fn rename(hwnd: HWND, app: &mut App) {
     };
     let output = app.cfg.output_folder();
     let from = output.join(&old);
+    if super::being_played(hwnd, &from) {
+        return;
+    }
     if in_use(app, &from) {
         say(
             hwnd,
@@ -205,6 +208,9 @@ pub fn delete(hwnd: HWND, app: &mut App) {
     };
     let output = app.cfg.output_folder();
     let folder = output.join(&name);
+    if super::being_played(hwnd, &folder) {
+        return;
+    }
     if in_use(app, &folder) {
         say(
             hwnd,

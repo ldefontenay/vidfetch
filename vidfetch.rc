@@ -161,6 +161,16 @@ END
 #define IDM_PLAY_COPIED     2069
 #define IDM_PLAY_HOTKEY     2070
 #define IDM_INSTALLED       2071
+#define IDM_LOWER           2072
+#define IDM_P_WINDOW        2080
+#define IDM_P_PAUSE         2081
+#define IDM_P_STOP          2082
+#define IDM_P_WHAT          2083
+#define IDM_P_NEXT          2084
+#define IDM_P_PREVIOUS      2085
+#define IDM_P_QUIETER       2086
+#define IDM_P_LOUDER        2087
+#define IDC_L_LEAVE         1065
 #define IDM_HISTORY         2048
 #define IDM_CAPTIONS_TEXT   2049
 #define IDM_ADD             2023
@@ -269,6 +279,18 @@ BEGIN
         MENUITEM "&Move to category...\tCtrl+Shift+M", IDM_MOVE
     END
 
+    POPUP "Pl&aying"
+    BEGIN
+        MENUITEM "&Go to the Play window\tF6", IDM_P_WINDOW
+        MENUITEM "&Pause/resume\tF7", IDM_P_PAUSE
+        MENUITEM "&Stop\tShift+F7", IDM_P_STOP
+        MENUITEM "&What is playing\tF8", IDM_P_WHAT
+        MENUITEM "&Next\tF9", IDM_P_NEXT
+        MENUITEM "P&revious\tShift+F9", IDM_P_PREVIOUS
+        MENUITEM "&Quieter\tF11", IDM_P_QUIETER
+        MENUITEM "&Louder\tF12", IDM_P_LOUDER
+    END
+
     POPUP "&Options"
     BEGIN
         POPUP "&Download as"
@@ -292,6 +314,7 @@ BEGIN
         MENUITEM "Hot&key to play a copied link...", IDM_PLAY_HOTKEY
         MENUITEM "Start in YouTube &home", IDM_START_HOME
         MENUITEM "Use the yt-dlp installed on this comp&uter", IDM_INSTALLED
+        MENUITEM "Lowe&r what is left playing with F6", IDM_LOWER
     END
 
     POPUP "&Help"
@@ -351,6 +374,18 @@ BEGIN
         MENUITEM "Your &downloads, in the main window\tEscape", IDM_CLOSE
     END
 
+    POPUP "Pl&aying"
+    BEGIN
+        MENUITEM "&Go to the Play window\tF6", IDM_P_WINDOW
+        MENUITEM "&Pause/resume\tF7", IDM_P_PAUSE
+        MENUITEM "&Stop\tShift+F7", IDM_P_STOP
+        MENUITEM "&What is playing\tF8", IDM_P_WHAT
+        MENUITEM "&Next\tF9", IDM_P_NEXT
+        MENUITEM "P&revious\tShift+F9", IDM_P_PREVIOUS
+        MENUITEM "&Quieter\tF11", IDM_P_QUIETER
+        MENUITEM "&Louder\tF12", IDM_P_LOUDER
+    END
+
     POPUP "&Options"
     BEGIN
         POPUP "&Download as"
@@ -374,6 +409,7 @@ BEGIN
         MENUITEM "Hot&key to play a copied link...", IDM_PLAY_HOTKEY
         MENUITEM "Start in YouTube &home", IDM_START_HOME
         MENUITEM "Use the yt-dlp installed on this comp&uter", IDM_INSTALLED
+        MENUITEM "Lowe&r what is left playing with F6", IDM_LOWER
     END
 
     POPUP "&Help"
@@ -565,5 +601,6 @@ BEGIN
     EDITTEXT   IDC_L_WHERE, 79, 92, 174, 12, ES_READONLY | ES_AUTOHSCROLL | WS_TABSTOP
     LTEXT      "&Keys:", -1, 7, 9, 30, 8
     EDITTEXT   IDC_L_KEYS, 40, 7, 213, 40, ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON "L&eave it playing, and go to the list  F6", IDC_L_LEAVE, 7, 110, 190, 14, WS_TABSTOP
     PUSHBUTTON "Close", IDCANCEL, 203, 110, 50, 14, WS_TABSTOP
 END

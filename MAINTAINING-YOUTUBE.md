@@ -110,7 +110,7 @@ breaks, updating only says yt-dlp's own words, without offering the command to c
 Live tests that are **not** part of the check-up, as they need a file or an address given by hand and
 nothing outside this computer can break them: `takeout_zip`,
 `joins_picture_and_sound_and_makes_an_mp3`, `reads_sound`, `plays_pauses_and_skips`,
-`plays_faster`, `says_when_there_is_no_sound`, `streams_from_a_web_address`. Run them when
+`plays_faster`, `lowers_for_the_time_being`, `says_when_there_is_no_sound`, `streams_from_a_web_address`. Run them when
 changing the code they cover.
 
 If everything in steps 1 and 2 passes, and `each_app_gives_a_sound_that_goes_on` shows every app

@@ -367,20 +367,25 @@ fn reader_on(
     }
 }
 
-/// How long `source`, a file or a web address, plays, in seconds; nought if
-/// it does not say. For the player, from Video Scribe's media.rs.
-pub fn length(source: &str) -> Result<f64, String> {
-    unsafe {
-        let r = reader_of(source)?;
-        Ok(secs_of(&r))
-    }
+/// `source` opened, to read from.
+pub struct Opened(IMFSourceReader);
+
+/// Opens `source`, a file or a web address, and says how long it plays, in
+/// seconds; nought if it does not say. The same reader then plays it, so it
+/// is not opened twice (from BlisStudio's media.rs). For the player.
+pub fn open(source: &str) -> Result<(Opened, f64), String> {
+    let r = reader_of(source)?;
+    let secs = unsafe { secs_of(&r) };
+    Ok((Opened(r), secs))
 }
 
 /// The sound of `source` from `from` seconds to the end, as 16-bit samples
 /// at `rate` with `channels`, each piece handed over with the time it starts
 /// at. Seeking lands near `from`, not on it. False if `stop` was set. Video
-/// Scribe's media.rs, for the player.
+/// Scribe's media.rs, for the player. `opened`: `source` already opened, used
+/// instead of opening it again.
 pub fn sound_from(
+    opened: Option<Opened>,
     source: &str,
     from: f64,
     rate: u32,
@@ -397,9 +402,10 @@ pub fn sound_from(
             part = crate::stream::open_at(source, from)
                 .map_err(|why| format!("The sound could not be had from YouTube: {why}."))?;
         }
-        let r = match &part {
-            Some((stream, _)) => reader_on(stream, source)?,
-            None => reader_of(source)?,
+        let r = match (&part, opened) {
+            (Some((stream, _)), _) => reader_on(stream, source)?,
+            (None, Some(Opened(r))) => r,
+            (None, None) => reader_of(source)?,
         };
         let starts = part.as_ref().map(|(_, s)| *s);
         let mut shift = None;
@@ -501,7 +507,7 @@ mod tests {
         let stop = AtomicBool::new(false);
         let mut samples = 0usize;
         let mut last = 0.0;
-        sound_from(&path, 0.0, 44_100, 2, &stop, &mut |at, s| {
+        sound_from(None, &path, 0.0, 44_100, 2, &stop, &mut |at, s| {
             samples += s.len();
             last = at;
             Ok(())
@@ -509,7 +515,7 @@ mod tests {
         .unwrap();
         println!(
             "{path}: {} s long, {} s of sound read, the last piece at {last:.1} s",
-            length(&path).unwrap_or(-1.0),
+            open(&path).map_or(-1.0, |o| o.1),
             samples as f64 / 88_200.0
         );
     }

@@ -18,6 +18,7 @@ mod job;
 mod library;
 mod listen;
 mod media;
+mod mediakeys;
 mod message;
 mod namebox;
 mod net;

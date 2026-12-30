@@ -38,7 +38,7 @@ pub const IDM_PLAYLISTS: i32 = 2053;
 pub const IDM_CLOSE: i32 = 2054;
 
 /// Where the Options menu sits in this window, in step with vidfetch.rc.
-pub const OPTIONS_MENU: i32 = 3;
+pub const OPTIONS_MENU: i32 = 4;
 
 /// How many channels are looked at at once.
 const AT_ONCE: usize = 8;
@@ -474,6 +474,9 @@ fn run(b: HWND) {
             unsafe { PostQuitMessage(msg.wParam.0 as i32) };
             return;
         }
+        if listen::dialog_message(&msg) {
+            continue;
+        }
         let ours = msg.hwnd == b || unsafe { IsChild(b, msg.hwnd) }.as_bool();
         // Alt+W is the list's letter in every list, and YouTube Home Menu's
         // name has no W to carry it.
@@ -671,7 +674,15 @@ where
     let id = app.next_lookup;
     let stop = Arc::new(AtomicBool::new(false));
     app.lookup = Some((id, stop.clone()));
-    let to = hwnd.0 as isize;
+    // From the Play window, the main one hears, as that may go meanwhile.
+    let to = if listen::window() == Some(hwnd) {
+        app.play_lookup = Some(id);
+        main_of(hwnd, app)
+    } else {
+        app.play_lookup = None;
+        hwnd
+    };
+    let to = to.0 as isize;
     std::thread::spawn(move || {
         let Some(found) = work(&stop) else { return };
         if stop.load(Ordering::Relaxed) {
@@ -846,6 +857,14 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
         return;
     }
     app.lookup = None;
+    // What is only to read shows over whichever window is in front: the Play
+    // window, if that asked.
+    let hwnd = match &found {
+        Found::Describe { .. } | Found::Comments { .. } | Found::Transcript { .. } => {
+            super::front(hwnd, app)
+        }
+        _ => hwnd,
+    };
     match found {
         Found::Search {
             query,
@@ -1374,9 +1393,9 @@ fn show_transcript(hwnd: HWND, app: &mut App, id: String, name: String) {
 /// The address of a video's sound, found on a thread, or at once if it was
 /// found lately: about half a second from YouTube itself, or about 4
 /// seconds through yt-dlp.
-fn sound_of(app: &App, url: &str) -> mpsc::Receiver<Result<String, String>> {
+fn sound_of(sounds: &Sounds, url: &str) -> mpsc::Receiver<Result<String, String>> {
     let (tx, rx) = mpsc::channel();
-    let sounds = app.sounds.clone();
+    let sounds = sounds.clone();
     let url = url.to_string();
     std::thread::spawn(move || {
         let _ = tx.send(find_sound(&sounds, &url));
@@ -1385,14 +1404,14 @@ fn sound_of(app: &App, url: &str) -> mpsc::Receiver<Result<String, String>> {
 }
 
 /// Finds the next one's sound while this one plays, so it starts at once.
-fn prefetch(app: &App, url: &str) {
-    let fresh = match app.sounds.lock().unwrap().get(url) {
+fn prefetch(sounds: &Sounds, url: &str) {
+    let fresh = match sounds.lock().unwrap().get(url) {
         Some(Sound::Finding) => true,
         Some(Sound::Found(_, when)) => when.elapsed() < FRESH,
         None => false,
     };
     if !fresh {
-        let sounds = app.sounds.clone();
+        let sounds = sounds.clone();
         let url = url.to_string();
         std::thread::spawn(move || {
             let _ = find_sound(&sounds, &url);
@@ -1414,7 +1433,7 @@ static FETCHING: Mutex<()> = Mutex::new(());
 
 /// Whether yt-dlp is here or may be fetched, asking if need be. A first-time
 /// user's first act is likely to be listening, not downloading.
-fn may_use_ytdlp(hwnd: HWND) -> bool {
+pub fn may_use_ytdlp(hwnd: HWND) -> bool {
     if ytdlp::find().is_some() || AGREED.load(Ordering::Relaxed) {
         return true;
     }
@@ -1502,35 +1521,54 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
     r
 }
 
-/// What the Play window needs for the row at `i`: a video's sound comes
-/// from YouTube, a download's from its file. The next video's sound is
+/// Where a row is remembered (places.rs), if it can be played.
+fn play_key(row: &Row) -> Option<String> {
+    match (row.video(), row) {
+        (Some(v), _) => Some(places::of_video(&v.id)),
+        (None, Row::Played(p)) => Some(p.key.clone()),
+        _ => None,
+    }
+}
+
+/// Whether the Play window can go on to a row: not a download whose file has
+/// gone.
+fn can_step(row: &Row) -> bool {
+    row.playable()
+        && match (row.video(), row) {
+            (None, Row::Played(p)) => std::path::Path::new(&p.key).exists(),
+            _ => true,
+        }
+}
+
+/// What the Play window needs for the row at `i` in `rows`: a video's sound
+/// comes from YouTube, a download's from its file. The next video's sound is
 /// found meanwhile.
-fn track_at(hwnd: HWND, app: &mut App, i: usize) -> Option<listen::Track> {
-    let o = app.online.last()?;
-    let row = o.rows.get(i)?.clone();
-    let has_next = o.rows[i + 1..].iter().any(Row::playable);
-    let has_previous = o.rows[..i].iter().any(Row::playable);
-    let next = o.rows[i + 1..]
+fn track_at(main: HWND, sounds: &Sounds, rows: &[Row], i: usize) -> Option<listen::Track> {
+    let row = rows.get(i)?;
+    let has_next = rows[i + 1..].iter().any(can_step);
+    let has_previous = rows[..i].iter().any(can_step);
+    let next = rows[i + 1..]
         .iter()
-        .find(|r| r.playable())
+        .find(|r| can_step(r))
         .and_then(Row::video);
     if let Some(n) = next {
-        prefetch(app, &n.url());
+        prefetch(sounds, &n.url());
     }
+    let key = play_key(row)?;
     if let Some(v) = row.video() {
-        history::record(&places::of_video(&v.id), &v.title);
-        let source = listen::Source::Coming(sound_of(app, &v.url()));
-        let key = places::of_video(&v.id);
-        let (name, video) = (v.title.clone(), Some(v.id.clone()));
+        history::record(&key, &v.title);
+        let url = v.url();
         return Some(listen::Track {
-            source,
-            name,
+            source: listen::Source::Coming(sound_of(sounds, &url)),
+            name: v.title.clone(),
             key,
-            video,
-            page: Some(v.url()),
+            video: Some(v.id.clone()),
+            page: Some(url.clone()),
+            file: None,
+            again: Some(again(sounds, url)),
             has_next,
             has_previous,
-            download: Some(Box::new(move || download_video(hwnd, &v))),
+            download: Some(Box::new(move || download_video(main, &v))),
         });
     }
     let Row::Played(p) = row else {
@@ -1541,17 +1579,27 @@ fn track_at(hwnd: HWND, app: &mut App, i: usize) -> Option<listen::Track> {
     Some(listen::Track {
         source: listen::Source::Ready(p.key.clone()),
         name: p.name.clone(),
-        key: p.key.clone(),
+        key,
         video: library::video_of(Config::past_path().as_deref(), &path),
         page: None,
+        file: Some(path),
+        again: None,
         has_next,
         has_previous,
         download: None,
     })
 }
 
+/// Finds the sound of `url` again, once yt-dlp may be fetched for it.
+fn again(sounds: &Sounds, url: String) -> listen::Again {
+    let sounds = sounds.clone();
+    Box::new(move || sound_of(&sounds, &url))
+}
+
 /// Enter on a video, or on something played lately: the Play window, which
-/// goes on through the list with Page Down and Page Up.
+/// goes on through the list with Page Down and Page Up. It keeps its own copy
+/// of the list, as this window may show another, or close, once the Play
+/// window is left.
 fn play_row(hwnd: HWND, app: &mut App, i: usize) {
     if let Some(Row::Played(p)) = top_row(app, Some(i)) {
         if p.video().is_none() && !std::path::Path::new(&p.key).exists() {
@@ -1560,50 +1608,61 @@ fn play_row(hwnd: HWND, app: &mut App, i: usize) {
             return;
         }
     }
-    let Some(track) = track_at(hwnd, app, i) else {
+    let Some(o) = app.online.last() else { return };
+    let rows = o.rows.clone();
+    let Some(key) = rows.get(i).and_then(play_key) else {
         return;
     };
-    let (speed, play_next, cut) = (app.cfg.speed, app.cfg.play_next, app.cfg.cut_silence);
-    let mut step = move |next: bool| -> Option<listen::Track> {
-        let app = unsafe { super::app(hwnd) }?;
-        let lb = list(hwnd);
-        let at = downloads::chosen(lb)?;
-        let o = app.online.last()?;
-        let to = if next {
-            (at + 1..o.rows.len()).find(|&i| o.rows[i].playable())
-        } else {
-            (0..at).rev().find(|&i| o.rows[i].playable())
-        }?;
-        unsafe {
-            SendMessageW(lb, LB_SETCURSEL, Some(WPARAM(to)), None);
-        }
-        name_enter(hwnd, app);
-        track_at(hwnd, app, to)
-    };
-    let mut l = listen::Listen {
-        track,
-        speed,
-        play_next,
-        cut_silence: cut,
-        step: Some(&mut step),
-    };
-    let r = listen::show(hwnd, &mut l);
-    let (speed, name) = (l.speed, l.track.name.clone());
-    drop(l);
-    let Some(app) = (unsafe { super::app(hwnd) }) else {
+    if listen::playing_now(&key) {
+        listen::back_to();
         return;
-    };
-    keep_speed(app, speed);
-    match r {
-        Err(why) => problem(hwnd, &format!("{name} could not be played: {why}")),
-        // Shown, not said: the Play window said it all.
-        Ok(()) => set_text(
-            hwnd,
-            IDC_STATUS,
-            &format!("Stopped playing {name}. Enter carries on from there."),
-        ),
     }
-    focus(hwnd, IDC_LIST);
+    listen::stop();
+    let (main, sounds) = (main_of(hwnd, app), app.sounds.clone());
+    let Some(track) = track_at(main, &sounds, &rows, i) else {
+        return;
+    };
+    let mut at = i;
+    let step = move |next: bool| -> Option<listen::Track> {
+        let to = if next {
+            (at + 1..rows.len()).find(|&i| can_step(&rows[i]))
+        } else {
+            (0..at).rev().find(|&i| can_step(&rows[i]))
+        }?;
+        at = to;
+        follow_row(main, play_key(&rows[to]));
+        track_at(main, &sounds, &rows, to)
+    };
+    listen::show(
+        main,
+        listen::Listen {
+            track,
+            speed: app.cfg.speed,
+            play_next: app.cfg.play_next,
+            cut_silence: app.cfg.cut_silence,
+            step: Some(Box::new(step)),
+        },
+    );
+}
+
+/// Chooses the row that plays now in the list shown, until the Play window
+/// is left.
+fn follow_row(main: HWND, key: Option<String>) {
+    if !listen::follows() {
+        return;
+    }
+    let Some(app) = (unsafe { super::app(main) }) else {
+        return;
+    };
+    let (Some(b), Some(o)) = (app.browse, app.online.last()) else {
+        return;
+    };
+    if let Some(i) = o.rows.iter().position(|r| play_key(r) == key) {
+        unsafe {
+            SendMessageW(list(b), LB_SETCURSEL, Some(WPARAM(i)), None);
+        }
+        name_enter(b, app);
+    }
 }
 
 /// Enter on a download whose file has gone: offers to download it again,
@@ -1664,7 +1723,7 @@ pub fn listen_address(hwnd: HWND, app: &mut App, url: String) {
         return;
     }
     say(hwnd, "Please wait.");
-    prefetch(app, &url);
+    prefetch(&app.sounds, &url);
     look(hwnd, app, move |stop| {
         let name = video
             .and_then(|id| youtube::details(&id, stop).ok())
@@ -1709,44 +1768,42 @@ fn open_address(hwnd: HWND, app: &mut App, url: String) {
 
 /// Plays one web address, on its own.
 fn play_address(hwnd: HWND, app: &mut App, url: String, name: String) {
-    let video = ytdlp::video_id(&url).filter(|_| ytdlp::is_youtube(&url));
+    let video = youtube_id(&url);
     let key = match &video {
-        Some(id) => {
-            let key = places::of_video(id);
-            history::record(&key, &name);
-            key
-        }
+        Some(id) => places::of_video(id),
         None => url.clone(),
     };
+    if listen::playing_now(&key) {
+        listen::back_to();
+        return;
+    }
+    if video.is_some() {
+        history::record(&key, &name);
+    }
+    let main = main_of(hwnd, app);
     let address = url.clone();
     let track = listen::Track {
-        source: listen::Source::Coming(sound_of(app, &url)),
-        name: name.clone(),
+        source: listen::Source::Coming(sound_of(&app.sounds, &url)),
+        name,
         key,
         video,
-        page: Some(url),
+        page: Some(url.clone()),
+        file: None,
+        again: Some(again(&app.sounds, url)),
         has_next: false,
         has_previous: false,
-        download: Some(Box::new(move || download_address(hwnd, &address))),
+        download: Some(Box::new(move || download_address(main, &address))),
     };
-    let mut l = listen::Listen {
-        track,
-        speed: app.cfg.speed,
-        play_next: false,
-        cut_silence: app.cfg.cut_silence,
-        step: None,
-    };
-    let r = listen::show(hwnd, &mut l);
-    let speed = l.speed;
-    let Some(app) = (unsafe { super::app(hwnd) }) else {
-        return;
-    };
-    keep_speed(app, speed);
-    match r {
-        Err(why) => problem(hwnd, &format!("{name} could not be played: {why}")),
-        Ok(()) => set_text(hwnd, IDC_STATUS, &format!("Stopped playing {name}.")),
-    }
-    focus(hwnd, IDC_LIST);
+    listen::show(
+        main,
+        listen::Listen {
+            track,
+            speed: app.cfg.speed,
+            play_next: app.cfg.play_next,
+            cut_silence: app.cfg.cut_silence,
+            step: None,
+        },
+    );
 }
 
 /// Ctrl+D while listening to a web address; what to say.
@@ -2276,6 +2333,25 @@ fn describe_id(hwnd: HWND, app: &mut App, id: String, name: String) {
     });
 }
 
+/// Reads about the video in the Play window `play`.
+pub fn read_playing(play: HWND, app: &mut App, what: super::Read, id: String, name: String) {
+    match what {
+        super::Read::Description => describe_id(play, app, id, name),
+        super::Read::Comments => show_comments(play, app, id, name),
+        super::Read::Transcript => show_transcript(play, app, id, name),
+    }
+}
+
+/// Stops what the Play window was looking up, as it has closed.
+pub fn stop_play_lookup(app: &mut App) {
+    let id = app.play_lookup.take();
+    if app.lookup.as_ref().is_some_and(|(n, _)| Some(*n) == id) {
+        if let Some((_, stop)) = app.lookup.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
 /// The main window's commands that open the YouTube window, and those of
 /// the YouTube menu on a download. False if `id` is none of them.
 pub fn download_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
@@ -2583,6 +2659,7 @@ fn init_menu(hwnd: HWND, app: &App, menu: HMENU) {
         &app.cfg,
         menu,
     );
+    super::fill_playing(menu);
     let row = chosen_row(hwnd, app).map(|(_, r)| r);
     let r = row.as_ref();
     let video = r.and_then(Row::video);
