@@ -2,6 +2,23 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 17 — Monthly YouTube check-up: everything works (2026-12-30)
+
+I went through `MAINTAINING-YOUTUBE.md`. Nothing has broken since 0.8.0-beta.1, so no code changed
+and no new version is needed.
+
+- **Listening:** both of YouTube's apps that VidFetch uses, Vision Pro and Android VR, gave a sound
+  for both test videos, readable past its first megabyte. In the real player, a song was found in
+  0.3 seconds, started after 0.7, and each jump took under a second. The whole song was read with no
+  gaps, and an expired address was replaced.
+- **Search, channels, playlists, related videos and comments** all came back filled.
+- **Downloading:** one short video, as M4A, with yt-dlp 2026.12.12, a copy of the one you have.
+- Lint and all 84 offline tests pass.
+- On GitHub, there are no open issues or pull requests, and the latest builds succeeded.
+
+**Not tested:** the windows themselves, MP4 and MP3 downloads, transcripts, and sites other than
+YouTube. The tests used a scratch folder; your settings and your yt-dlp were not touched.
+
 ## Entry 16 — Your milestone 12 results, the Overcast guide, and the release (2026-11-28)
 
 Every section of `test-milestone-12.txt` passed, except that the guide had no "YouTube links from
