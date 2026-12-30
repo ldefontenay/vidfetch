@@ -2,6 +2,66 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 19 — A user asks about watch history, Watch later, and searching comments (2026-12-30)
+
+### What VidFetch does today
+
+- **Watch history, Watch later, library:** no. It never signs in to YouTube. From a Google Takeout
+  file it reads only the subscriptions. It keeps its own list of the last hundred things played
+  (Ctrl+H). A public or unlisted playlist already opens from its link; a private one does not.
+- **Comments:** Ctrl+K shows the first 100, without replies, and there is no search. Copy all text is the
+  only way to search them elsewhere.
+
+### What is possible
+
+- **Google exports all of it.** The same Takeout zip that brings in subscriptions can hold the watch
+  history and every playlist, including Watch later and private ones. Several guides from 2026 describe
+  the files the same way. I have not seen a real export.
+- **History** has each video's title, address and date, and usually its channel. Google sends it as a
+  web page unless you choose JSON, so VidFetch should read both.
+- **Playlists, Watch later included, hold only the videos' ids and dates, no titles.** VidFetch would
+  have to ask YouTube for the titles, best done a page at a time as you read.
+- **An export is a copy, not a link.** It does not follow later changes, and nothing done in VidFetch
+  changes the YouTube account. A new export brings it up to date.
+- **YouTube offers no comment search that I know of,** so VidFetch would fetch the comments and search
+  them itself. I timed it on one video: 800 comments took 15 seconds, 20 at a time. At that speed,
+  5,000 would take about a minute and a half, and 50,000 about 15 minutes. That many requests could make YouTube
+  refuse for a while, so it needs a limit, and a way to stop.
+
+### The plan I suggest
+
+- **A. Search in comments.** The comments window gets a Search box. Typing words and pressing Enter
+  looks through what is there, then fetches more until it has read 2,000, saying how far it has got.
+  Escape stops it and keeps what was found. The results are the matching comments, whole. Search again to
+  go on through the next 2,000. The first version leaves replies out, and says so.
+- **B. Import from YouTube.** File, Import channels from a file becomes Import from YouTube or another
+  program, and takes channels, playlists and history from the same zip. It says what it found, and
+  asks which to bring in.
+- **C. Your library**, in the YouTube window: Watch later, Liked videos, your other playlists and your
+  watch history, each a list to play and download from. History has a search box. All of it stays
+  on this computer.
+
+I would build A first: it is the smaller, and useful to everyone. B and C belong together. For the
+monthly check-up, A needs a live test that reads several pages of comments, and C one that fetches
+titles from ids. B reads files, so it needs none.
+
+### Questions
+
+**Q1.** Shall I build A, then B and C, for the new version? I suggest yes.
+ANSWER:
+
+**Q2.** Should comment search also look in replies? They cost at least one more request for each comment that has
+some, so it would be much slower. I suggest leaving them out at first.
+ANSWER:
+
+**Q3.** For B and C, I need a real export to build from. Could you make one of your own, with only
+history and playlists chosen, and tell me where it is? It is personal, so I would read it only on this
+computer, and never commit it. Otherwise, the user who asked might describe theirs.
+ANSWER:
+
+**Q4.** What other feedback have you gathered for this version?
+ANSWER:
+
 ## Entry 18 — The check-up now keeps up with new features (2026-12-30)
 
 You asked that new features be added to the maintenance script when appropriate. This is on a new
