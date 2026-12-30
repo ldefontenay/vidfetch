@@ -100,24 +100,24 @@ Points 1 and 3 need nothing, as they depend on nothing outside this computer.
 
 **Q1.** BlisStudio lowers music to 30 percent when you press F6. Most of what VidFetch plays is speech, which may
 be hard to follow that low. I suggest having the same option, but off to begin with. Agreed?
-ANSWER:
+ANSWER: Yes.
 
 **Q2.** In the Play window, are Ctrl+I, Ctrl+K and Ctrl+T, for description, comments and transcript, what you
 would want? Is there anything else from BlisStudio's player you would miss?
-ANSWER:
+ANSWER: No, sounds good.
 
 **Q3.** For yt-dlp: do you agree that VidFetch's own copy comes first, once there is one?
-ANSWER:
+ANSWER: Yes.
 
 **Q4.** On the computer with pip's yt-dlp, is it all right for VidFetch to have a second copy, of about 24 MB
 to download?
-ANSWER:
+ANSWER: Yes.
 
 **Q5.** For YouTube home, shall I do (a) to (d)?
-ANSWER:
+ANSWER: Yes.
 
 **Q6.** Shall points 2 and 3 be released first, as 0.8.1, or all together as 0.9.0? I suggest first.
-ANSWER:
+ANSWER: I'd quite like to release the whole set as v1.0.
 
 ## Entry 19 — A user asks about watch history, Watch later, and searching comments (2026-12-30)
 
@@ -165,19 +165,20 @@ titles from ids. B reads files, so it needs none.
 ### Questions
 
 **Q1.** Shall I build A, then B and C, for the new version? I suggest yes.
-ANSWER:
+ANSWER: Yes
 
 **Q2.** Should comment search also look in replies? They cost at least one more request for each comment that has
 some, so it would be much slower. I suggest leaving them out at first.
-ANSWER:
+ANSWER: Yes. But a freature I would like would be for a user to be able to dig into comments they find interesting and read the replies. Maybe this could be a tree view, with the selected comment or reply displayed in a text box?
 
 **Q3.** For B and C, I need a real export to build from. Could you make one of your own, with only
 history and playlists chosen, and tell me where it is? It is personal, so I would read it only on this
 computer, and never commit it. Otherwise, the user who asked might describe theirs.
-ANSWER:
+ANSWER: Yes
 
 **Q4.** What other feedback have you gathered for this version?
-ANSWER:
+ANSWER: See log entry 20.
+Build the entries in log entry 20 as v1. Entries in log entry 19 can be the next 1.1.
 
 ## Entry 18 — The check-up now keeps up with new features (2026-12-30)
 
