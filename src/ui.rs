@@ -187,6 +187,11 @@ Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) choo
 and whether VidFetch starts on home or on your downloads.\n\n\
 F1 opens the guide, which takes you through it all step by step.";
 
+thread_local! {
+    /// The main window and the YouTube window, while that is open over it.
+    static OVER_MAIN: std::cell::Cell<Option<(HWND, HWND)>> = const { std::cell::Cell::new(None) };
+}
+
 struct App {
     cfg: Config,
     /// No settings file yet: say hello and explain.
@@ -932,8 +937,8 @@ const PROBE_TIMER: usize = 79;
 /// For checking VidFetch without a person at it, in debug builds only:
 /// VF_PROBE is a list of command numbers, done one at a time in the window in
 /// front, a second and a half apart; what each left is printed. 0 only
-/// waits; k and a number is that key with Ctrl in the Play window; x closes
-/// the window in front.
+/// waits; k and a number is that key with Ctrl in the Play window; x and y
+/// answer the window in front with Escape and Enter.
 #[cfg(debug_assertions)]
 fn probe_step(hwnd: HWND) {
     thread_local! {
@@ -963,15 +968,11 @@ fn probe_step(hwnd: HWND) {
     let at = AT.with(|a| a.replace(a.get() + 1));
     let ids = std::env::var("VF_PROBE").unwrap_or_default();
     let step = ids.split(',').nth(at).unwrap_or_default().trim();
-    if step == "x" {
-        println!("close {:?}", title(active));
+    if step == "x" || step == "y" {
+        println!("{step} in {:?}", title(active));
+        let id = if step == "x" { IDCANCEL } else { IDOK };
         unsafe {
-            let _ = PostMessageW(
-                Some(active),
-                WM_COMMAND,
-                WPARAM(IDCANCEL.0 as usize),
-                LPARAM(0),
-            );
+            let _ = PostMessageW(Some(active), WM_COMMAND, WPARAM(id.0 as usize), LPARAM(0));
         }
         return;
     }
@@ -3233,6 +3234,11 @@ fn about() -> String {
 pub fn say(hwnd: HWND, text: &str) {
     set_text(hwnd, IDC_STATUS, text);
     if !HUSH.with(|h| h.get()) {
+        // What the main window says while the YouTube window is in front, such
+        // as yt-dlp being fetched, can be read again there too.
+        if let Some((_, b)) = OVER_MAIN.with(|o| o.get()).filter(|o| o.0 == hwnd) {
+            set_text(b, IDC_STATUS, text);
+        }
         crate::announce::say(hwnd, text);
     }
 }

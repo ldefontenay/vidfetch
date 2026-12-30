@@ -440,6 +440,7 @@ fn open<F: FnOnce(HWND, &mut App)>(hwnd: HWND, app: &mut App, first: F) {
         }
     };
     app.browse = Some(b);
+    super::OVER_MAIN.with(|o| o.set(Some((main, b))));
     // Home is always at the bottom, so Backspace comes back to it.
     app.online.push(Online {
         shows: Shows::Home,
@@ -537,6 +538,7 @@ fn close(hwnd: HWND, app: &mut App) {
     }
     app.online.clear();
     app.browse = None;
+    super::OVER_MAIN.with(|o| o.set(None));
     let main = main_of(hwnd, app);
     unsafe {
         // Enabled first, so Windows hands the main window the focus.
