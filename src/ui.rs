@@ -419,6 +419,10 @@ unsafe extern "system" fn dialog_proc(
                     Ok("leave") => &[IDM_OPEN, IDM_P_WINDOW],
                     _ => &[],
                 };
+                #[cfg(debug_assertions)]
+                if probe.is_empty() && std::env::var_os("VF_PROBE").is_some() {
+                    SetTimer(Some(hwnd), PROBE_TIMER, 1500, None);
+                }
                 for id in probe {
                     let _ = PostMessageW(Some(hwnd), WM_COMMAND, WPARAM(*id as usize), LPARAM(0));
                 }
@@ -661,6 +665,11 @@ unsafe extern "system" fn dialog_proc(
                 let note = std::mem::take(&mut app.start_note).join(" ");
                 crate::announce::say(front(hwnd, app), &note);
             }
+            0
+        }
+        #[cfg(debug_assertions)]
+        WM_TIMER if wparam.0 == PROBE_TIMER => {
+            probe_step(hwnd);
             0
         }
         WM_PLAY_LINK => {
@@ -917,6 +926,80 @@ fn claim_hotkey(hwnd: HWND, app: &mut App) -> Option<String> {
     }
 }
 
+#[cfg(debug_assertions)]
+const PROBE_TIMER: usize = 79;
+
+/// For checking VidFetch without a person at it, in debug builds only:
+/// VF_PROBE is a list of command numbers, done one at a time in the window in
+/// front, a second and a half apart; what each left is printed. 0 only
+/// waits; k and a number is that key with Ctrl in the Play window; x closes
+/// the window in front.
+#[cfg(debug_assertions)]
+fn probe_step(hwnd: HWND) {
+    thread_local! {
+        static AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    let title = |w: HWND| {
+        let mut t = [0u16; 200];
+        let n = unsafe { GetWindowTextW(w, &mut t) }.max(0) as usize;
+        String::from_utf16_lossy(&t[..n])
+    };
+    let front = unsafe { app(hwnd) }.map_or(hwnd, |a| front(hwnd, a));
+    println!(
+        "  in {:?}, active {:?}, enabled {}, open {}, list at {:?}, status: {}",
+        title(front),
+        title(unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() }),
+        in_front(front),
+        listen::is_open(),
+        downloads::chosen(list(front)),
+        get_text(behind(hwnd), IDC_STATUS)
+    );
+    let active = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() };
+    for text in [1010, 1020, 1060].map(|id| get_text(active, id)) {
+        if !text.is_empty() {
+            println!("  text: {:?}", text.chars().take(200).collect::<String>());
+        }
+    }
+    let at = AT.with(|a| a.replace(a.get() + 1));
+    let ids = std::env::var("VF_PROBE").unwrap_or_default();
+    let step = ids.split(',').nth(at).unwrap_or_default().trim();
+    if step == "x" {
+        println!("close {:?}", title(active));
+        unsafe {
+            let _ = PostMessageW(
+                Some(active),
+                WM_COMMAND,
+                WPARAM(IDCANCEL.0 as usize),
+                LPARAM(0),
+            );
+        }
+        return;
+    }
+    if let Some(key) = step.strip_prefix('k').and_then(|k| k.parse().ok()) {
+        println!("Ctrl and {key}");
+        listen::probe_key(key);
+        return;
+    }
+    match step.parse().ok() {
+        Some(0) => println!("wait"),
+        Some(id) => {
+            println!("command {id}");
+            let to = if playing(id).is_some() || listen::window().is_none() {
+                behind(hwnd)
+            } else {
+                front
+            };
+            unsafe {
+                let _ = PostMessageW(Some(to), WM_COMMAND, WPARAM(id as usize), LPARAM(0));
+            }
+        }
+        None => unsafe {
+            let _ = KillTimer(Some(hwnd), PROBE_TIMER);
+            let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+        },
+    }
+}
+
 /// The VidFetch window the user is in: the Play window if shown, else the
 /// YouTube window, else the main one. Questions belong to it.
 fn front(hwnd: HWND, app: &App) -> HWND {
@@ -978,7 +1061,7 @@ fn play_over(hwnd: HWND, app: &mut App, over: listen::Over) {
         note_behind(
             hwnd,
             &format!(
-                "Stopped playing {}. Enter carries on from there.",
+                "Stopped playing {}. It carries on from there next time.",
                 over.name
             ),
         );

@@ -1325,6 +1325,14 @@ unsafe fn handle(dialog: HWND, key: u16) -> bool {
     !down(VK_MENU.0) && act_on_key(dialog, key, down(VK_SHIFT.0), down(VK_CONTROL.0))
 }
 
+/// `key` with Ctrl in the Play window, for VF_PROBE (ui.rs).
+#[cfg(debug_assertions)]
+pub fn probe_key(key: u16) {
+    if let Some(hwnd) = window() {
+        act_on_key(hwnd, key, false, true);
+    }
+}
+
 /// What a key does, pressed or chosen in the context menu.
 fn act_on_key(dialog: HWND, key: u16, shift: bool, ctrl: bool) -> bool {
     let s = unsafe { state(dialog) };
