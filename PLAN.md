@@ -146,3 +146,5 @@ Picture quality and Save captions in it.
    I copy, Help installing the update, one VidFetch at a time. Tested by the user
    (`test-milestone-12.txt`, log entries 15 and 16). Milestones 11 to 13 merged into `main` and
    released as 0.8.0-beta.1 on 28 November 2026 (log entry 15, Q2).
+14. **Upkeep** (branch `m15-upkeep`): the monthly check-up covers downloads, other sites and updates, and
+   each new feature is weighed for it, with a test that keeps the two in step. Log entry 18.

@@ -44,7 +44,7 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
   plays); a global hotkey, Ctrl+Win+Y by default, typed as words (`hotkey.rs`, from StableSound;
   `hotkeybox.rs`); Help, Check for a newer version installs the update, checked by GitHub's SHA-256;
   only one VidFetch runs (a named mutex). `VF_PROBE=hotkey` opens the hotkey window at start, for the
-  probe. MAINTAINING-YOUTUBE.md is the YouTube check-up.
+  probe. MAINTAINING-YOUTUBE.md is the monthly check-up.
 - Video Scribe's yt-dlp encoding fix (`--encoding utf-8`) came from here and lives in that repository.
 
 ## Editing practice
@@ -96,6 +96,11 @@ VF_URL=<address> VF_OUT=<folder> [VF_FORMAT=m4a|mp3] [VF_WHOLE=1] [VF_STOP_AT=3]
 ## Session hygiene
 
 - Use a branch for each milestone. Docs-only changes can go straight to `main`.
+- **Before a milestone is finished, weigh each new or changed feature for `MAINTAINING-YOUTUBE.md`**
+  (its section "Keeping this check-up complete"). Anything that depends on YouTube, another site,
+  yt-dlp or GitHub gets a live `#[ignore]` test and a line there. Say in the log entry what was added,
+  or that nothing was needed. `cargo test` fails if a live test is missing from that file.
+- Before a release, go through steps 1 and 2 of that file.
 - Commit in small steps. Ask before pushing. Say plainly what is untested.
 - Never commit downloaded media, yt-dlp, or build output.
 - When testing the app, point its output folder at a scratch folder, and put the user's settings back.

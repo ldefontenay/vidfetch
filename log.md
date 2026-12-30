@@ -2,6 +2,29 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 18 — The check-up now keeps up with new features (2026-12-30)
+
+You asked that new features be added to the maintenance script when appropriate. This is on a new
+branch, `m15-upkeep`, ready for the new version to be built on.
+
+- **A rule for every milestone**, in `CLAUDE.md` and `MAINTAINING-YOUTUBE.md`: before it is finished,
+  each new or changed feature is weighed. If it depends on YouTube, another site, yt-dlp or GitHub,
+  it gets a live test and a place in the check-up. The log entry says what was added, or that
+  nothing was needed. The check-up's tests are also run before each release.
+- **An automatic guard:** `cargo test`, here and on GitHub, fails if a live test is missing from the
+  check-up, or if the check-up runs a test that no longer exists. I checked that it catches both. It
+  cannot notice a feature that has no live test at all; the rule covers that.
+- **Gaps filled.** The check-up missed several things VidFetch already does. It now also covers
+  MP4 with captions, MP3, a site other than YouTube, fetching yt-dlp, fetching Deno, and VidFetch's
+  own update. I ran all six, and they work.
+
+**Noticed on the way:** archive.org downloads can be very slow. A full-length cartoon had not
+finished after 200 seconds, when my time limit stopped it, so I do not know whether it would have
+finished. The check-up uses a small Wikimedia clip instead. The first start of a freshly fetched
+yt-dlp took 33 seconds, with other tests running at the same time.
+
+Nothing you can hear or see in VidFetch has changed, so there is no manual test.
+
 ## Entry 17 — Monthly YouTube check-up: everything works (2026-12-30)
 
 I went through `MAINTAINING-YOUTUBE.md`. Nothing has broken since 0.8.0-beta.1, so no code changed
