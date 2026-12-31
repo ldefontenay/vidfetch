@@ -154,3 +154,5 @@ Picture quality and Save captions in it.
    awaiting `test-milestone-13.txt`. Log entries 20 and 21.
 16. **Version 1.1**, next: searching comments, reading replies, and importing history and playlists
    from Google Takeout. Log entry 19.
+    Also Write a comment, which copies it and opens the video in the user's browser. VidFetch does not
+    sign in to Google or use a Google key (log entry 23).

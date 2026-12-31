@@ -2,6 +2,39 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 23 — Writing comments, without signing in (2026-12-31)
+
+**Decided by the user:** VidFetch does not sign in to Google, and does not use a Google key. Version 1.1 gets
+**Write a comment** instead.
+
+### Write a comment, in 1.1
+
+You type the comment in VidFetch. It copies the comment and opens the video in your browser, where you
+are already signed in. You paste it there, and post it. VidFetch says plainly that it is not posted yet.
+
+### Why not sign in
+
+- Google's rules for its official YouTube service cover the whole app. They forbid downloading, sound on
+  its own, playing in the background, and YouTube's undocumented services. VidFetch does all four.
+- Keeping commenting apart inside VidFetch does not change that, and the rules forbid disguising an app.
+- A key for searching comments falls under the same rules. So entry 22's Q1 is settled: no key. The search
+  that needs none, planned in entry 19, is the only one.
+
+### Could an internal browser do it, as in BlisStudio?
+
+**No.** It gets round the rules for the official service, but meets others:
+
+- **Google does not allow signing in from a browser inside another program.** People report being stopped
+  with "This browser or app may not be secure". I did not try it. BlisStudio's case is different:
+  you sign in to Suno there, and can do so without Google.
+- **It would bring the account into VidFetch.** Today VidFetch holds nothing that could be lost or stolen.
+- **It gains little.** It would show the same YouTube page as your own browser, where you are already
+  signed in and your screen reader is set up. Having VidFetch fill in the page itself would be automated
+  posting on your account, and would break whenever YouTube changes the page.
+
+If proper commenting is wanted one day, the honest way is a separate small app that only reads and writes
+comments, by Google's rules. VidFetch could open a video in it. It is not planned.
+
 ## Entry 22 — A look at Smokestack 2.8.4 (2026-12-31)
 
 Smokestack is a Windows program for Mastodon, Telegram, WhatsApp and YouTube, made for screen reader users.
@@ -65,7 +98,7 @@ None of these holds up version 1.0.
 
 **Q1.** Shall 1.1 let people add a free Google key, to have YouTube search the comments? I suggest building
 the search that needs no key first, and adding this only if it proves too slow.
-ANSWER:
+ANSWER: Settled in entry 23: no key.
 
 **Q2.** Would saving a list as a spreadsheet file be useful? It is small to add. I suggest yes, in 1.1.
 ANSWER:
