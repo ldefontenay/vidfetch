@@ -216,6 +216,22 @@ mod tests {
         println!("installed {} bytes, checked", new.len());
     }
 
+    /// Windows and screen readers read the version from the resource, not from Cargo.toml.
+    #[test]
+    fn the_file_properties_have_the_same_version() {
+        let rc = include_str!("../vidfetch.rc");
+        let number = env!("CARGO_PKG_VERSION").split('-').next().unwrap();
+        let commas = format!("{},0", number.replace('.', ","));
+        let after = |word: &str| {
+            let line = rc.lines().find(|l| l.trim_start().starts_with(word));
+            line.unwrap().trim_start()[word.len()..].trim().to_string()
+        };
+        assert_eq!(after("FILEVERSION"), commas);
+        assert_eq!(after("PRODUCTVERSION"), commas);
+        assert_eq!(after("VALUE \"FileVersion\","), format!("\"{number}.0\""));
+        assert_eq!(after("VALUE \"ProductVersion\","), format!("\"{number}\""));
+    }
+
     #[test]
     fn versions_compare_as_numbers() {
         assert!(is_newer("v0.7.0-beta.2", "0.7.0-beta.1"));
