@@ -101,10 +101,10 @@ the search that needs no key first, and adding this only if it proves too slow.
 ANSWER: Settled in entry 23: no key.
 
 **Q2.** Would saving a list as a spreadsheet file be useful? It is small to add. I suggest yes, in 1.1.
-ANSWER:
+ANSWER: Yes
 
 **Q3.** Has anybody asked for a portable copy? If not, I suggest leaving it.
-ANSWER:
+ANSWER: Maybe later.
 
 ## Entry 21 — Version 1.0 is built, and ready for your test (2026-12-30)
 
