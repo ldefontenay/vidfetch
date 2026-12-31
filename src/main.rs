@@ -8,6 +8,7 @@ mod announce;
 mod captions;
 mod channels;
 mod chapters;
+mod choose;
 mod config;
 mod downloads;
 mod history;

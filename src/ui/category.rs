@@ -267,7 +267,28 @@ pub fn delete(hwnd: HWND, app: &mut App) {
 const IDM_TO: i32 = 2400;
 const IDM_TO_NEW: i32 = 2399;
 
-/// Ctrl+Shift+M: moves the download chosen into another category, chosen
+/// Shift+F10 or a right click on the Category box: what the Category menu has
+/// for the one shown.
+pub fn context_menu(hwnd: HWND, app: &mut App, combo: HWND, at: LPARAM) {
+    let mut items = vec![(IDM_NEW_CATEGORY, "&New category...")];
+    let own = app.cfg.category.as_deref();
+    if own.is_some_and(|c| !library::means_uncategorised(c)) {
+        items.extend([
+            (IDM_RENAME_CATEGORY, "&Rename category..."),
+            (IDM_DELETE_CATEGORY, "&Delete category..."),
+        ]);
+    }
+    let mut r = windows::Win32::Foundation::RECT::default();
+    unsafe {
+        let _ = GetWindowRect(combo, &mut r);
+    }
+    let at = at_mouse(at).unwrap_or((r.left + 16, r.bottom));
+    if let Some(id) = downloads::context_menu(hwnd, combo, Some(at), &items) {
+        command(hwnd, app, id);
+    }
+}
+
+/// Ctrl+Shift+M: moves the downloads chosen into another category, chosen
 /// from a menu.
 pub fn move_chosen(hwnd: HWND, app: &mut App) {
     if app.inside.is_some() {
@@ -278,16 +299,21 @@ pub fn move_chosen(hwnd: HWND, app: &mut App) {
         );
         return;
     }
-    let Some(e) = super::chosen(hwnd, app) else {
+    // One whose file has gone has nothing to move.
+    let mut all = super::all_chosen(hwnd, app);
+    all.retain(|e| !e.is_gone());
+    if all.is_empty() {
+        super::chosen(hwnd, app);
         return;
-    };
-    if busy_with(hwnd, app, &e) {
+    }
+    if all.iter().any(|e| busy_with(hwnd, app, e)) {
         return;
     }
     let output = app.cfg.output_folder();
+    // Not the one they are all in.
     let targets: Vec<String> = std::iter::once(library::UNCATEGORISED.to_string())
         .chain(library::categories(&output))
-        .filter(|c| !c.eq_ignore_ascii_case(&e.category))
+        .filter(|c| !all.iter().all(|e| c.eq_ignore_ascii_case(&e.category)))
         .collect();
     let mut items: Vec<(i32, String)> = targets
         .iter()
@@ -315,14 +341,34 @@ pub fn move_chosen(hwnd: HWND, app: &mut App) {
             None => return,
         }
     };
-    match library::move_to(&e, &output.join(&target)) {
-        Ok(to) => {
-            record_moved(&e.path, &to);
-            app.select = Some(to);
-            refresh(hwnd, app);
-            say(hwnd, &format!("Moved {} to {target}.", e.name));
+    let (mut moved, mut problems) = (0, Vec::new());
+    for e in all
+        .iter()
+        .filter(|e| !target.eq_ignore_ascii_case(&e.category))
+    {
+        match library::move_to(e, &output.join(&target)) {
+            Ok(to) => {
+                record_moved(&e.path, &to);
+                app.select = Some(to);
+                moved += 1;
+            }
+            Err(why) => problems.push(why),
         }
-        Err(why) => message::problem(hwnd, &why),
+    }
+    if moved > 0 {
+        if let Some(i) = downloads::chosen(list(hwnd)) {
+            // Those moved are no longer the ones chosen.
+            choose::only(list(hwnd), i);
+        }
+        refresh(hwnd, app);
+        let what = match all.as_slice() {
+            [e] => e.name.clone(),
+            _ => count(moved),
+        };
+        say(hwnd, &format!("Moved {what} to {target}."));
+    }
+    if !problems.is_empty() {
+        message::problem(hwnd, &problems.join("\n\n"));
     }
     focus(hwnd, IDC_LIST);
 }

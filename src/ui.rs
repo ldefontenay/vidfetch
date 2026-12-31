@@ -31,6 +31,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::channels;
+use crate::choose;
 use crate::config::{Config, FORMATS, QUALITIES};
 use crate::downloads;
 use crate::job::{self, Event};
@@ -158,6 +159,7 @@ const IDM_DENO: i32 = 2065;
 const IDM_NEWER: i32 = 2066;
 const IDM_OPTIONS: i32 = 2073;
 const IDM_REPORT: i32 = 2074;
+const IDM_CHOOSE_ALL: i32 = 2075;
 /// Where VidFetch's releases are.
 const RELEASES: &str = "https://github.com/ldefontenay/vidfetch/releases";
 
@@ -370,6 +372,7 @@ unsafe extern "system" fn dialog_proc(
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, lparam.0);
             if let Some(app) = app(hwnd) {
                 app.main = Some(hwnd);
+                choose::watch(list(hwnd), IDM_COPY);
                 category::fill(hwnd, app);
                 name_list(hwnd, app);
                 refresh(hwnd, app);
@@ -596,10 +599,17 @@ unsafe extern "system" fn dialog_proc(
             }
             -2
         }
-        // Shift+F10, the Applications key or a right click on the list.
+        // Shift+F10, the Applications key or a right click on the list, or on
+        // the Category box.
         WM_CONTEXTMENU => {
-            let lb = list(hwnd);
-            if wparam.0 != lb.0 as usize {
+            let from = HWND(wparam.0 as *mut _);
+            if GetDlgItem(Some(hwnd), IDC_CATEGORY).is_ok_and(|c| c == from) {
+                if let Some(app) = app(hwnd) {
+                    category::context_menu(hwnd, app, from, lparam);
+                }
+                return 1;
+            }
+            if from != list(hwnd) {
                 return 0;
             }
             if let Some(app) = app(hwnd) {
@@ -756,12 +766,19 @@ fn list(hwnd: HWND) -> HWND {
 
 /// Fills the list again from the output folder, or from the playlist's folder
 /// it shows, keeping the one chosen, or choosing the one a job just saved.
+/// Several chosen stay chosen, whatever a job saved.
 fn refresh(hwnd: HWND, app: &mut App) {
     let lb = list(hwnd);
     let at = downloads::chosen(lb);
+    let several: Vec<PathBuf> = if choose::several(lb) {
+        all_chosen(hwnd, app).into_iter().map(|e| e.path).collect()
+    } else {
+        Vec::new()
+    };
     let path = app
         .select
         .take()
+        .filter(|_| several.is_empty())
         .or_else(|| at.and_then(|i| app.entries.get(i)).map(|e| e.path.clone()));
     // A playlist's folder gone from under it: back to all downloads.
     if app.inside.as_deref().is_some_and(|f| !f.is_dir()) {
@@ -782,6 +799,11 @@ fn refresh(hwnd: HWND, app: &mut App) {
     };
     let all = app.cfg.category.is_none() && app.inside.is_none();
     downloads::fill(lb, &app.entries, path.as_deref(), at.unwrap_or(0), all);
+    for (i, e) in app.entries.iter().enumerate() {
+        if several.contains(&e.path) {
+            choose::too(lb, i);
+        }
+    }
     name_enter(hwnd, app);
 }
 
@@ -806,7 +828,9 @@ fn name_enter(hwnd: HWND, app: &App) {
     let playlist = downloads::chosen(list(hwnd))
         .and_then(|i| app.entries.get(i))
         .is_some_and(|e| e.is_playlist());
-    let text = if playlist {
+    let text = if choose::several(list(hwnd)) {
+        "&Play those chosen  Enter"
+    } else if playlist {
         "O&pen playlist  Enter"
     } else if downloads::chosen(list(hwnd))
         .and_then(|i| app.entries.get(i))
@@ -934,7 +958,8 @@ const PROBE_TIMER: usize = 79;
 /// VF_PROBE is a list of command numbers, done one at a time in the window in
 /// front, a second and a half apart; what each left is printed. 0 only
 /// waits; k and a number is that key with Ctrl in the Play window; x and y
-/// answer the window in front with Escape and Enter.
+/// answer the window in front with Escape and Enter; c and a number chooses
+/// that row of the list too, or not, as Ctrl+Space does.
 #[cfg(debug_assertions)]
 fn probe_step(hwnd: HWND) {
     thread_local! {
@@ -947,11 +972,12 @@ fn probe_step(hwnd: HWND) {
     };
     let front = unsafe { app(hwnd) }.map_or(hwnd, |a| front(hwnd, a));
     println!(
-        "  in {:?}, active {:?}, enabled {}, open {}, list at {:?}, status: {}",
+        "  in {:?}, active {:?}, enabled {}, open {}, sound at {}%, list at {:?}, status: {}",
         title(front),
         title(unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() }),
         in_front(front),
         listen::is_open(),
+        crate::player::CEILING.load(std::sync::atomic::Ordering::Relaxed),
         downloads::chosen(list(front)),
         get_text(behind(hwnd), IDC_STATUS)
     );
@@ -964,11 +990,21 @@ fn probe_step(hwnd: HWND) {
     let at = AT.with(|a| a.replace(a.get() + 1));
     let ids = std::env::var("VF_PROBE").unwrap_or_default();
     let step = ids.split(',').nth(at).unwrap_or_default().trim();
+    if let Some(row) = step.strip_prefix('c').and_then(|r| r.parse().ok()) {
+        choose::focus_on(list(front), row);
+        choose::toggle(list(front));
+        println!("chosen: {:?}", choose::rows(list(front)));
+        return;
+    }
     if step == "x" || step == "y" {
         println!("{step} in {:?}", title(active));
         let id = if step == "x" { IDCANCEL } else { IDOK };
+        // With the button named, as a press of it is: Enter alone never
+        // answers yes to a question whose default is no.
         unsafe {
-            let _ = PostMessageW(Some(active), WM_COMMAND, WPARAM(id.0 as usize), LPARAM(0));
+            let button = GetDlgItem(Some(active), id.0).unwrap_or_default();
+            let (w, l) = (WPARAM(id.0 as usize), LPARAM(button.0 as isize));
+            let _ = PostMessageW(Some(active), WM_COMMAND, w, l);
         }
         return;
     }
@@ -1374,11 +1410,16 @@ fn file_track(entries: &[library::Entry], i: usize) -> listen::Track {
 /// else once the window is left; until then the list follows, so Backspace
 /// lands on the one last played.
 fn play(hwnd: HWND, app: &mut App, at: usize) {
-    let entries = app.entries.clone();
+    play_from(hwnd, app, app.entries.clone(), at, false);
+}
+
+/// The same, among `entries`; `chosen`: the user chose just those, which play
+/// one after another whether or not continuous play is on.
+fn play_from(hwnd: HWND, app: &mut App, entries: Vec<library::Entry>, at: usize, chosen: bool) {
     let Some(e) = entries.get(at).filter(|e| e.is_file()) else {
         return;
     };
-    if listen::playing_now(&crate::places::of_file(&e.path)) {
+    if !chosen && listen::playing_now(&crate::places::of_file(&e.path)) {
         listen::back_to();
         return;
     }
@@ -1402,7 +1443,7 @@ fn play(hwnd: HWND, app: &mut App, at: usize) {
         listen::Listen {
             track,
             speed: app.cfg.speed,
-            play_next: app.cfg.play_next,
+            play_next: app.cfg.play_next || chosen,
             cut_silence: app.cfg.cut_silence,
             step: Some(Box::new(step)),
         },
@@ -1418,9 +1459,7 @@ fn follow(hwnd: HWND, path: &Path) {
         return;
     };
     if let Some(i) = app.entries.iter().position(|e| e.path == path) {
-        unsafe {
-            SendMessageW(list(hwnd), LB_SETCURSEL, Some(WPARAM(i)), None);
-        }
+        choose::go_to(list(hwnd), i);
         name_enter(hwnd, app);
     }
 }
@@ -1534,41 +1573,77 @@ fn resume(hwnd: HWND, app: &mut App) {
     }
 }
 
-/// A right click chooses the row it is on, as in File Explorer.
-fn choose_under(lb: HWND, x: i32, y: i32) {
-    let mut p = windows::Win32::Foundation::POINT { x, y };
-    unsafe {
-        let _ = windows::Win32::Graphics::Gdi::ScreenToClient(lb, &mut p);
-        let r = SendMessageW(
-            lb,
-            LB_ITEMFROMPOINT,
-            None,
-            Some(LPARAM(
-                ((p.y as isize & 0xFFFF) << 16) | (p.x as isize & 0xFFFF),
-            )),
-        )
-        .0;
-        if (r >> 16) & 0xFFFF == 0 {
-            SendMessageW(lb, LB_SETCURSEL, Some(WPARAM((r & 0xFFFF) as usize)), None);
+/// The context menu of the list, for the download chosen, or the one under
+/// the mouse, or all of those chosen.
+fn context_menu(hwnd: HWND, app: &mut App, at: LPARAM) {
+    let lb = list(hwnd);
+    let mouse = at_mouse(at);
+    if let Some((x, y)) = mouse {
+        choose::under(lb, x, y);
+    }
+    let inside = app.inside.is_some();
+    let all = all_chosen(hwnd, app);
+    let items = match all.as_slice() {
+        [] => empty_menu(inside),
+        [e] => {
+            let video = e.is_file() && online::knows_video(e);
+            let captions = e.is_file() && !library::captions_of(&e.path).is_empty();
+            menu_for(e, inside, video, captions, !app.channels.is_empty())
         }
+        _ => several_menu(inside),
+    };
+    if let Some(id) = downloads::context_menu(hwnd, lb, mouse, &items) {
+        command(hwnd, app, id);
     }
 }
 
-/// The context menu of the list, for the download chosen, or the one under
-/// the mouse.
-fn context_menu(hwnd: HWND, app: &mut App, at: LPARAM) {
-    let lb = list(hwnd);
-    let (x, y) = (
+/// Where the mouse was for a WM_CONTEXTMENU, or None from the keyboard.
+fn at_mouse(at: LPARAM) -> Option<(i32, i32)> {
+    let p = (
         (at.0 & 0xFFFF) as i16 as i32,
         ((at.0 >> 16) & 0xFFFF) as i16 as i32,
     );
-    let mouse = (x, y) != (-1, -1);
-    if mouse {
-        choose_under(lb, x, y);
+    (p != (-1, -1)).then_some(p)
+}
+
+type Items = Vec<(i32, &'static str)>;
+
+const CHOOSE_ALL: (i32, &str) = (IDM_CHOOSE_ALL, "Choose &all\tCtrl+A");
+
+/// With nothing in the list: where to go from there.
+fn empty_menu(inside: bool) -> Items {
+    let mut items = vec![
+        (IDM_ADD, "&New download...\tCtrl+N"),
+        (IDM_SEARCH, "&Search YouTube...\tCtrl+F"),
+        (IDM_HOME, "YouTube &home\tCtrl+Y"),
+    ];
+    if inside {
+        items.insert(0, (IDM_BACK, "&Back\tBackspace"));
     }
-    let Some(e) = chosen(hwnd, app) else {
-        return;
-    };
+    items
+}
+
+/// With several chosen: what can be done to them all.
+fn several_menu(inside: bool) -> Items {
+    let mut items = vec![(IDM_OPEN, "&Play them, one after another\tEnter")];
+    if !inside {
+        items.push((IDM_MOVE, "Mo&ve them to category...\tCtrl+Shift+M"));
+    }
+    items.extend([
+        (IDM_COPY, "Cop&y their web addresses\tCtrl+C"),
+        (IDM_DELETE, "&Delete them...\tDelete"),
+        (0, ""),
+        CHOOSE_ALL,
+    ]);
+    if inside {
+        items.push((IDM_BACK, "&Back\tBackspace"));
+    }
+    items
+}
+
+/// What can be done to the download `e`, whose YouTube video is known if
+/// `video`; `inside`: among a playlist's videos.
+fn menu_for(e: &library::Entry, inside: bool, video: bool, captions: bool, follows: bool) -> Items {
     let mut items = if e.is_gone() {
         vec![(IDM_OPEN, "&Download again\tEnter")]
     } else if e.is_playlist() {
@@ -1578,44 +1653,128 @@ fn context_menu(hwnd: HWND, app: &mut App, at: LPARAM) {
             (IDM_EXTERNAL, "Open folder in file &explorer"),
         ]
     } else {
-        let mut items = vec![
+        vec![
             (IDM_OPEN, "&Play video\tEnter"),
             (IDM_EXTERNAL, "Open video using default &media player"),
-        ];
-        if online::knows_video(&e) {
-            items.extend([
-                (IDM_DESCRIBE, "Show d&escription\tCtrl+I"),
-                (IDM_RELATED, "Related v&ideos\tCtrl+R"),
-                (IDM_COMMENTS, "Comme&nts\tCtrl+K"),
-                (IDM_TRANSCRIPT, "Tran&script\tCtrl+T"),
-                (IDM_FOLLOW, "&Follow channel"),
-            ]);
-        }
-        if !library::captions_of(&e.path).is_empty() {
-            items.push((IDM_CAPTIONS_TEXT, "Show &captions"));
-        }
-        items
+        ]
     };
-    if app.inside.is_some() {
-        items.push((IDM_BACK, "&Back\tBackspace"));
+    if video {
+        items.extend([
+            (IDM_DESCRIBE, "Show d&escription\tCtrl+I"),
+            (IDM_RELATED, "Related v&ideos\tCtrl+R"),
+            (IDM_COMMENTS, "Comme&nts\tCtrl+K"),
+            (IDM_TRANSCRIPT, "Tran&script\tCtrl+T"),
+            (IDM_FOLLOW, "&Follow channel"),
+        ]);
+        if follows {
+            items.push((IDM_UNFOLLOW, "&Unfollow channel..."));
+        }
+    }
+    if captions {
+        items.push((IDM_CAPTIONS_TEXT, "Show &captions"));
+    }
+    if video || e.is_playlist() {
+        items.extend([
+            (IDM_COPY, "Cop&y web address\tCtrl+C"),
+            (IDM_BROWSER, "Open in bro&wser\tCtrl+O"),
+        ]);
+    }
+    items.push((0, ""));
+    if !e.is_gone() {
+        if !inside {
+            items.push((IDM_MOVE, "Mo&ve to category...\tCtrl+Shift+M"));
+        }
+        items.extend([
+            (IDM_RENAME, "&Rename...\tF2"),
+            (IDM_SHOW, "Show in file e&xplorer"),
+            (IDM_DELETE, "&Delete...\tDelete"),
+        ]);
     } else {
-        items.push((IDM_MOVE, "Mo&ve to category...\tCtrl+Shift+M"));
+        items.push((IDM_DELETE, "&Take off the list\tDelete"));
     }
-    if e.is_playlist() || online::knows_video(&e) {
-        items.push((IDM_COPY, "Cop&y web address"));
+    items.push(CHOOSE_ALL);
+    if inside {
+        items.extend([
+            (0, ""),
+            (IDM_UPDATE, "Upda&te this playlist\tCtrl+U"),
+            (IDM_BACK, "&Back\tBackspace"),
+        ]);
     }
-    items.extend([
-        (0, ""),
-        (IDM_RENAME, "&Rename...\tF2"),
-        (IDM_SHOW, "Show in file e&xplorer"),
-        (IDM_DELETE, "&Delete...\tDelete"),
-    ]);
-    if e.is_gone() {
-        items.retain(|(id, _)| ![IDM_RENAME, IDM_SHOW, IDM_MOVE, IDM_EXTERNAL].contains(id));
+    items
+}
+
+/// The downloads chosen, copied from the list, so that a question can come
+/// between choosing them and acting on them.
+fn all_chosen(hwnd: HWND, app: &App) -> Vec<library::Entry> {
+    choose::rows(list(hwnd))
+        .into_iter()
+        .filter_map(|i| app.entries.get(i).cloned())
+        .collect()
+}
+
+/// What acts on every download chosen, when several are; false for anything
+/// else, which acts on the one with the focus.
+fn on_several(hwnd: HWND, app: &mut App, id: i32) -> bool {
+    if ![IDM_OPEN, IDM_DELETE, IDM_MOVE, IDM_COPY].contains(&id) || !choose::several(list(hwnd)) {
+        return false;
     }
-    if let Some(id) = downloads::context_menu(hwnd, lb, mouse.then_some((x, y)), &items) {
-        command(hwnd, app, id);
+    let all = all_chosen(hwnd, app);
+    match id {
+        IDM_OPEN => {
+            // A playlist's videos, in its order, in its place.
+            let entries: Vec<library::Entry> = all
+                .into_iter()
+                .flat_map(|e| {
+                    if e.is_playlist() {
+                        library::videos_in(&e.path)
+                    } else {
+                        vec![e]
+                    }
+                })
+                .collect();
+            match entries.iter().position(playable) {
+                Some(at) => play_from(hwnd, app, entries, at, true),
+                None => say(hwnd, "None of those chosen is on this computer any more."),
+            }
+        }
+        IDM_DELETE => delete(hwnd, app, all),
+        IDM_MOVE => category::move_chosen(hwnd, app),
+        _ => {
+            let urls: Vec<String> = all.iter().filter_map(online::address_of).collect();
+            online::copy_several(hwnd, &urls, all.len());
+        }
     }
+    true
+}
+
+/// Asks, then moves the downloads to the Recycle Bin and takes those whose
+/// files have gone off the list.
+fn delete(hwnd: HWND, app: &mut App, all: Vec<library::Entry>) {
+    if all.iter().any(|e| busy_with(hwnd, app, e)) {
+        return;
+    }
+    let (done, mut said) = downloads::delete(hwnd, &all);
+    if done {
+        if let Some(record) = Config::past_path() {
+            for e in all.iter().filter(|e| !e.is_playlist() && !e.path.exists()) {
+                library::forget_file(&record, &e.path);
+            }
+        }
+        let gone = all.iter().filter(|e| e.is_gone()).count();
+        if gone > 0 {
+            said = format!("{said} Took {} off the list.", count(gone));
+        }
+    }
+    refresh(hwnd, app);
+    if app.entries.is_empty() {
+        said += if app.inside.is_some() {
+            " No videos are left in this playlist's folder: Backspace goes back to all downloads."
+        } else {
+            " The list is empty now: press Ctrl+N to download something."
+        };
+    }
+    say(hwnd, said.trim_start());
+    focus(hwnd, IDC_LIST);
 }
 
 /// What applies to a download whose file has gone; true if `id` was one of
@@ -2030,11 +2189,11 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
 fn submit_from(hwnd: HWND, app: &mut App, url: String, whole: bool, folder: PathBuf) {
     let main = app.main.unwrap_or(hwnd);
     if main == hwnd {
-        submit(hwnd, app, url, whole, None, folder);
+        submit(hwnd, app, url, whole, None, folder, None);
         return;
     }
     HUSH.with(|h| h.set(true));
-    submit(main, app, url, whole, None, folder);
+    submit(main, app, url, whole, None, folder, None);
     HUSH.with(|h| h.set(false));
     say(hwnd, &get_text(main, IDC_STATUS));
     focus(hwnd, IDC_LIST);
@@ -2073,7 +2232,8 @@ fn download_again(hwnd: HWND, app: &mut App, url: &str) -> bool {
 
 /// Downloads `url`, now or when its turn comes, as the options stand, into
 /// `folder`, a category's; `whole` takes the whole playlist a video is in,
-/// and `into` is the playlist's folder when it is being updated.
+/// `into` is the playlist's folder when it is being updated, and `title` its
+/// title if known.
 fn submit(
     hwnd: HWND,
     app: &mut App,
@@ -2081,6 +2241,7 @@ fn submit(
     whole: bool,
     into: Option<PathBuf>,
     folder: PathBuf,
+    title: Option<String>,
 ) {
     let settings = job::Settings {
         url,
@@ -2091,7 +2252,8 @@ fn submit(
         captions: app.cfg.captions,
         whole_list: whole,
     };
-    let q = Queued::new(settings, into);
+    let mut q = Queued::new(settings, into);
+    q.title = title.filter(|t| !t.is_empty());
     queue::fetch_title(hwnd, &q);
     if app.job.is_none() {
         begin(hwnd, app, q, false);
@@ -2440,24 +2602,16 @@ fn refill_queue(app: &App) {
             return;
         };
         let shown = SendMessageW(lb, LB_GETCOUNT, None, None).0.max(0) as usize;
-        let item = |i: usize| {
-            let n = SendMessageW(lb, LB_GETTEXTLEN, Some(WPARAM(i)), None)
-                .0
-                .max(0) as usize;
-            let mut buf = vec![0u16; n + 1];
-            SendMessageW(
-                lb,
-                LB_GETTEXT,
-                Some(WPARAM(i)),
-                Some(LPARAM(buf.as_mut_ptr() as isize)),
-            );
-            String::from_utf16_lossy(&buf[..n])
-        };
+
         let labels: Vec<String> = app.queue.iter().map(Queued::label).collect();
         let at = downloads::chosen(lb).unwrap_or(0);
         if shown == labels.len() {
             // A title come in: that item alone changes.
-            for (i, l) in labels.iter().enumerate().filter(|(i, l)| item(*i) != **l) {
+            let rows = choose::rows(lb);
+            for (i, l) in labels.iter().enumerate() {
+                if choose::text(lb, i) == *l {
+                    continue;
+                }
                 let t = wide(l);
                 SendMessageW(lb, LB_DELETESTRING, Some(WPARAM(i)), None);
                 SendMessageW(
@@ -2466,10 +2620,11 @@ fn refill_queue(app: &App) {
                     Some(WPARAM(i)),
                     Some(LPARAM(t.as_ptr() as isize)),
                 );
-                if i == at {
-                    SendMessageW(lb, LB_SETCURSEL, Some(WPARAM(i)), None);
+                if rows.contains(&i) {
+                    choose::too(lb, i);
                 }
             }
+            choose::focus_on(lb, at);
             return;
         }
         SendMessageW(lb, LB_RESETCONTENT, None, None);
@@ -2478,25 +2633,28 @@ fn refill_queue(app: &App) {
             SendMessageW(lb, LB_ADDSTRING, None, Some(LPARAM(t.as_ptr() as isize)));
         }
         if !app.queue.is_empty() {
-            let at = at.min(app.queue.len() - 1);
-            SendMessageW(lb, LB_SETCURSEL, Some(WPARAM(at)), None);
+            choose::only(lb, at.min(app.queue.len() - 1));
         }
     }
 }
 
-/// Takes the chosen item out of the queue; says what happened, from the window
+/// Takes what is chosen out of the queue; says what happened, from the window
 /// in front.
 fn remove_queued(w: HWND, app: &mut App) {
     let chosen = unsafe { GetDlgItem(Some(w), IDC_Q_LIST) }
-        .ok()
-        .and_then(downloads::chosen);
-    let said = match chosen.and_then(|i| app.queue.remove(i)) {
-        Some(q) => format!(
-            "Removed: {}. {} waiting.",
-            q.label(),
-            count(app.queue.len())
-        ),
-        None => "Nothing is waiting, so there is nothing to remove.".to_string(),
+        .map(choose::rows)
+        .unwrap_or_default();
+    // From the end, so those before keep their places.
+    let removed: Vec<Queued> = chosen
+        .into_iter()
+        .rev()
+        .filter_map(|i| app.queue.remove(i))
+        .collect();
+    let left = count(app.queue.len());
+    let said = match removed.as_slice() {
+        [] => "Nothing is waiting, so there is nothing to remove.".to_string(),
+        [q] => format!("Removed: {}. {left} waiting.", q.label()),
+        all => format!("Removed {}. {left} waiting.", count(all.len())),
     };
     refill_queue(app);
     save_queue(app);
@@ -2517,6 +2675,9 @@ unsafe extern "system" fn queue_proc(
     match message {
         WM_INITDIALOG => {
             app.queue_window = Some(w);
+            if let Ok(lb) = GetDlgItem(Some(w), IDC_Q_LIST) {
+                choose::watch(lb, 0);
+            }
             refill_queue(app);
             let said = match app.queue.len() {
                 0 => "Nothing is waiting.".to_string(),
@@ -2525,6 +2686,38 @@ unsafe extern "system" fn queue_proc(
             focus(w, IDC_Q_LIST);
             crate::announce::say(w, &said);
             0
+        }
+        WM_CONTEXTMENU => {
+            let lb = GetDlgItem(Some(w), IDC_Q_LIST).unwrap_or_default();
+            if wparam.0 != lb.0 as usize {
+                return 0;
+            }
+            let mouse = at_mouse(lparam);
+            if let Some((x, y)) = mouse {
+                choose::under(lb, x, y);
+            }
+            if app.queue.is_empty() {
+                crate::announce::say(w, "Nothing is waiting.");
+                return 1;
+            }
+            let remove = if choose::several(lb) {
+                "&Remove those chosen\tDelete"
+            } else {
+                "&Remove\tDelete"
+            };
+            let items = [
+                (IDC_Q_REMOVE, remove),
+                (IDC_Q_ALL, "&Empty the queue..."),
+                CHOOSE_ALL,
+            ];
+            match downloads::context_menu(w, lb, mouse, &items) {
+                Some(IDM_CHOOSE_ALL) => choose::all(lb),
+                Some(id) => {
+                    let _ = PostMessageW(Some(w), WM_COMMAND, WPARAM(id as usize), LPARAM(0));
+                }
+                None => {}
+            }
+            1
         }
         WM_VKEYTOITEM => {
             if (wparam.0 & 0xFFFF) as u16 != VK_DELETE.0 {
@@ -2675,6 +2868,7 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
     fill_playing(menu);
     let cfg = &app.cfg;
     let e = downloads::chosen(list(hwnd)).and_then(|i| app.entries.get(i));
+    let several = choose::several(list(hwnd));
     let file = e.is_some_and(|e| e.is_file());
     let playlist = e.is_some_and(|e| e.is_playlist());
     let video = file && e.is_some_and(online::knows_video);
@@ -2704,12 +2898,13 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
         enable(id, there);
     }
     enable(IDM_DELETE, e.is_some());
-    enable(IDM_MOVE, there && app.inside.is_none());
+    enable(IDM_CHOOSE_ALL, e.is_some());
+    enable(IDM_MOVE, (there || several) && app.inside.is_none());
     enable(IDM_DENO, app.job.is_none());
     enable(IDM_BACKUP, !app.channels.is_empty());
     enable(IDM_FOLLOW, video);
     enable(IDM_UNFOLLOW, video && !app.channels.is_empty());
-    enable(IDM_COPY, video || playlist);
+    enable(IDM_COPY, video || playlist || several);
     enable(IDM_BROWSER, video || playlist);
     enable(IDM_CHANNELS, !app.channels.is_empty());
     enable(IDM_NEW_VIDEOS, !app.channels.is_empty());
@@ -2785,6 +2980,7 @@ fn shortcut(key: u16) -> Option<i32> {
         b'F' => Some(IDM_SEARCH),
         b'L' => Some(IDM_NEW_VIDEOS),
         b'D' => Some(IDM_DOWNLOAD),
+        b'O' => Some(IDM_BROWSER),
         b'I' => Some(IDM_DESCRIBE),
         b'H' => Some(IDM_HISTORY),
         b'R' => Some(IDM_RELATED),
@@ -2799,6 +2995,9 @@ fn shortcut(key: u16) -> Option<i32> {
 /// and said out loud, as the menu closes without a word.
 fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
     let in_list = |first: i32, len: usize| (first..first + len as i32).contains(&id);
+    if on_several(hwnd, app, id) {
+        return true;
+    }
     if online::download_command(hwnd, app, id) {
         return true;
     }
@@ -2977,7 +3176,8 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 match &e.kind {
                     Kind::Playlist { url, .. } if !url.is_empty() => {
                         let folder = e.path.parent().map(PathBuf::from).unwrap_or_default();
-                        submit(hwnd, app, url.clone(), true, Some(e.path.clone()), folder);
+                        let into = Some(e.path.clone());
+                        submit(hwnd, app, url.clone(), true, into, folder, None);
                     }
                     Kind::Playlist { .. } => say(
                         hwnd,
@@ -3021,29 +3221,18 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             return true;
         }
         IDM_DELETE => {
-            if let Some(e) = chosen(hwnd, app).filter(|e| !busy_with(hwnd, app, e)) {
-                let mut said = downloads::delete(hwnd, &e);
-                if !e.is_playlist() && !e.path.exists() {
-                    if let Some(record) = Config::past_path() {
-                        library::forget_file(&record, &e.path);
-                    }
-                }
-                refresh(hwnd, app);
-                if app.entries.is_empty() {
-                    said += if app.inside.is_some() {
-                        " No videos are left in this playlist's folder: Backspace goes back to all \
-                         downloads."
-                    } else {
-                        " The list is empty now: press Ctrl+N to download something."
-                    };
-                }
-                say(hwnd, &said);
-                focus(hwnd, IDC_LIST);
+            if let Some(e) = chosen(hwnd, app) {
+                delete(hwnd, app, vec![e]);
             }
             return true;
         }
         IDM_HELP => {
             help(hwnd);
+            return true;
+        }
+        IDM_CHOOSE_ALL => {
+            focus(hwnd, IDC_LIST);
+            choose::all(list(hwnd));
             return true;
         }
         IDM_OPTIONS => {
@@ -3294,8 +3483,21 @@ pub fn focus(hwnd: HWND, id: i32) {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+
+    pub fn unique_letters(items: &[(i32, &str)]) {
+        let mut letters: Vec<char> = items
+            .iter()
+            .filter(|i| i.0 != 0)
+            .map(|i| i.1.split_once('&').unwrap().1.chars().next().unwrap())
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        letters.sort_unstable();
+        let n = letters.len();
+        letters.dedup();
+        assert_eq!(letters.len(), n, "{items:?}");
+    }
 
     /// Menu titles and control labels both answer Alt+letter in the main
     /// window, so no letter may be used twice.
@@ -3396,6 +3598,31 @@ mod tests {
                     menu.push(c);
                 }
             }
+        }
+    }
+
+    /// The same in the context menus, whatever is chosen.
+    #[test]
+    fn context_menu_letters_are_unique() {
+        let entry = |kind| library::Entry {
+            category: String::new(),
+            name: String::new(),
+            kind,
+            made: std::time::SystemTime::now(),
+            path: PathBuf::new(),
+        };
+        let mut menus = Vec::new();
+        for inside in [false, true] {
+            menus.extend([empty_menu(inside), several_menu(inside)]);
+            menus.push(menu_for(&entry(Kind::Sound), inside, true, true, true));
+        }
+        let list = Kind::Playlist {
+            videos: 1,
+            url: String::new(),
+        };
+        menus.push(menu_for(&entry(list), false, false, false, true));
+        for m in menus {
+            unique_letters(&m);
         }
     }
 

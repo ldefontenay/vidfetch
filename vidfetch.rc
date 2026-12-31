@@ -124,6 +124,7 @@ END
 #define IDC_O_HOW           1165
 #define IDC_O_HOME          1166
 #define IDC_O_INSTALLED     1167
+#define IDM_CHOOSE_ALL      2075
 #define IDM_REPORT          2074
 #define IDC_S_TEXT          1130
 #define IDC_S_WHAT          1131
@@ -212,7 +213,7 @@ BEGIN
 
     LTEXT      "Do&wnloads, most recent first:", IDC_LIST_LABEL, 7, 25, 386, 8
     LISTBOX    IDC_LIST, 7, 35, 386, 120,
-               LBS_NOTIFY | LBS_WANTKEYBOARDINPUT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_GROUP | WS_TABSTOP
+               LBS_NOTIFY | LBS_EXTENDEDSEL | LBS_WANTKEYBOARDINPUT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_GROUP | WS_TABSTOP
 
     DEFPUSHBUTTON "&Play  Enter", IDC_OPEN, 7, 162, 190, 14, WS_GROUP | WS_TABSTOP
     PUSHBUTTON "&New download...  Ctrl+N", IDC_ADD, 203, 162, 190, 14, WS_TABSTOP
@@ -264,6 +265,7 @@ BEGIN
         MENUITEM "Mo&ve to category...\tCtrl+Shift+M", IDM_MOVE
         MENUITEM "Show video in file e&xplorer", IDM_SHOW
         MENUITEM "&Delete...\tDelete", IDM_DELETE
+        MENUITEM "Choose &all in the list\tCtrl+A", IDM_CHOOSE_ALL
     END
 
     POPUP "&YouTube"
@@ -276,8 +278,8 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "&Follow channel", IDM_FOLLOW
         MENUITEM "&Unfollow channel...", IDM_UNFOLLOW
-        MENUITEM "&Copy web address", IDM_COPY
-        MENUITEM "Open in &browser", IDM_BROWSER
+        MENUITEM "&Copy web address\tCtrl+C", IDM_COPY
+        MENUITEM "Open in &browser\tCtrl+O", IDM_BROWSER
     END
 
     POPUP "Cate&gory"
@@ -361,9 +363,10 @@ BEGIN
         MENUITEM "Show channel's p&laylists", IDM_PLAYLISTS
         MENUITEM "&Follow channel", IDM_FOLLOW
         MENUITEM "&Unfollow channel...", IDM_UNFOLLOW
-        MENUITEM "Cop&y web address", IDM_COPY
-        MENUITEM "Open in &browser", IDM_BROWSER
+        MENUITEM "Cop&y web address\tCtrl+C", IDM_COPY
+        MENUITEM "Open in &browser\tCtrl+O", IDM_BROWSER
         MENUITEM "&Remove from list\tDelete", IDM_DELETE
+        MENUITEM "Choose &all in the list\tCtrl+A", IDM_CHOOSE_ALL
     END
 
     POPUP "&Go"
@@ -432,7 +435,7 @@ FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     LTEXT      "&What YouTube found:", IDC_LIST_LABEL, 7, 7, 386, 8
     LISTBOX    IDC_LIST, 7, 17, 386, 140,
-               LBS_NOTIFY | LBS_WANTKEYBOARDINPUT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_GROUP | WS_TABSTOP
+               LBS_NOTIFY | LBS_EXTENDEDSEL | LBS_WANTKEYBOARDINPUT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_GROUP | WS_TABSTOP
 
     DEFPUSHBUTTON "&Play  Enter", IDC_OPEN, 7, 164, 190, 14, WS_GROUP | WS_TABSTOP
     PUSHBUTTON "&Download  Ctrl+D", IDC_B_DOWNLOAD, 203, 164, 190, 14, WS_TABSTOP
@@ -611,7 +614,7 @@ BEGIN
 
     LTEXT      "&Waiting, next first:", -1, 7, 36, 386, 8
     LISTBOX    IDC_Q_LIST, 7, 46, 386, 100,
-               LBS_NOTIFY | LBS_WANTKEYBOARDINPUT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_GROUP | WS_TABSTOP
+               LBS_NOTIFY | LBS_EXTENDEDSEL | LBS_WANTKEYBOARDINPUT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_GROUP | WS_TABSTOP
 
     PUSHBUTTON "&Remove  Delete", IDC_Q_REMOVE, 7, 154, 120, 14, WS_GROUP | WS_TABSTOP
     PUSHBUTTON "Remove &all...", IDC_Q_ALL, 133, 154, 120, 14, WS_TABSTOP
