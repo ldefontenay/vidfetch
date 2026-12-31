@@ -1779,6 +1779,7 @@ fn delete(hwnd: HWND, app: &mut App, all: Vec<library::Entry>) {
     if all.iter().any(|e| busy_with(hwnd, app, e)) {
         return;
     }
+    online::learn_sources();
     let (done, mut said) = downloads::delete(hwnd, &all);
     if done {
         if let Some(record) = Config::past_path() {
@@ -1852,6 +1853,7 @@ fn gone_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
     match id {
         IDM_OPEN => online::download_gone_file(hwnd, &e.path, &e.name),
         IDM_DELETE => {
+            online::learn_sources();
             if let Some(record) = Config::past_path() {
                 library::forget_file(&record, &e.path);
             }

@@ -221,8 +221,7 @@ impl Row {
     fn about(&self) -> Option<Video> {
         self.video().or_else(|| match self {
             Row::Played(p) => {
-                let file = std::path::Path::new(&p.key);
-                let id = library::video_of(Config::past_path().as_deref(), file)?;
+                let id = youtube_id(&page_of(p)?)?;
                 Some(Video {
                     id,
                     title: p.name.clone(),
@@ -244,6 +243,20 @@ impl Row {
             }),
             _ => None,
         }
+    }
+}
+
+/// The web address a download played came from, if VidFetch knows it.
+fn page_of(p: &Played) -> Option<String> {
+    let known = Some(p.page.clone()).filter(|page| !page.is_empty());
+    known.or_else(|| library::source_of(&Config::past_path()?, std::path::Path::new(&p.key)))
+}
+
+/// Has Recently played note where its downloads came from: before some are
+/// deleted, and forgotten.
+pub fn learn_sources() {
+    if let Some(record) = Config::past_path() {
+        history::learn(|file| library::source_of(&record, file));
     }
 }
 
@@ -1622,7 +1635,10 @@ fn play_row(hwnd: HWND, app: &mut App, i: usize) {
     if let Some(Row::Played(p)) = top_row(app, Some(i)) {
         if p.video().is_none() && !std::path::Path::new(&p.key).exists() {
             let p = p.clone();
-            download_gone_file(hwnd, &PathBuf::from(&p.key), &p.name);
+            match page_of(&p) {
+                Some(url) => download_gone(hwnd, &PathBuf::from(&p.key), &p.name, url),
+                None => search_for_gone(hwnd, app, &p.name),
+            }
             return;
         }
     }
@@ -1686,6 +1702,33 @@ fn follow_row(main: HWND, key: Option<String>) {
     }
 }
 
+/// Enter on something played whose file has gone, and its address with it:
+/// offers to look for it on YouTube.
+fn search_for_gone(hwnd: HWND, app: &mut App, name: &str) {
+    if message::ask(
+        hwnd,
+        &format!(
+            "{name} is no longer on this computer, and its original web address is not known. \
+             Search YouTube for it?"
+        ),
+        "&Search YouTube",
+        "&Cancel",
+        true,
+    ) {
+        start_search(
+            hwnd,
+            app,
+            Query {
+                text: name.to_string(),
+                ..Query::default()
+            },
+        );
+    } else {
+        say(hwnd, "Search cancelled.");
+        focus(hwnd, IDC_LIST);
+    }
+}
+
 /// Enter on a download whose file has gone: offers to download it again,
 /// if VidFetch knows where it came from (log entry 5, Q3).
 pub fn download_gone_file(hwnd: HWND, path: &std::path::Path, name: &str) {
@@ -1700,6 +1743,10 @@ pub fn download_gone_file(hwnd: HWND, path: &std::path::Path, name: &str) {
         );
         return;
     };
+    download_gone(hwnd, path, name, url);
+}
+
+fn download_gone(hwnd: HWND, path: &std::path::Path, name: &str, url: String) {
     if !message::ask(
         hwnd,
         &format!("{name} is no longer on this computer. Download it again?"),
@@ -1846,7 +1893,8 @@ fn download_address(hwnd: HWND, url: &str) -> String {
 
 /// Ctrl+H: what was played lately.
 fn recently_played(hwnd: HWND, app: &mut App) {
-    let all = history::load();
+    learn_sources();
+    let all = history::settled(youtube_id);
     if all.is_empty() {
         say(
             hwnd,
@@ -2583,7 +2631,7 @@ pub fn download_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 pub fn address_of(e: &library::Entry) -> Option<String> {
     match &e.kind {
         Kind::Playlist { url, .. } if !url.is_empty() => Some(url.clone()),
-        _ => video_of(e).map(|v| format!("https://www.youtube.com/watch?v={v}")),
+        _ => library::source_of(&Config::past_path()?, &e.path),
     }
 }
 
@@ -2654,6 +2702,7 @@ fn row_address(row: &Row) -> Option<(String, String)> {
     match row {
         Row::Channel(c) | Row::Playlists(c) => Some((c.url(), c.name.clone())),
         Row::Playlist(p) => Some((p.url(), p.title.clone())),
+        Row::Played(p) if p.video().is_none() => page_of(p).map(|url| (url, p.name.clone())),
         row => row.about().map(|v| (v.url(), v.title)),
     }
 }
@@ -3146,6 +3195,7 @@ mod tests {
                 key: key.into(),
                 name: String::new(),
                 when: 0,
+                page: String::new(),
             })
         };
         let rows = [

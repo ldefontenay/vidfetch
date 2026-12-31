@@ -2,6 +2,56 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 26 — Version 1.0 is ready to publish (2026-12-31)
+
+You answered that 1.0 is ready, in `test-milestone-15.txt`. The last fault you found is mended, on the branch
+`m16-v1`. Nothing is pushed or released until you confirm in the chat.
+
+### Deleted downloads in Recently played
+
+- **They now behave like any other item.** A deleted download from YouTube plays from YouTube, from the point
+  where you stopped. Ctrl+C, Ctrl+O, the comments and the rest work too.
+- **The cause:** deleting a file in VidFetch also forgot its web address. Recently played now keeps it.
+- **Those already deleted,** such as the Laura Branigan song, have lost their address for good. Pressing Enter
+  on one now offers to search YouTube for its title.
+- Downloads from other sites offer to download the file again.
+
+### Your writing rule
+
+It is in `C:\Users\ldefo\.claude\CLAUDE.md`, which Claude Code reads in every project. The file is new. It
+covers messages, labels, menus, guides and release notes, and asks me to read new sentences together before
+finishing. Sessions already open will need restarting to pick it up.
+
+### Release notes
+
+I brought `release-notes.md` into the same style, and kept your edits.
+
+### The Mastodon post
+
+It follows your post of 28 November for the 0.8 beta: plain sentences, the link, then the same four hashtags.
+That post was 546 characters, and this one is 619, counting the link as Mastodon does.
+
+```
+VidFetch 1.0 is out! It's a free, open-source Windows app that makes YouTube work properly with a screen reader. Search, listen, follow channels without an account, read comments and transcripts, and download as MP3, M4A or MP4. It's quick, with no ads.
+
+New since the beta: keep listening in the background while you do other things, select several videos at once, and get started with nothing to set up. Already have the beta? It updates itself from the Help menu.
+
+Thank you to everyone who tried it and wrote in. Please keep telling me what breaks:
+https://github.com/ldefontenay/vidfetch
+
+#Accessibility #Blind #ScreenReader #A11y
+```
+
+### What was checked
+
+- All 100 automatic tests pass. One is new, for deleted downloads.
+- In the running app, on made-up settings: I downloaded a video, played 13 seconds, deleted it, and pressed
+  Enter on it in Recently played. It resumed from YouTube at 13 seconds. An item with no known address offered
+  the search, and the search worked.
+- Steps 1 and 2 of the monthly check-up passed earlier today (entry 24). No request to YouTube has changed
+  since. `MAINTAINING-YOUTUBE.md` needs nothing new.
+- **Not tested:** the computer where yt-dlp was installed with pip. You agreed to release without it.
+
 ## Entry 25 — Your second-round points are done (2026-12-31)
 
 Everything from `test-milestone-14.txt` is on the branch `m16-v1`, with a new release build. Nothing is pushed

@@ -12,8 +12,8 @@ No installer, no FFmpeg, no runtime to install.
 **[Download vidfetch.exe][exe]** or **[vidfetch.zip][zip]** (the same, zipped, which Microsoft Edge
 objects to less). Windows 10 or 11, 64-bit.
 
-Nothing to install: put it in a folder of its own and run it. It fetches
-[yt-dlp](https://github.com/yt-dlp/yt-dlp) by itself the first time it starts. **The
+Nothing to install: put it in a folder of its own and run it. It downloads
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) automatically the first time it starts. **The
 [VidFetch guide](https://ldefontenay.github.io/vidfetch/userguide/) walks you through it.**
 
 VidFetch is not signed with a code-signing certificate, so Windows SmartScreen may show "Windows
