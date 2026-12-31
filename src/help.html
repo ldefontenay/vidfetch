@@ -27,8 +27,7 @@ li { margin-bottom: 0.3rem; }
 <h1>VidFetch guide</h1>
 <p>A friendly, step-by-step guide to enjoying YouTube, and keeping what you want from it, with a
 screen reader and the keyboard.</p>
-<p>By Laurent Cadet de Fontenay, with assistance from Claude. Version {{VERSION}}, a beta: please say
-what goes wrong.</p>
+<p>By Laurent Cadet de Fontenay, with assistance from Claude. Version {{VERSION}}. Feedback and suggestions are always welcome.</p>
 
 <h2 id="contents">Contents</h2>
 <ul>
@@ -90,12 +89,13 @@ each.</li>
 <li><strong>The YouTube window</strong> holds YouTube home, and lists what you searched for, or a
 channel, or a playlist, one list at a time.</li>
 <li><strong>The main window</strong> lists your downloads. It waits behind the YouTube window.
-YouTube home is not the main window: <kbd>Escape</kbd> takes you from home, or from any list in the
-YouTube window, to the main window, which has all the menus, such as File and Category.</li>
-<li><strong>The Play window</strong> is where sound plays.</li>
+<kbd>Escape</kbd> takes you from YouTube home, or from any list in the YouTube window, to the main
+window. Both have the File, Playing, Options and Help menus, so you can reach them wherever you are.</li>
+<li><strong>The Play window</strong> is the player. You can leave it, and playback continues in the
+background.</li>
 <li><strong>Listening</strong> plays a video's sound straight from YouTube and saves nothing.
 <strong>Downloading</strong> saves it on your computer.</li>
-<li><strong>yt-dlp</strong> is a free program VidFetch uses to fetch videos. VidFetch gets it and
+<li><strong>yt-dlp</strong> is a free program VidFetch uses to fetch videos. VidFetch downloads it and
 keeps it up to date for you.</li>
 </ul>
 
@@ -115,8 +115,12 @@ Defender may then take about ten seconds to look it over before the window opens
 <li>A welcome message appears. Read it with the arrow keys and press <kbd>Enter</kbd>.</li>
 </ol>
 <p>You are now on YouTube home, a list of six lines: Search YouTube, New videos from your channels,
-Your channels, Recently played, Listen to or download a web address, and Your downloads. Move with
+Your channels, Recently played, Play or download from a web address, and Your downloads. Move with
 the <kbd>Up</kbd> and <kbd>Down</kbd> arrows; <kbd>Enter</kbd> opens one.</p>
+<p>If yt-dlp is not on your computer, VidFetch downloads it in the background, about 24 megabytes, and
+tells you when it is ready. If you already have it, VidFetch offers, once, to install its own copy and
+keep that up to date. If the download fails, for instance because there is no internet connection, YouTube
+home shows a seventh line, "Set up downloading", which tries again.</p>
 
 <h3 id="t2">Tutorial 2: Find something and listen to it</h3>
 <ol>
@@ -130,7 +134,10 @@ are optional, and you can come back to them another time.</li>
 <kbd>Down</kbd> change the volume, <kbd>Shift</kbd> with <kbd>Up</kbd> and <kbd>Down</kbd> the speed,
 <kbd>T</kbd> says how far along you are, and <kbd>Page Down</kbd> goes to the next video in the list.</li>
 <li><kbd>Escape</kbd> closes the player, and you are back on the same video. Press
-<kbd>Enter</kbd> and it carries on where you stopped.</li>
+<kbd>Enter</kbd> and it resumes where you stopped.</li>
+<li>Now press <kbd>F6</kbd>. You are back in the list, and playback continues in the background. Look around, search, or
+download something. <kbd>F7</kbd> pauses and resumes, and <kbd>F6</kbd> takes you back to the
+player.</li>
 </ol>
 <p>Two keys are worth learning now. <kbd>Backspace</kbd> goes back one list, as far as home.
 <kbd>Escape</kbd> goes to your downloads, from whichever list you are in, and <kbd>Backspace</kbd>
@@ -145,7 +152,7 @@ the download is in the list. <kbd>Enter</kbd> plays it.</li>
 <li>To have the picture as well from now on, choose Options menu, Download as, Video.</li>
 </ol>
 <p>To download from an address instead, copy it in your browser with <kbd>Alt+D</kbd> then
-<kbd>Ctrl+C</kbd>. In VidFetch, choose Listen to or download a web address on home, or press
+<kbd>Ctrl+C</kbd>. In VidFetch, choose Play or download from a web address on home, or press
 <kbd>Ctrl+N</kbd>. The address is already filled in: press <kbd>Enter</kbd>. A whole playlist works the same way, and gets a folder of its own.</p>
 
 <h2 id="everyday">Part 2: Enjoying YouTube</h2>
@@ -172,11 +179,11 @@ pasting a long transcript into an AI assistant for a summary.</li>
 search with Look for set to Channels.</li>
 <li><kbd>Ctrl+L</kbd> shows the latest from every channel you follow, newest first. Those you have
 not seen start with the word New.</li>
-<li><kbd>Ctrl+Shift+L</kbd> lists your channels. <kbd>Enter</kbd> on one shows its videos, More
-near the end fetches older ones, and the last line has its playlists.
+<li><kbd>Ctrl+Shift+L</kbd> lists your channels. <kbd>Enter</kbd> on one shows its videos, More near the end
+loads older ones, and the last line opens its playlists.
 <kbd>Ctrl+Shift+F</kbd> searches within it.</li>
 </ol>
-<p>Your list stays on your computer. YouTube is never told who you are.</p>
+<p>Your list stays on your computer. YouTube never knows who you are.</p>
 
 <h3 id="t7">Tutorial 7: Bring in your YouTube subscriptions</h3>
 <p>If you subscribe to channels on YouTube, you need not follow them again one at a time. Google
@@ -195,7 +202,7 @@ opens, uncheck everything except "subscriptions", and press OK.</li>
 download link by email, export once, as a .zip file. Press "Create export".</li>
 <li>When the email arrives, usually within a few minutes, follow its link and download the zip file.
 Google may ask for your password again.</li>
-<li>In VidFetch's main window, choose File menu, Import channels from a file. Choose the zip file.
+<li>In VidFetch, choose File menu, Import channels from a file. Choose the zip file.
 There is no need to extract it.</li>
 <li>VidFetch says how many channels were new. <kbd>Ctrl+Shift+L</kbd> lists them, and
 <kbd>Ctrl+L</kbd> shows what is new from them.</li>
@@ -212,7 +219,7 @@ downloading.</li>
 <kbd>Ctrl+Win+Y</kbd>. VidFetch comes to the front and plays it, even if it was minimised.</li>
 <li>A single video plays. The address of a YouTube playlist or channel opens its list of videos in
 the YouTube window.</li>
-<li>While it plays, <kbd>Ctrl+D</kbd> downloads it after all.</li>
+<li>If you decide to keep it, press <kbd>Ctrl+D</kbd> while it plays to download it.</li>
 </ol>
 
 <h2 id="reference">Part 3: Everything in detail</h2>
@@ -222,105 +229,131 @@ the YouTube window.</li>
 <li>In the browser, open the video or the playlist, and copy its address with <kbd>Alt+D</kbd>
 then <kbd>Ctrl+C</kbd>.</li>
 <li>In VidFetch, press <kbd>Ctrl+N</kbd>, New download. The address on the clipboard is already
-in the web address box, chosen, so pasting or typing another replaces it.</li>
+in the Web address box and selected, so you can paste or type another over it.</li>
 <li>Press <kbd>Enter</kbd> to start. Tab first if you want to check how it will be saved: the
 next two boxes are <strong>Download as</strong> (<kbd>Alt+A</kbd>) and <strong>Picture
 quality</strong> (<kbd>Alt+Q</kbd>), changed with the arrow keys, and the
-<strong>What will happen</strong> box (<kbd>Alt+H</kbd>) says what this address is and where the
-download goes.</li>
+<strong>What will happen</strong> box (<kbd>Alt+H</kbd>) describes what you are
+about to download, and where it will be saved.</li>
 </ol>
 <p>A YouTube video that is part of a playlist, such as one opened from the playlist's page, has
 both in its address. VidFetch then asks whether to download the whole playlist or just this video;
 Enter, or Escape, downloads just the video. A YouTube mix, the endless list YouTube makes for a
 video, is never taken as a playlist.</p>
-<p>The Status box says how far the download has got. <kbd>Escape</kbd> stops it. When it is done,
-VidFetch says so, and the download is chosen in the list: <kbd>Enter</kbd> plays it.</p>
+<p>The Status box shows the progress of the download. <kbd>Escape</kbd> stops it. When it has finished,
+VidFetch tells you, and the download is selected in the list, ready to play with <kbd>Enter</kbd>.</p>
 <p>If you ask for a video you already have, at the same format and quality, VidFetch asks whether
-to download it again; <kbd>Enter</kbd>, or <kbd>Escape</kbd>, cancels, and the copy you have is
-chosen in the list. A different format or picture quality just downloads. VidFetch remembers a download if you rename it
+to download it again; <kbd>Enter</kbd>, or <kbd>Escape</kbd>, cancels, and selects the copy you
+have in the list. If the format or picture quality is different, there is no question. VidFetch remembers a download if you rename it
 in VidFetch, but not if you rename or move it in File Explorer.</p>
 
 <h3>The queue</h3>
-<p>While one download runs, press <kbd>Ctrl+N</kbd> for the next, or <kbd>Ctrl+U</kbd> on a
-playlist: it waits its turn, with the choices it had when you asked for it. The downloads that
-follow start by themselves, without a word; VidFetch says when each one finishes, and the Status box
-says how far the current one has got and how many more are waiting.</p>
-<p><kbd>Escape</kbd> stops only the download running now, and the next one starts.
-<strong>Show queue</strong> (<kbd>Ctrl+Q</kbd>) lists what is running and what is waiting;
-<kbd>Delete</kbd> takes the chosen one out, and Remove all empties the queue. So to stop everything,
-press <kbd>Ctrl+Q</kbd>, remove all, close it, and press <kbd>Escape</kbd>.</p>
+<p>You can add more downloads while one is in progress, with <kbd>Ctrl+N</kbd>, or with <kbd>Ctrl+U</kbd>
+on a playlist. Each keeps the settings you gave it, and starts automatically when its turn comes. VidFetch
+tells you as each one finishes, and the Status box shows the progress of the current download and the number
+remaining.</p>
+<p><kbd>Escape</kbd> stops only the current download, and the next one starts.
+<strong>Show queue</strong> (<kbd>Ctrl+Q</kbd>) lists the current download and those to follow.
+<kbd>Delete</kbd> removes the selected item, and Remove all empties the queue. To stop everything,
+empty the queue first, then press <kbd>Escape</kbd> in the main window.</p>
 <p>The queue shows each download's title, once it is known: a few seconds after it is added, or
 longer for a playlist or another site. Until then it shows the address.</p>
-<p>If a download fails, the others carry on, and VidFetch says why once they are all done.</p>
-<p>The queue is kept when VidFetch closes, with the download that was running. VidFetch asks before
-exiting while something runs or waits, and the next time it starts, it lists what had not finished
-and asks whether to carry on downloading or empty the queue. A download that was stopped half way
-starts again from the beginning; a playlist carries on with the videos it does not have yet.
-<strong>Empty queue</strong>, in the Download menu, takes out everything waiting at any time,
-after asking.</p>
+<p>If a download fails, the others continue, and VidFetch gives the reason once they have all finished.</p>
+<p>If you exit while downloads are in progress or in the queue, VidFetch asks you to confirm, and saves the
+queue. When it next starts, it lists what had not finished, and asks whether to resume downloading or empty
+the queue. A single video that was interrupted starts again from the beginning. A playlist resumes with the
+videos you do not have yet. <strong>Empty queue</strong>, in the Download menu, removes everything in the
+queue at any time, after asking.</p>
 
 <h3>Playlists and channels</h3>
 <p>A playlist's videos are downloaded one after the other into a folder named after the playlist.
-Their files start with their place in the playlist, such as <em>03 - Title.mp4</em>, so they sort in
-its order; Number the files of a playlist, in the Options menu, turns that off. A channel's
+Their files start with their place in the playlist, such as <em>03 - Title.mp4</em>, so that they
+stay in order. You can turn this off with Start playlist file names with a number, in
+<a href="#options">Options</a>. A channel's
 address, such as its Videos page, works the same way.</p>
 <p>A video that cannot be downloaded, because it is private or was removed, does not stop the rest.
 The report at the end lists each one with the reason.</p>
-<p>Stopping keeps every video already saved. To carry on, or to fetch videos added to the playlist
-since, choose the playlist in the list and press <kbd>Ctrl+U</kbd>, Update playlist: only the
+<p>If you stop, the videos already saved are kept. To resume, or to add videos that have been added to the
+playlist since, select the playlist in the list and press <kbd>Ctrl+U</kbd>, Update playlist: only the
 videos not yet in its folder are downloaded. The folder holds a small file,
 <em>VidFetch.json</em>, which records which videos are there. You can rename the folder as you
 like, in VidFetch or in File Explorer, but keep that file in it.</p>
 
 <h3>Playing</h3>
 <p><kbd>Enter</kbd> on a download plays it in VidFetch's own Play window, which opens at once. Its
-title says what is playing. It carries on from where you stopped last time, without a word, so that nothing talks over the
-sound; <kbd>T</kbd> says where you are and <kbd>Home</kbd> goes to the start. Stopping
-within 10 seconds of the start or the end is not remembered, so a finished one starts again.</p>
+title says what is playing. It resumes silently from where you last stopped, so that no
+speech covers the sound. <kbd>T</kbd> gives the time elapsed, and <kbd>Home</kbd> goes back to the start.
+If you stop within 10 seconds of the start or the end, it starts from the beginning next time.</p>
 <ul>
 <li><strong>Play or pause</strong> (<kbd>Alt+P</kbd>, or <kbd>Enter</kbd> or the Space bar on it).</li>
 <li><strong>Back 10 seconds</strong> (<kbd>Alt+B</kbd>) and <strong>Forward 10 seconds</strong>
 (<kbd>Alt+F</kbd>).</li>
 <li>The <kbd>Left</kbd> and <kbd>Right</kbd> arrows: 2 seconds back or forward. <kbd>Home</kbd>:
-the start. <kbd>End</kbd>: 10 seconds before the end. <kbd>T</kbd>: where playing is, said out loud,
-with the chapter.</li>
+the start. <kbd>End</kbd>: 10 seconds before the end. <kbd>T</kbd>: the time elapsed, with
+the chapter.</li>
 <li>The <kbd>Up</kbd> and <kbd>Down</kbd> arrows: louder or quieter, by 5%.</li>
 <li><kbd>Shift</kbd> with <kbd>Up</kbd> and <kbd>Down</kbd>: faster or slower, a quarter at a time,
-from half speed to three times as fast, with voices kept at their own pitch. The speed is kept for
-the next one, and is also in the Options menu.</li>
-<li><kbd>Page Down</kbd> and <kbd>Page Up</kbd>: the next or the previous in the list, saying only
-its name. With <strong>Continuous play</strong> ticked in the Options menu, the next starts
-by itself. From YouTube, the next one's sound is found while this one plays, so it starts at
-once.</li>
+from half speed to three times normal speed, without changing the pitch of voices. VidFetch remembers the
+speed, which is also in the Options menu.</li>
+<li><kbd>Page Down</kbd> and <kbd>Page Up</kbd>: the next or the previous item in the
+list. With <strong>Continuous play</strong> ticked in the Options menu, the next item starts
+automatically.</li>
 <li><kbd>Ctrl+Page Down</kbd> and <kbd>Ctrl+Page Up</kbd>: the next chapter, or back to the start
 of this one, of a YouTube video whose description lists its chapters. Each chapter's name is
 said.</li>
 <li><kbd>Ctrl+D</kbd>, while listening to a video online: downloads it.</li>
-<li><strong>Where playing is</strong> (<kbd>Alt+W</kbd>): the time, such as "1:23 of 15:04,
-playing", to read with the arrow keys. It changes as it plays, even while it has focus.</li>
+<li><kbd>Ctrl+I</kbd>, <kbd>Ctrl+K</kbd> and <kbd>Ctrl+T</kbd>: the description, the comments and the
+transcript of the current YouTube video, to read while it plays.</li>
+<li><kbd>Shift+F10</kbd> or the Applications key: a menu of all these commands.</li>
+<li><strong>Position</strong> (<kbd>Alt+S</kbd>): the time, such as "1:23 of 15:04,
+playing", to read with the arrow keys. It is updated as the video plays.</li>
+<li><strong>Play in the background</strong> (<kbd>F6</kbd>, or <kbd>Alt+E</kbd>): see
+below.</li>
 <li><kbd>Escape</kbd> stops and closes it.</li>
 </ul>
-<p><strong>Cut silences when playing</strong>, in the Options menu, is off to begin with. When it
-is on, every silence is cut down to a second; where playing is still counts the time cut.</p>
-<p>The Play window plays the sound only, of a video too. To see a video's picture, choose
-<strong>Open video using default media player</strong> in its context menu or the Download menu,
-which plays it in the program Windows plays it with.</p>
-<p>What the keys do is also in the <strong>Keys</strong> box (<kbd>Alt+K</kbd>) of the Play window.</p>
-<p>A few YouTube videos will not stream, because of how YouTube's file for them is made, or because
-YouTube refuses for a moment. VidFetch says so, fetches the whole of the sound first, and then plays
-it. For a long video that can take a little while, the first time on any day. A download of such a
-video is not affected.</p>
+<p><strong>Shorten silences to one second when playing</strong>, in <a href="#options">Options</a>, is off to
+begin with. The time elapsed still includes the silence that was skipped.</p>
+<p>The Play window plays only the sound, even for a video. To see the picture, choose
+<strong>Open video using default media player</strong> in the context menu or the Download menu.</p>
+<p>The <strong>Keys</strong> box (<kbd>Alt+K</kbd>) in the Play window lists all these keys.</p>
+<p>A few YouTube videos cannot be streamed. VidFetch then tells you, downloads the sound first, and plays it
+afterwards. For a long video, this may take a while. Downloading such a video in the usual way is not
+affected.</p>
 
-<h3>If a file has gone</h3>
-<p>If a download has gone from its folder, because you deleted it in File Explorer for example, it
-stays at the end of the main list as "no longer on this computer". <kbd>Enter</kbd> downloads it
-again, into the same folder; <kbd>Delete</kbd> takes it off the list. Deleting in VidFetch forgets it
-at once.</p>
+<h3 id="background">Playing in the background</h3>
+<p>In the Play window, press <kbd>F6</kbd> to return to the list while playback continues in the background.
+Everything in VidFetch works as usual: you can search, download, read comments, or close the YouTube window.
+To return to the player, press <kbd>F6</kbd> again from any VidFetch window, or <kbd>Enter</kbd> on the item
+that is playing.</p>
+<p>These keys work in every window of VidFetch while something plays or is paused, and are in the
+<strong>Playing</strong> menu (<kbd>Alt+A</kbd>) of the main window and the YouTube window:</p>
+<ul>
+<li><kbd>F6</kbd>: go to the Play window, or play in the background.</li>
+<li><kbd>F7</kbd>: pause or resume. <kbd>Shift+F7</kbd>: stop.</li>
+<li><kbd>F8</kbd>: what is playing, and where it is.</li>
+<li><kbd>F9</kbd>: next. <kbd>Shift+F9</kbd>: previous. They follow the list it was started from,
+even if you have moved to another.</li>
+<li><kbd>F11</kbd>: quieter. <kbd>F12</kbd>: louder.</li>
+</ul>
+<p><strong>From any program</strong>, your keyboard's own play, pause, next, previous and stop keys work too, if
+it has them, and so do the buttons of a headset. They work silently in other programs.</p>
+<p>At the end, playback stops, unless Continuous play is on. Playing something else replaces the current item.
+A download cannot be renamed, moved or deleted while it is playing.</p>
+<p><strong>Lower the volume while playing in the background, or while I read comments</strong>, in
+<a href="#options">Options</a>, is off to begin with. When it is on, the volume drops to 30 percent while you
+are away from the Play window, or reading the description, comments or transcript of what is playing, so that
+you can hear your screen reader. It returns to normal afterwards. To change the lowered volume, press
+<kbd>F11</kbd> or <kbd>F12</kbd> while playing in the background, or set it in Options.</p>
+
+<h3>If a file is missing</h3>
+<p>If a file is no longer in its folder, for example because you deleted it in File Explorer, it stays at the
+end of the main list, marked "no longer on this computer". Press <kbd>Enter</kbd> to download it again, or
+<kbd>Delete</kbd> to remove it from the list.</p>
 
 <h3>Listening to an address</h3>
 <p>In New download (<kbd>Ctrl+N</kbd>), <strong>Listen without downloading</strong>
 (<kbd>Alt+L</kbd>) plays the sound of the video whose address you gave, from YouTube or another
-site, in the Play window. <kbd>Ctrl+D</kbd> there downloads it after all.</p>
+site, in the Play window. <kbd>Ctrl+D</kbd> there downloads it.</p>
 
 <h3 id="links">YouTube links from other programs</h3>
 <p>Windows sends a web link you click to your browser, and no program can claim only YouTube's
@@ -332,11 +365,11 @@ Applications key).</p>
 <li><strong>The hotkey</strong>, <kbd>Ctrl+Win+Y</kbd>, from any program: VidFetch comes to the front
 and plays the YouTube link you copied. A playlist's or a channel's link opens its videos in the
 YouTube window. If the clipboard holds no YouTube link, VidFetch says so. Choose another
-combination, or none, with Options, <strong>Hotkey to play a copied link</strong>: type it as words,
+combination, or turn it off, in <a href="#options">Options</a>: type it as words,
 such as <em>ctrl+alt+shift+p</em>; How to write a hotkey, in that window, lists the words. A hotkey
 belongs to the whole computer while VidFetch runs, so if another program already has it, VidFetch
 says so when it starts, and the same combination does nothing in other programs.</li>
-<li><strong>Play YouTube links I copy</strong>, in the Options menu, off to begin with: when you copy a
+<li><strong>Play YouTube links as soon as I copy them</strong>, in Options, off to begin with: when you copy a
 YouTube video's link in any program, VidFetch comes to the front and plays it at once, as the
 hotkey does, without a key to press. <kbd>Alt+Tab</kbd> takes you back to that program. A link copied in VidFetch itself is not played. Leave it off if you often copy
 YouTube links for other reasons, such as to send them to someone.</li>
@@ -346,13 +379,12 @@ time: starting it again brings the one running to the front.</p>
 
 <h3>The YouTube window</h3>
 <p>What comes from YouTube has a window of its own, in front of the main one, which waits behind it.
-Downloads carry on meanwhile. VidFetch opens on its first list, YouTube home; Options menu, Start in
-YouTube home, turns that off, for someone who mainly downloads. YouTube home is not the main
-window: the YouTube window has only the menus that apply to it, Video, Go, Options and Help, and
-<kbd>Escape</kbd> goes to the main window for the rest. Home's lines are Search YouTube
+Downloads carry on meanwhile. VidFetch opens on its first list, YouTube home; Start in
+YouTube home, in Options, turns that off, for someone who mainly downloads. It has
+menus of its own, Video and Go, beside the File, Playing, Options and Help menus of the main window. Home's lines are Search YouTube
 (<kbd>Ctrl+F</kbd>), New videos from your channels (<kbd>Ctrl+L</kbd>), Your channels
-(<kbd>Ctrl+Shift+L</kbd>), Recently played (<kbd>Ctrl+H</kbd>), Listen to or download a web address
-(<kbd>Ctrl+N</kbd>, in the main window) and Your downloads (<kbd>Escape</kbd>). The keys work from
+(<kbd>Ctrl+Shift+L</kbd>), Recently played (<kbd>Ctrl+H</kbd>), Play or download from a web address
+(<kbd>Ctrl+N</kbd>) and Your downloads (<kbd>Escape</kbd>); and, while yt-dlp is not here, Set up downloading. The keys work from
 anywhere, and the same are in the main window's YouTube menu and in this window's Go menu
 (<kbd>Alt+G</kbd>). The window's title and its list's name say what it shows.</p>
 <ul>
@@ -362,18 +394,21 @@ on from there. On a channel or a playlist, <kbd>Enter</kbd> opens it; the Enter 
 which.</li>
 <li><kbd>Ctrl+D</kbd> downloads a video with your usual settings, into the category shown in the
 main window. On a playlist or a channel, it downloads them all, after asking.</li>
+<li>You can select several videos, to play or download together: see
+<a href="#several">Selecting several items</a>.</li>
 <li><kbd>Ctrl+I</kbd> shows a video's description.</li>
 <li>The Video menu (<kbd>Alt+V</kbd>) and the context menu (<kbd>Shift+F10</kbd>) also have Show
-channel, Show channel's playlists, Follow and Unfollow channel, Copy web address and Open in
-browser.</li>
-<li><kbd>Ctrl+R</kbd> lists the videos related to the one chosen, and you can go on from there.
+channel, Show channel's playlists, Follow and Unfollow channel, Copy web address (<kbd>Ctrl+C</kbd>)
+and Open in browser (<kbd>Ctrl+O</kbd>).</li>
+<li><kbd>Ctrl+R</kbd> lists the videos related to the current one, and you can continue from there.
 <kbd>Ctrl+K</kbd> shows its comments, the first 100 as YouTube sorts them, and <kbd>Ctrl+T</kbd> its
 transcript, each in a window to read with the arrow keys, without downloading the video. All three
 also work on a download from YouTube in the main window.</li>
-<li><kbd>Ctrl+Shift+F</kbd> searches the channel of the row chosen, or the channel shown.</li>
+<li><kbd>Ctrl+Shift+F</kbd> searches the channel of the current item, or the channel shown.</li>
 <li><kbd>Backspace</kbd> goes back one list at a time, as in File Explorer, as far as home;
 <kbd>Ctrl+Y</kbd> goes straight there. <kbd>Escape</kbd> stops a lookup; if none is running, it goes
-to your downloads, from whichever list. So does Close window (<kbd>Alt+C</kbd>).</li>
+to your downloads, from whichever list. So does Close window (<kbd>Alt+C</kbd>).
+<kbd>Alt+F4</kbd> closes VidFetch altogether, here as in the main window.</li>
 </ul>
 <p><kbd>Ctrl+F</kbd> opens Search YouTube. Besides what to search for, you can choose to look for
 videos, channels or playlists; to sort by most relevant, most popular or newest; when videos were
@@ -381,16 +416,14 @@ uploaded; their length; and to leave out YouTube Shorts. YouTube itself no longe
 date, so Newest first arranges each page of what it finds. For truly recent videos, also choose
 Today, This week or This month under Videos uploaded. Your choices stay until VidFetch closes. A live stream is listed as "live now": VidFetch cannot play or download
 it while it is live.</p>
-<p>A channel's list has its latest videos; More, near the end, fetches older ones.</p>
+<p>A channel's list has its latest videos; More, near the end, loads older ones.</p>
 <p>Searching asks YouTube directly, which is quick; if that ever fails, it searches with yt-dlp
-instead, which is slower. The last line, More, fetches the next page when you press
-<kbd>Enter</kbd> on it.</p>
+instead, which is slower. To load the next page of results, press <kbd>Enter</kbd> on the last line, More.</p>
 <p>Listening asks YouTube directly too, the way YouTube's own apps do: the sound starts within a
 second or two, and jumping ahead takes about a second, even hours into a long video. Where a video
 has its sound in several languages, you hear the original voice, not a dubbed one. If YouTube
-will not give the sound that way, VidFetch asks yt-dlp instead, which takes a few seconds longer,
-once yt-dlp is here: VidFetch fetches it with your first download. After a long pause, VidFetch
-gets a fresh link from YouTube and carries on where you were.</p>
+will not give the sound that way, VidFetch asks yt-dlp instead, which takes a few seconds longer. After a long
+pause, VidFetch renews the link and resumes where you were.</p>
 
 <h3>Following channels</h3>
 <p>VidFetch keeps its own list of channels you follow, with no account and no signing in. To follow
@@ -400,8 +433,8 @@ a channel:</p>
 <li>Paste a channel's address in New download (<kbd>Ctrl+N</kbd>), and press
 <strong>Follow the channel instead</strong> (<kbd>Alt+F</kbd>).</li>
 </ul>
-<p><kbd>Ctrl+L</kbd>, New videos from channels, fetches the latest videos of every channel you
-follow and lists them, newest first. Those that were not there when you last pressed
+<p><kbd>Ctrl+L</kbd>, New videos from channels, lists the latest videos from every channel you
+follow, newest first. Those that were not there when you last pressed
 <kbd>Ctrl+L</kbd> start with "New". Channels are only checked when you ask.</p>
 <p><kbd>Ctrl+Shift+L</kbd>, Your channels, lists the channels you follow. <kbd>Enter</kbd> on one
 shows its latest videos; <kbd>Delete</kbd> stops following it, after asking.</p>
@@ -415,9 +448,10 @@ it, the export files of FreeTube and NewPipe, and an OPML list. Those you alread
 
 <h3>Recently played</h3>
 <p><kbd>Ctrl+H</kbd> lists, in the YouTube window, the last hundred things you played, downloads and videos online alike,
-newest first, each with where you stopped. <kbd>Enter</kbd> carries on from there; <kbd>Delete</kbd>
-takes one off the list, and deletes nothing. <kbd>Enter</kbd> on a download whose file has gone
-offers to download it again, if it came from YouTube.</p>
+newest first, each with where you stopped. <kbd>Enter</kbd> resumes from there, and
+<kbd>Delete</kbd> removes an item from the list without deleting any file. A download from
+YouTube that you have since deleted stays in the list, and plays from YouTube instead. Copy web address,
+comments and the other commands for YouTube videos work here too.</p>
 
 <h3>Categories</h3>
 <p>Categories are folders inside the output folder, so File Explorer shows the same as VidFetch.
@@ -431,9 +465,31 @@ New download has its own Category box too.</li>
 <li>The Category menu has New category, Rename category, and Delete category, which act on the
 category shown.
 Deleting a category moves what is in it into Uncategorised; nothing is lost.</li>
-<li><kbd>Ctrl+Shift+M</kbd>, Move to category, moves the download chosen, a playlist whole, into
+<li><kbd>Ctrl+Shift+M</kbd>, Move to category, moves the selected downloads, including whole playlists, into
 another category, or a new one.</li>
 </ul>
+
+<h3 id="several">Selecting several items</h3>
+<p>In the list of downloads, in every list of the YouTube window, and in the queue, you can select several items and act on them together. The keys are those of File Explorer:</p>
+<ul>
+<li><kbd>Ctrl+Up</kbd> and <kbd>Ctrl+Down</kbd> move without changing the selection, and tell you
+whether each item is selected. <kbd>Ctrl+Space</kbd> selects or unselects the current item.</li>
+<li><kbd>Shift+Up</kbd> and <kbd>Shift+Down</kbd> extend the selection. When you stop, VidFetch says how
+many items are selected.</li>
+<li><kbd>Ctrl+A</kbd> selects everything. An arrow key alone returns to a single item.</li>
+</ul>
+<p>Then:</p>
+<ul>
+<li><kbd>Enter</kbd> plays them one after another, and stops after the last, whether or not Continuous play
+is on. A downloaded playlist among them plays all its videos.</li>
+<li><kbd>Ctrl+D</kbd>, in the YouTube window, downloads them.</li>
+<li><kbd>Delete</kbd> deletes the downloads, after a single question that names them. In the queue and in
+Recently played, it removes them from the list. In Your channels, it unfollows them, after asking.</li>
+<li><kbd>Ctrl+Shift+M</kbd> moves the downloads to a category.</li>
+<li><kbd>Ctrl+C</kbd> copies their web addresses, one on each line.</li>
+</ul>
+<p>The context menu, <kbd>Shift+F10</kbd>, then lists the commands that apply to the whole selection, each with its
+shortcut. Commands for a single item, such as Rename or Comments, act on the current item.</p>
 
 <h3>A playlist's videos</h3>
 <p><kbd>Enter</kbd> on a playlist shows its videos in the list, in the playlist's order, in place
@@ -444,7 +500,7 @@ context menu has the rest. <kbd>Backspace</kbd> goes back to all downloads, on t
 <p>A video deleted from a playlist's folder is not downloaded again when you update the playlist.</p>
 
 <h3>Video or sound only</h3>
-<p>Download as, in the Options menu and in the New download window:</p>
+<p>Download as, in the Options menu, in Options, and in the New download window:</p>
 <ul>
 <li><strong>Sound only, M4A</strong>, the choice to begin with: the sound exactly as the site sends
 it, nothing lost and nothing converted. Most players, phones and Windows itself play it.</li>
@@ -462,12 +518,11 @@ came from; a playlist's videos also with the playlist's name as the album and th
 track number. Media players and File Explorer show these.</p>
 
 <h3>Captions</h3>
-<p>Save captions, in the Options menu and the New download window, is off to begin with. When it is
-on, each download's captions are saved beside it as an SRT file, which media players show, such as
-<em>Title.en.srt</em> for <em>Title.mp4</em>. A person's captions are chosen when there are some in
-the video's language or in English, otherwise the site's automatic ones, in the language spoken. When
-a video has none, or the site refuses them, VidFetch says so, and the download itself is kept. Renaming
-or deleting a download in VidFetch does the same to its captions.</p>
+<p>Save captions, in Options and the New download window, is off to begin with. When it is on, captions are
+saved with each download as an SRT file, which media players show, such as
+<em>Title.en.srt</em> for <em>Title.mp4</em>. Captions written by a person are preferred, in the video's language or in English;
+otherwise VidFetch saves the automatic ones, in the language spoken. If none are available, VidFetch tells
+you. When you rename or delete a download in VidFetch, its captions follow.</p>
 <p><strong>Show captions</strong>, in the Download menu and the context menu, shows a download's
 saved captions as running text, in paragraphs, each starting with its time, such as [1:23], to read
 with the arrow keys.</p>
@@ -481,78 +536,112 @@ box:</p>
 <ul>
 <li><strong>Category</strong> (<kbd>Alt+C</kbd>): which category the list shows, or all of
 them.</li>
-<li><strong>Downloads</strong> (<kbd>Alt+W</kbd>): the list. <kbd>Enter</kbd> plays the chosen
+<li><strong>Downloads</strong> (<kbd>Alt+W</kbd>): the list. <kbd>Enter</kbd> plays the selected
 download, or shows a playlist's videos, <kbd>F2</kbd> renames it, <kbd>Delete</kbd> deletes it, and <kbd>Shift+F10</kbd> or the
 Applications key opens its context menu.</li>
 <li><strong>Play</strong> (<kbd>Alt+P</kbd> or <kbd>Enter</kbd>): plays the download in the Play
 window. On a playlist, it is called Open playlist.</li>
 <li><strong>New download</strong> (<kbd>Alt+N</kbd> or <kbd>Ctrl+N</kbd>).</li>
-<li><strong>Update playlist</strong> (<kbd>Alt+U</kbd> or <kbd>Ctrl+U</kbd>): fetches the
-chosen playlist's videos that are not in its folder yet.</li>
-<li><strong>Show queue</strong> (<kbd>Alt+Q</kbd> or <kbd>Ctrl+Q</kbd>): what is running and
-what is waiting.</li>
+<li><strong>Update playlist</strong> (<kbd>Alt+U</kbd> or <kbd>Ctrl+U</kbd>): adds the
+selected playlist's videos that you do not have yet.</li>
+<li><strong>Show queue</strong> (<kbd>Alt+Q</kbd> or <kbd>Ctrl+Q</kbd>): the current download and those to follow.</li>
 <li><strong>Rename</strong> (<kbd>Alt+R</kbd> or <kbd>F2</kbd>): a new name for the file, keeping
 its ending, or for the playlist's folder.</li>
 <li><strong>Show video in file explorer</strong> (<kbd>Alt+X</kbd>): opens the output folder with the
-download chosen in it.</li>
-<li><strong>Delete</strong> (<kbd>Alt+L</kbd> or <kbd>Delete</kbd> in the list): asks, with
-"Keep it" the default, then moves the file, or the playlist's folder, to the Recycle Bin.</li>
+download selected in it.</li>
+<li><strong>Delete</strong> (<kbd>Alt+L</kbd> or <kbd>Delete</kbd> in the list): asks for confirmation,
+then moves the file, or the playlist's folder, to the Recycle Bin.</li>
 <li><strong>Status</strong> (<kbd>Alt+T</kbd>): what is happening now. Pressing
 <kbd>Alt+T</kbd> again says it again.</li>
 </ul>
 
 <h3>The menus</h3>
-<p>A menu item that cannot apply now is greyed out, such as Update playlist on a single video. The
-buttons are never greyed out: they say why instead.</p>
+<p>Menu items that do not apply are greyed out, such as Update playlist on a single video. Buttons are always
+available, and explain when they cannot be used.</p>
 <ul>
 <li><strong>File</strong>: New download; Select output folder; Open library in file explorer;
-Update yt-dlp; Fetch Deno; Import channels from a file; Save a backup of your channels; Exit.</li>
-<li><strong>Download</strong>: what can be done to the download chosen in the list: Open playlist
+Get or update yt-dlp; Get Deno; Import channels from a file; Save a backup of your channels; Exit.
+The same in the YouTube window.</li>
+<li><strong>Download</strong>: commands for the selected download: Open playlist
 or play video; Open video using default media player; Back; Update playlist; Show description
 (<kbd>Ctrl+I</kbd>); Show captions; Related videos (<kbd>Ctrl+R</kbd>); Comments (<kbd>Ctrl+K</kbd>); Transcript
 (<kbd>Ctrl+T</kbd>); Show queue (<kbd>Ctrl+Q</kbd>); Empty queue; Stop download
-(<kbd>Escape</kbd>); Rename; Move to category; Show video in file explorer; Delete.</li>
+(<kbd>Escape</kbd>); Rename; Move to category; Show video in file explorer; Delete; Select all (<kbd>Ctrl+A</kbd>).</li>
 <li><strong>YouTube</strong>: YouTube home (<kbd>Ctrl+Y</kbd>); Search YouTube (<kbd>Ctrl+F</kbd>); New videos from channels
 (<kbd>Ctrl+L</kbd>); Your channels (<kbd>Ctrl+Shift+L</kbd>); Recently played (<kbd>Ctrl+H</kbd>);
 and, for a download from YouTube, Follow channel, Unfollow channel, Copy web address and Open in
 browser.</li>
 <li><strong>Category</strong>: New category, Rename category and Delete category; Move to category
 (<kbd>Ctrl+Shift+M</kbd>).</li>
-<li><strong>Options</strong>: Download as; Picture quality; Number playlist files in order; Save
-captions file; Playing speed; Continuous play; Cut silences when playing; Offer copied web
-addresses, which, when you copy a web address elsewhere and come back to VidFetch, opens New
-download with it, where you can download it or listen to it; Play YouTube links I copy, and Hotkey
-to play a copied link (see <a href="#links">YouTube links from other programs</a>); Start in YouTube
-home, on unless you turn it off. Each choice is saved at once and said.</li>
-<li><strong>Help</strong>: this guide (<kbd>F1</kbd>), Check for a newer version, and About VidFetch.</li>
+<li><strong>Playing</strong> (<kbd>Alt+A</kbd>): what is playing, from any window (see
+<a href="#background">Playing in the background</a>).</li>
+<li><strong>Options</strong>: the four you may change often, Download as, Picture quality, Playing speed
+and Continuous play, each saved at once and said; and All options (<kbd>Ctrl+comma</kbd>), below.</li>
+<li><strong>Help</strong>: this guide (<kbd>F1</kbd>), Check for a newer version,
+<a href="#report">Report a problem</a>, and About VidFetch.</li>
+</ul>
+<p>In a list, the context menu (<kbd>Shift+F10</kbd> or the Applications key) has what can be done to the
+item you are on, each with its key. The Category box has one too, for its categories.</p>
+
+<h3 id="options">Options</h3>
+<p><kbd>Ctrl+comma</kbd>, in the main window or the YouTube window, opens one window with every option.
+Tab goes through them; Press <kbd>Enter</kbd> or choose Save to keep your changes, or press
+<kbd>Escape</kbd> to discard them.</p>
+<ul>
+<li><strong>Folder for downloads</strong>, with Browse for a folder.</li>
+<li><strong>Download as</strong>, <strong>Picture quality</strong>, <strong>Start playlist file
+names with a number, to keep them in order</strong> and <strong>Save captions in a separate file with each
+download</strong>.</li>
+<li><strong>Playing speed</strong>; <strong>Continuous play</strong>; <strong>Shorten silences to one second
+when playing</strong>; <strong>Lower the volume while playing in the background, or while I read
+comments</strong>, and <strong>Lowered volume</strong> (see <a href="#background">Playing in the
+background</a>).</li>
+<li><strong>Offer to download copied web addresses when I return to VidFetch</strong>: opens New download with
+the address filled in, ready to download or play.</li>
+<li><strong>Play YouTube links as soon as I copy them, in any program</strong>, and the
+<strong>hotkey</strong> (see <a href="#links">YouTube links from other programs</a>).</li>
+<li><strong>Start in YouTube home</strong>, on unless you turn it off.</li>
+<li><strong>Use my own installation of yt-dlp instead of VidFetch's copy</strong> (see
+<a href="#ytdlp">yt-dlp</a>).</li>
 </ul>
 
-<h3>yt-dlp</h3>
+<h3 id="ytdlp">yt-dlp</h3>
 <p>VidFetch downloads with yt-dlp, a free program that knows YouTube and well over a thousand other
-sites. The first time, VidFetch asks to download it from its official page on GitHub, checks it
-against its published checksum, and keeps it in its own folder, in
-<em>%LOCALAPPDATA%\VidFetch\tools</em>. If yt-dlp is already on the computer's path, that one is
-used instead.</p>
+sites. If your computer has none, VidFetch downloads it by itself the first time it starts, from its
+official page on GitHub, checks it against its published checksum, and keeps it in its own folder, in
+<em>%LOCALAPPDATA%\VidFetch\tools</em>. If that fails, it tries again when you next need it, when VidFetch next starts, or when you
+choose <strong>Get or update yt-dlp</strong> in the File menu.</p>
 <p>Video sites change often, and an old yt-dlp is the usual reason a download fails. VidFetch
-updates its copy every two weeks by itself; Update yt-dlp, in the File menu, does it now.</p>
+updates its copy every two weeks by itself; Get or update yt-dlp, in the File menu, does it now.</p>
+<p><strong>If you already have yt-dlp.</strong> When VidFetch starts and finds one on the path, and has no
+copy of its own, it offers, once, to install its own and keep it up to date. If you decline, it uses yours. It never changes that one by itself, so keeping it up to date is
+up to you. If you choose Get or update yt-dlp, VidFetch asks it to update itself. If it was installed with pip, Python's
+installer, or in certain other ways, it cannot update itself. VidFetch then explains this, and offers three
+choices:</p>
+<ul>
+<li><strong>Use VidFetch's own copy</strong>: VidFetch downloads a copy and keeps it up to date. Your own
+installation is not changed.</li>
+<li><strong>Copy the update command</strong>: for one installed with pip, to paste into a terminal.</li>
+<li><strong>Cancel</strong>.</li>
+</ul>
+<p>Once VidFetch has its own copy, it uses that one. To go back to yours, tick <strong>Use my own installation of yt-dlp
+instead of VidFetch's copy</strong>, in <a href="#options">Options</a>. About VidFetch, in the Help menu, says which
+yt-dlp is in use, its version and where it is.</p>
 
 <p><strong>Deno.</strong> YouTube increasingly asks programs to answer questions in JavaScript, and
 yt-dlp uses a small free program, Deno, for that. VidFetch works without it today. If YouTube comes to
-need it, or a message says so, choose Fetch Deno in the File menu: VidFetch asks first, fetches it
-from its own page on GitHub, checks it, and yt-dlp uses it from then on. It takes about 100 megabytes on disk.</p>
-<p><strong>A newer VidFetch.</strong> VidFetch looks on GitHub once a week and says if there is a newer
-version. <strong>Check for a newer version</strong>, in the Help menu, looks now, and offers to install
-it: VidFetch fetches the new version, checks it against the checksum GitHub publishes, puts it in
-place of the old one and starts again by itself, saying "VidFetch is updated" a moment later. Your
-settings, channels and downloads stay as they are. It waits until no download is running. If it
-cannot install, in a folder Windows protects for instance, it says why and offers the release's page
-instead. Nothing is ever installed without your asking.</p>
+need it, or a message says so, choose Get Deno in the File menu. VidFetch asks first, then downloads it
+from its official GitHub page and verifies it, and yt-dlp uses it from then on. It takes about 100 megabytes on disk.</p>
+<p><strong>Updating VidFetch.</strong> VidFetch checks GitHub once a week, and tells you if there is a newer
+version. To check at any time, choose <strong>Check for a newer version</strong> in the Help menu. If you
+agree to install it, VidFetch downloads the new version, verifies it, and restarts. Your settings, channels
+and downloads are not affected. If it cannot be installed, for instance because Windows protects the folder,
+VidFetch explains why and offers to open the download page. Nothing is ever installed without your consent.</p>
 
 <h3>What VidFetch cannot download</h3>
 <ul>
 <li>Private, age-restricted or members-only videos, which need signing in.</li>
-<li>Videos a site offers only as a stream in pieces, which would need FFmpeg to put together.
-VidFetch says so when that is the reason.</li>
+<li>Videos that a site provides only as a segmented stream. VidFetch tells you when that is the reason.</li>
 <li>Live streams while they are live.</li>
 </ul>
 <p>Only download what you have the right to: your own videos, freely licensed ones, or for your
@@ -573,26 +662,52 @@ kept there for a day, so starting it again carries on where it was.</li>
 
 <h2 id="trouble">Troubleshooting</h2>
 <ul>
-<li><strong>A video will not download or play.</strong> Read what VidFetch says: it gives the reason
-when it can. If it suggests it, choose File menu, Update yt-dlp, and try again. YouTube changes often,
+<li><strong>A video will not download or play.</strong> VidFetch gives the reason when it can. If it suggests it, choose File menu, Get or update yt-dlp, and try again. YouTube changes often,
 and an old yt-dlp is the usual cause.</li>
-<li><strong>A video will not stream.</strong> VidFetch then fetches its sound first by itself, which
-can take a little while for a long video.</li>
+<li><strong>A video will not stream.</strong> VidFetch then downloads its sound first, which may take a while for a
+long video.</li>
 <li><strong>YouTube asks to confirm you are not a robot.</strong> That usually passes within an hour or
 so. Try again later.</li>
-<li><strong>A message mentions JavaScript or a challenge.</strong> Choose File menu, Fetch Deno.</li>
+<li><strong>A message mentions JavaScript or a challenge.</strong> Choose File menu, Get Deno.</li>
 <li><strong>Search, comments or channels stop working altogether.</strong> YouTube may have changed
-something VidFetch relies on. Help menu, Check for a newer version, and please report it on the
-<a href="https://github.com/ldefontenay/vidfetch/issues">VidFetch issues page</a>.</li>
+something VidFetch relies on. Help menu, Check for a newer version, and if that brings nothing, please
+<a href="#report">report it</a>.</li>
 <li><strong>Windows or an antivirus program objects to VidFetch.</strong> It is not signed with a
 certificate. Download it only from the releases page linked in Tutorial 1.</li>
 </ul>
+
+<h3 id="report">Reporting a problem or making a suggestion</h3>
+<p>Help menu, <strong>Report a problem</strong>, offers three ways to reach the developer:</p>
+<ul>
+<li><strong>Write an email</strong> opens a new message in your email program, already addressed, with a few
+headings to guide you.</li>
+<li><strong>Copy for an email</strong> copies the address and headings, to paste into webmail.</li>
+<li><strong>Use GitHub</strong> opens the report page, where reports are public. It requires a free account.</li>
+</ul>
+<p>Nothing is sent until you choose to send it.</p>
 
 <h2 id="keys">Quick reference: the keys</h2>
 <h3>From any program</h3>
 <ul>
 <li><kbd>Ctrl+Win+Y</kbd>: play the YouTube link you copied, unless you chose another hotkey or none
-in the Options menu.</li>
+in Options.</li>
+<li>The keyboard's play, pause, next, previous and stop keys, or a headset's: what VidFetch is playing.</li>
+</ul>
+<h3>In any window of VidFetch, while something plays</h3>
+<ul>
+<li><kbd>F6</kbd>: play in the background, or go back to the Play window.</li>
+<li><kbd>F7</kbd>: pause or resume. <kbd>Shift+F7</kbd>: stop. <kbd>F8</kbd>: what is playing.</li>
+<li><kbd>F9</kbd>: next. <kbd>Shift+F9</kbd>: previous. <kbd>F11</kbd>: quieter. <kbd>F12</kbd>:
+louder.</li>
+</ul>
+<h3>In the main window and the YouTube window</h3>
+<ul>
+<li><kbd>Ctrl+comma</kbd>: options. <kbd>F1</kbd>: this guide. <kbd>Alt+F4</kbd>: close VidFetch.
+<kbd>Shift+F10</kbd>: what can be done to the item you are on.</li>
+<li><kbd>Ctrl+C</kbd>: copy the web address. <kbd>Ctrl+O</kbd>: open it in the browser.</li>
+<li><kbd>Ctrl+Space</kbd>: select or unselect the current item. <kbd>Ctrl+Up</kbd> and
+<kbd>Ctrl+Down</kbd>: move without changing the selection. <kbd>Shift+Up</kbd> and
+<kbd>Shift+Down</kbd>: extend the selection. <kbd>Ctrl+A</kbd>: select all.</li>
 </ul>
 <h3>In the main window</h3>
 <ul>
@@ -604,15 +719,14 @@ or else to YouTube home.</li>
 channels. <kbd>Ctrl+H</kbd>: recently played.</li>
 <li><kbd>Ctrl+I</kbd>: description. <kbd>Ctrl+R</kbd>: related videos. <kbd>Ctrl+K</kbd>: comments.
 <kbd>Ctrl+T</kbd>: transcript.</li>
-<li><kbd>F2</kbd>: rename. <kbd>Delete</kbd>: delete. <kbd>Ctrl+Shift+M</kbd>: move to a category.
-<kbd>F1</kbd>: this guide.</li>
+<li><kbd>F2</kbd>: rename. <kbd>Delete</kbd>: delete. <kbd>Ctrl+Shift+M</kbd>: move to a category.</li>
 </ul>
 <h3>In the YouTube window</h3>
 <ul>
 <li><kbd>Enter</kbd>: play or open. <kbd>Ctrl+D</kbd>: download. <kbd>Backspace</kbd>: back one list.
 <kbd>Ctrl+Y</kbd>: home. <kbd>Escape</kbd>: stop looking, or go to your downloads.</li>
 <li><kbd>Ctrl+I</kbd>, <kbd>Ctrl+R</kbd>, <kbd>Ctrl+K</kbd>, <kbd>Ctrl+T</kbd>: as above.
-<kbd>Ctrl+Shift+F</kbd>: search this channel. <kbd>Shift+F10</kbd>: everything else.</li>
+<kbd>Ctrl+Shift+F</kbd>: search this channel.</li>
 </ul>
 <h3>In the Play window</h3>
 <ul>
@@ -621,13 +735,16 @@ before the end. <kbd>T</kbd>: time elapsed.</li>
 <li><kbd>Up</kbd> and <kbd>Down</kbd>: volume. <kbd>Shift</kbd> with them: speed.</li>
 <li><kbd>Page Down</kbd> and <kbd>Page Up</kbd>: next or previous video. <kbd>Ctrl</kbd> with them:
 next or previous chapter.</li>
-<li><kbd>Ctrl+D</kbd>: download, when listening online. <kbd>Escape</kbd>: close player.</li>
+<li><kbd>Ctrl+D</kbd>: download, when listening online. <kbd>Ctrl+I</kbd>: description.
+<kbd>Ctrl+K</kbd>: comments. <kbd>Ctrl+T</kbd>: transcript.</li>
+<li><kbd>Shift+F10</kbd>: all of these in a menu. <kbd>F6</kbd>: play in the background.
+<kbd>Escape</kbd>: stop, and close player.</li>
 </ul>
 
 <h2 id="credits">Credits and licence</h2>
 <p>VidFetch is free and open source, under the MIT licence, by Laurent Cadet de Fontenay with
 assistance from Claude. Its code is on <a href="https://github.com/ldefontenay/vidfetch">GitHub</a>.
-Downloads are by <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, which VidFetch fetches from its
-own page. VidFetch is not connected with YouTube or Google.</p>
+Downloads are by <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, which VidFetch downloads from
+its official page. VidFetch is not connected with YouTube or Google.</p>
 </body>
 </html>

@@ -21,7 +21,7 @@ use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus, GetKeyState, IsWindowEnabled, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_DELETE, VK_ESCAPE,
-    VK_F2, VK_MENU, VK_SHIFT,
+    VK_F2, VK_MENU, VK_OEM_COMMA, VK_SHIFT,
 };
 use windows::Win32::UI::Shell::{
     FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, FOS_FORCEFILESYSTEM,
@@ -31,6 +31,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::channels;
+use crate::choose;
 use crate::config::{Config, FORMATS, QUALITIES};
 use crate::downloads;
 use crate::job::{self, Event};
@@ -66,8 +67,6 @@ const IDM_EXPLORER: i32 = 2003;
 const IDM_EXIT: i32 = 2004;
 const IDM_UPDATE_YTDLP: i32 = 2005;
 const IDM_STOP: i32 = 2011;
-const IDM_NUMBER: i32 = 2012;
-const IDM_CAPTIONS: i32 = 2013;
 const IDM_QUEUE: i32 = 2014;
 const IDM_CLEAR_QUEUE: i32 = 2015;
 const IDM_BACK: i32 = 2016;
@@ -92,12 +91,19 @@ const IDM_NEW_CATEGORY: i32 = 2050;
 const IDM_RENAME_CATEGORY: i32 = 2051;
 const IDM_DELETE_CATEGORY: i32 = 2052;
 const IDM_PLAY_NEXT: i32 = 2060;
-const IDM_CUT_SILENCE: i32 = 2061;
-const IDM_OFFER_COPIED: i32 = 2062;
 const IDM_HOME: i32 = 2067;
-const IDM_START_HOME: i32 = 2068;
-const IDM_PLAY_COPIED: i32 = 2069;
-const IDM_PLAY_HOTKEY: i32 = 2070;
+/// The Playing menu's, in the order of `PLAYING`.
+const IDM_P_WINDOW: i32 = 2080;
+const PLAYING: [listen::Do; 8] = [
+    listen::Do::Window,
+    listen::Do::Pause,
+    listen::Do::Stop,
+    listen::Do::What,
+    listen::Do::Next,
+    listen::Do::Previous,
+    listen::Do::Quieter,
+    listen::Do::Louder,
+];
 const IDM_HISTORY: i32 = 2048;
 const IDM_CAPTIONS_TEXT: i32 = 2049;
 const IDM_ADD: i32 = 2023;
@@ -114,13 +120,13 @@ const IDM_QUALITY: i32 = 2200;
 const IDM_SPEED: i32 = 2300;
 
 // Where each menu sits, in step with vidfetch.rc.
-const OPTIONS_MENU: i32 = 4;
+const OPTIONS_MENU: i32 = 5;
 const FORMAT_MENU: i32 = 0;
 const QUALITY_MENU: i32 = 1;
-const SPEED_MENU: i32 = 4;
+const SPEED_MENU: i32 = 2;
 
-/// The speeds the Options menu offers.
-const SPEEDS: &[f64] = &[0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+/// The speeds the Options menu and window offer.
+pub const SPEEDS: &[f64] = &[0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
 
 const EM_SETSEL: u32 = 0x00B1;
 const EM_SCROLLCARET: u32 = 0x00B7;
@@ -151,6 +157,9 @@ const IDM_IMPORT: i32 = 2063;
 const IDM_BACKUP: i32 = 2064;
 const IDM_DENO: i32 = 2065;
 const IDM_NEWER: i32 = 2066;
+const IDM_OPTIONS: i32 = 2073;
+const IDM_REPORT: i32 = 2074;
+const IDM_CHOOSE_ALL: i32 = 2075;
 /// Where VidFetch's releases are.
 const RELEASES: &str = "https://github.com/ldefontenay/vidfetch/releases";
 
@@ -160,15 +169,23 @@ thread_local! {
 }
 
 const WELCOME: &str = "Welcome to VidFetch, an accessible interface for YouTube, which can also \
-download from many other video sites.\n\n\
-When you close this, VidFetch opens on YouTube home: a short list of where to go. Search YouTube, \
-the new videos from channels you follow, your channels, what you played lately, a web address, \
-and your downloads. Move with the arrow keys and press Enter.\n\n\
-In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes \
-back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.\n\n\
-Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) chooses video instead, \
-and whether VidFetch starts on home or on your downloads.\n\n\
-F1 opens the guide, which takes you through it all step by step.";
+    download from many other video sites.\n\nWhen you close this message, VidFetch opens on \
+    YouTube home, a short list of places to go: search, new videos from the channels you follow, \
+    your channels, recently played, a web address, and your downloads. Use the arrow keys to move \
+    through the list, and press Enter to open an item.\n\nThere is nothing else to install. \
+    VidFetch uses a free program, yt-dlp, for downloading. If it is not already on your computer, \
+    VidFetch will now download it in the background, about 24 megabytes, and tell you when it is \
+    ready. You can explore in the meantime.\n\nIn any list of videos, press Enter to play one, or \
+    Ctrl+D to download it. Backspace takes you back one step, as far as YouTube home. Escape \
+    takes you to your downloads, and Backspace returns you to YouTube home.\n\nVidFetch downloads \
+    only the sound unless you choose otherwise. To download video, or to change other settings, \
+    press Ctrl+comma for Options.\n\nPress F1 at any time for the guide, which explains \
+    everything step by step.";
+
+thread_local! {
+    /// The main window and the YouTube window, while that is open over it.
+    static OVER_MAIN: std::cell::Cell<Option<(HWND, HWND)>> = const { std::cell::Cell::new(None) };
+}
 
 struct App {
     cfg: Config,
@@ -192,6 +209,10 @@ struct App {
     /// queue is done and no other window is in front.
     problems: Vec<String>,
     reports: Vec<String>,
+    /// A download failed with the installed yt-dlp, which may be old: VidFetch
+    /// offers its own once the problem has been read, once a session.
+    offer_own: bool,
+    offered_own: bool,
     /// A download has ended and the queue is done: focus goes to the list when
     /// no other window is in front.
     ending: bool,
@@ -221,16 +242,17 @@ struct App {
     clip_seen: u32,
     /// The hotkey that plays a copied link, while it is held.
     play_key: Option<crate::hotkey::Registration>,
-    /// A YouTube link waiting to play, once the Play window has closed; and
-    /// how many times it has waited.
+    /// A YouTube link waiting to play.
     link: Option<String>,
-    link_waits: u32,
     /// The YouTube channels followed.
     channels: Vec<channels::Channel>,
     /// What is being looked up online now: its number, to know its answer,
     /// and its stop flag.
     lookup: Option<(u64, Arc<AtomicBool>)>,
     next_lookup: u64,
+    /// The lookup asked for in the Play window, by its number: closing that
+    /// window stops it.
+    play_lookup: Option<u64>,
     /// What was searched for last, to start the next search from.
     last_search: crate::youtube::Query,
     /// Downloads moved into Uncategorised as VidFetch started, to say so.
@@ -238,6 +260,8 @@ struct App {
 }
 
 pub fn run(cfg: Config, welcome: bool, updated: bool) {
+    ytdlp::prefer_installed(cfg.installed_ytdlp);
+    listen::lower_to(cfg.lower.then_some(cfg.lower_to));
     let app = Box::new(App {
         cfg,
         welcome,
@@ -249,6 +273,8 @@ pub fn run(cfg: Config, welcome: bool, updated: bool) {
         quiet: false,
         problems: Vec::new(),
         reports: Vec::new(),
+        offer_own: false,
+        offered_own: false,
         ending: false,
         queue_window: None,
         resume: queue::load(),
@@ -262,10 +288,10 @@ pub fn run(cfg: Config, welcome: bool, updated: bool) {
         clip_seen: 0,
         play_key: None,
         link: None,
-        link_waits: 0,
         channels: channels::load(),
         lookup: None,
         next_lookup: 0,
+        play_lookup: None,
         last_search: Default::default(),
         tidied: 0,
     });
@@ -296,6 +322,9 @@ pub fn run(cfg: Config, welcome: bool, updated: bool) {
         let r = unsafe { GetMessageW(&mut msg, None, 0, 0) };
         if r.0 <= 0 {
             break;
+        }
+        if listen::dialog_message(&msg) {
+            continue;
         }
         // Alt+T on the Status box already: say it again, every time. Left to
         // the dialog, the third press said nothing (milestone 2 test, 5.3).
@@ -343,17 +372,20 @@ unsafe extern "system" fn dialog_proc(
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, lparam.0);
             if let Some(app) = app(hwnd) {
                 app.main = Some(hwnd);
+                choose::watch(list(hwnd), IDM_COPY);
                 category::fill(hwnd, app);
                 name_list(hwnd, app);
                 refresh(hwnd, app);
                 let mut ready = match app.entries.len() {
-                    0 => "Ready. Nothing downloaded yet: press Ctrl+N to download a video or a \
-                          playlist."
+                    0 => "Ready. You have no downloads yet. Press Ctrl+N to download a video or a \
+                        playlist."
                         .to_string(),
-                    1 => "Ready. 1 download. Enter plays it; Ctrl+N downloads another.".to_string(),
+                    1 => "Ready. 1 download. Press Enter to play it, or Ctrl+N for a new \
+                        download."
+                        .to_string(),
                     n => format!(
-                        "Ready. {n} downloads. Enter plays the chosen one, or shows a playlist's \
-                         videos; Ctrl+N downloads another."
+                        "Ready. {n} downloads. Press Enter to play a download or open a playlist, \
+                         or Ctrl+N for a new download."
                     ),
                 };
                 if app.cfg.category.is_some() {
@@ -361,15 +393,15 @@ unsafe extern "system" fn dialog_proc(
                 }
                 if app.tidied > 0 {
                     ready = format!(
-                        "{ready} Your {} were moved into the category Uncategorised, as the \
-                         output folder now holds categories.",
+                        "{ready} VidFetch now organises downloads in categories, so your {} were \
+                         moved to Uncategorised.",
                         count(app.tidied)
                     );
                 }
                 let _ = windows::Win32::System::DataExchange::AddClipboardFormatListener(hwnd);
                 if app.updated {
                     app.start_note.push(format!(
-                        "VidFetch is updated to version {}.",
+                        "VidFetch has been updated to version {}.",
                         env!("CARGO_PKG_VERSION")
                     ));
                 }
@@ -381,14 +413,21 @@ unsafe extern "system" fn dialog_proc(
                     SetTimer(Some(hwnd), START_NOTE_TIMER, START_NOTE_MS, None);
                 }
                 // For checking a window with the accessibility probe, which
-                // cannot open menus: VF_PROBE=hotkey opens that one at start.
-                if std::env::var("VF_PROBE").as_deref() == Ok("hotkey") {
-                    let _ = PostMessageW(
-                        Some(hwnd),
-                        WM_COMMAND,
-                        WPARAM(IDM_PLAY_HOTKEY as usize),
-                        LPARAM(0),
-                    );
+                // cannot open menus: VF_PROBE=options opens that one at start.
+                // VF_PROBE=play plays the first download, and leave does so and
+                // leaves it playing.
+                let probe: &[i32] = match std::env::var("VF_PROBE").as_deref() {
+                    Ok("options") => &[IDM_OPTIONS],
+                    Ok("play") => &[IDM_OPEN],
+                    Ok("leave") => &[IDM_OPEN, IDM_P_WINDOW],
+                    _ => &[],
+                };
+                #[cfg(debug_assertions)]
+                if probe.is_empty() && std::env::var_os("VF_PROBE").is_some() {
+                    SetTimer(Some(hwnd), PROBE_TIMER, 1500, None);
+                }
+                for id in probe {
+                    let _ = PostMessageW(Some(hwnd), WM_COMMAND, WPARAM(*id as usize), LPARAM(0));
                 }
                 set_text(hwnd, IDC_STATUS, &ready);
                 focus(hwnd, IDC_LIST);
@@ -421,6 +460,9 @@ unsafe extern "system" fn dialog_proc(
             1
         }
         WM_HOME => {
+            if let Some(app) = app(hwnd) {
+                set_up(hwnd, app);
+            }
             if let Some(app) = app(hwnd) {
                 if app.cfg.start_home && app.browse.is_none() && IsWindowEnabled(hwnd).as_bool() {
                     online::home(hwnd, app);
@@ -462,6 +504,24 @@ unsafe extern "system" fn dialog_proc(
             if let Some(app) = app(hwnd) {
                 installed(hwnd, app, &tag, done);
             }
+            1
+        }
+        listen::WM_PLAY_OVER => {
+            let over = *Box::from_raw(lparam.0 as *mut listen::Over);
+            if let Some(app) = app(hwnd) {
+                play_over(hwnd, app, over);
+            }
+            1
+        }
+        listen::WM_PLAY_LEVEL => {
+            if let Some(app) = app(hwnd) {
+                app.cfg.lower_to = wparam.0 as u32;
+                app.cfg.save();
+            }
+            1
+        }
+        crate::mediakeys::WM_MEDIA_KEY => {
+            listen::media(wparam.0);
             1
         }
         WM_WELCOME => {
@@ -541,10 +601,17 @@ unsafe extern "system" fn dialog_proc(
             }
             -2
         }
-        // Shift+F10, the Applications key or a right click on the list.
+        // Shift+F10, the Applications key or a right click on the list, or on
+        // the Category box.
         WM_CONTEXTMENU => {
-            let lb = list(hwnd);
-            if wparam.0 != lb.0 as usize {
+            let from = HWND(wparam.0 as *mut _);
+            if GetDlgItem(Some(hwnd), IDC_CATEGORY).is_ok_and(|c| c == from) {
+                if let Some(app) = app(hwnd) {
+                    category::context_menu(hwnd, app, from, lparam);
+                }
+                return 1;
+            }
+            if from != list(hwnd) {
                 return 0;
             }
             if let Some(app) = app(hwnd) {
@@ -609,9 +676,13 @@ unsafe extern "system" fn dialog_proc(
             let _ = KillTimer(Some(hwnd), START_NOTE_TIMER);
             if let Some(app) = app(hwnd) {
                 let note = std::mem::take(&mut app.start_note).join(" ");
-                let front = listen::window().or(app.browse).unwrap_or(hwnd);
-                crate::announce::say(front, &note);
+                crate::announce::say(front(hwnd, app), &note);
             }
+            0
+        }
+        #[cfg(debug_assertions)]
+        WM_TIMER if wparam.0 == PROBE_TIMER => {
+            probe_step(hwnd);
             0
         }
         WM_PLAY_LINK => {
@@ -641,19 +712,19 @@ unsafe extern "system" fn dialog_proc(
                 let running = app.job.is_some() && app.current.is_some();
                 let what = match (running, app.queue.len()) {
                     (false, 0) => None,
-                    (true, 0) => Some("A download is running.".to_string()),
+                    (true, 0) => Some("A download is in progress.".to_string()),
                     (true, n) => Some(format!(
-                        "A download is running, and {} more waiting in the queue.",
+                        "A download is in progress, with {} in the queue.",
                         count(n)
                     )),
-                    (false, n) => Some(format!("{} waiting in the queue.", count(n))),
+                    (false, n) => Some(format!("{} in the queue.", count(n))),
                 };
                 if let Some(what) = what {
                     if !message::ask(
-                        hwnd,
+                        front(hwnd, app),
                         &format!(
-                            "{what} Exit now? What has not finished is kept, and VidFetch offers \
-                             to carry on with it when it starts again."
+                            "{what} Exit anyway? VidFetch will offer to resume when it next \
+                             starts."
                         ),
                         "E&xit",
                         "&Keep downloading",
@@ -663,6 +734,10 @@ unsafe extern "system" fn dialog_proc(
                     }
                 }
                 save_queue(app);
+                // Where it was is remembered, and its speed.
+                if let Some(speed) = listen::stop() {
+                    app.cfg.speed = speed;
+                }
                 app.cfg.save();
                 // yt-dlp ends with VidFetch in any case (ytdlp.rs, Job).
                 if let Some(stop) = &app.job {
@@ -693,13 +768,17 @@ fn list(hwnd: HWND) -> HWND {
 
 /// Fills the list again from the output folder, or from the playlist's folder
 /// it shows, keeping the one chosen, or choosing the one a job just saved.
+/// Several chosen stay chosen, whatever a job saved.
 fn refresh(hwnd: HWND, app: &mut App) {
     let lb = list(hwnd);
     let at = downloads::chosen(lb);
-    let path = app
-        .select
-        .take()
-        .or_else(|| at.and_then(|i| app.entries.get(i)).map(|e| e.path.clone()));
+    let mut several: Vec<PathBuf> = if choose::several(lb) {
+        all_chosen(hwnd, app).into_iter().map(|e| e.path).collect()
+    } else {
+        Vec::new()
+    };
+    let here = at.and_then(|i| app.entries.get(i)).map(|e| e.path.clone());
+    let select = app.select.take();
     // A playlist's folder gone from under it: back to all downloads.
     if app.inside.as_deref().is_some_and(|f| !f.is_dir()) {
         app.inside = None;
@@ -717,9 +796,34 @@ fn refresh(hwnd: HWND, app: &mut App) {
             all
         }
     };
+    // Those deleted are no longer chosen, nor is the one left alone.
+    several.retain(|p| app.entries.iter().any(|e| e.path == *p));
+    if several.len() < 2 {
+        several.clear();
+    }
+    let path = select.filter(|_| several.is_empty()).or(here);
     let all = app.cfg.category.is_none() && app.inside.is_none();
     downloads::fill(lb, &app.entries, path.as_deref(), at.unwrap_or(0), all);
+    for (i, e) in app.entries.iter().enumerate() {
+        if several.contains(&e.path) {
+            choose::too(lb, i);
+        }
+    }
     name_enter(hwnd, app);
+}
+
+/// Those in `gone` are about to leave the list: the focus goes to what takes
+/// the place of the first of them, or, at the end, to the one before it.
+fn stay_near(app: &mut App, gone: &[library::Entry]) {
+    let paths: Vec<&PathBuf> = gone.iter().map(|e| &e.path).collect();
+    app.select = neighbour(&app.entries, &paths).map(|e| e.path.clone());
+}
+
+fn neighbour<'a>(all: &'a [library::Entry], gone: &[&PathBuf]) -> Option<&'a library::Entry> {
+    let stays = |e: &&library::Entry| !gone.contains(&&e.path);
+    let first = all.iter().position(|e| !stays(&e))?;
+    let after = all[first..].iter().find(stays);
+    after.or_else(|| all[..first].last())
 }
 
 /// The list's label says which list it is: a screen reader reads it as the
@@ -727,7 +831,7 @@ fn refresh(hwnd: HWND, app: &mut App) {
 fn name_list(hwnd: HWND, app: &App) {
     let label = match &app.inside {
         Some(folder) => format!(
-            "Do&wnloads in the playlist {}, in its order:",
+            "Do&wnloads in the playlist {}, in playlist order:",
             folder.file_name().unwrap_or_default().to_string_lossy()
         ),
         None => match &app.cfg.category {
@@ -743,7 +847,9 @@ fn name_enter(hwnd: HWND, app: &App) {
     let playlist = downloads::chosen(list(hwnd))
         .and_then(|i| app.entries.get(i))
         .is_some_and(|e| e.is_playlist());
-    let text = if playlist {
+    let text = if choose::several(list(hwnd)) {
+        "&Play selected  Enter"
+    } else if playlist {
         "O&pen playlist  Enter"
     } else if downloads::chosen(list(hwnd))
         .and_then(|i| app.entries.get(i))
@@ -767,10 +873,9 @@ fn chosen(hwnd: HWND, app: &App) -> Option<library::Entry> {
         say(
             hwnd,
             if app.inside.is_some() {
-                "There are no videos in this playlist's folder. Backspace goes back to all downloads."
+                "This playlist's folder is empty. Press Backspace to return to all downloads."
             } else {
-                "There is nothing in the list of downloads. Press Ctrl+N to download a video or a \
-                 playlist."
+                "You have no downloads. Press Ctrl+N to download a video or a playlist."
             },
         );
     }
@@ -794,7 +899,7 @@ fn open_playlist(hwnd: HWND, app: &mut App, e: &library::Entry) {
     say(
         hwnd,
         &format!(
-            "The playlist {}: {videos}. Enter plays the chosen one; Backspace goes back to all \
+            "Playlist {}, {videos}. Press Enter to play one, or Backspace to return to all \
              downloads.",
             e.name
         ),
@@ -814,7 +919,7 @@ fn back(hwnd: HWND, app: &mut App) -> bool {
     say(
         hwnd,
         &format!(
-            "All downloads, on the playlist {}.",
+            "All downloads. You are on the playlist {}.",
             folder.file_name().unwrap_or_default().to_string_lossy()
         ),
     );
@@ -857,16 +962,172 @@ fn claim_hotkey(hwnd: HWND, app: &mut App) -> Option<String> {
             None
         }
         Err(_) => Some(format!(
-            "The hotkey {} could not be claimed, as another program has it, so it plays \
-             nothing. Choose another with Options, Hotkey to play a copied link.",
+            "The hotkey {} is not available, because another program is using it. You can choose \
+             a different one in Options, Ctrl+comma.",
             app.cfg.play_hotkey
         )),
     }
 }
 
+#[cfg(debug_assertions)]
+const PROBE_TIMER: usize = 79;
+
+/// For checking VidFetch without a person at it, in debug builds only:
+/// VF_PROBE is a list of command numbers, done one at a time in the window in
+/// front, a second and a half apart; what each left is printed. 0 only
+/// waits; k and a number is that key with Ctrl in the Play window; x and y
+/// answer the window in front with Escape and Enter; c and a number chooses
+/// that row of the list too, or not, as Ctrl+Space does.
+#[cfg(debug_assertions)]
+fn probe_step(hwnd: HWND) {
+    thread_local! {
+        static AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+    let title = |w: HWND| {
+        let mut t = [0u16; 200];
+        let n = unsafe { GetWindowTextW(w, &mut t) }.max(0) as usize;
+        String::from_utf16_lossy(&t[..n])
+    };
+    let front = unsafe { app(hwnd) }.map_or(hwnd, |a| front(hwnd, a));
+    println!(
+        "  in {:?}, active {:?}, enabled {}, open {}, sound at {}%, list at {:?}, status: {}",
+        title(front),
+        title(unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() }),
+        in_front(front),
+        listen::is_open(),
+        crate::player::CEILING.load(std::sync::atomic::Ordering::Relaxed),
+        downloads::chosen(list(front)),
+        get_text(behind(hwnd), IDC_STATUS)
+    );
+    let active = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() };
+    for text in [1010, 1020, 1060].map(|id| get_text(active, id)) {
+        if !text.is_empty() {
+            println!("  text: {:?}", text.chars().take(200).collect::<String>());
+        }
+    }
+    let at = AT.with(|a| a.replace(a.get() + 1));
+    let ids = std::env::var("VF_PROBE").unwrap_or_default();
+    let step = ids.split(',').nth(at).unwrap_or_default().trim();
+    if let Some(row) = step.strip_prefix('c').and_then(|r| r.parse().ok()) {
+        choose::focus_on(list(front), row);
+        choose::toggle(list(front));
+        println!("chosen: {:?}", choose::rows(list(front)));
+        return;
+    }
+    if step == "x" || step == "y" {
+        println!("{step} in {:?}", title(active));
+        let id = if step == "x" { IDCANCEL } else { IDOK };
+        // With the button named, as a press of it is: Enter alone never
+        // answers yes to a question whose default is no.
+        unsafe {
+            let button = GetDlgItem(Some(active), id.0).unwrap_or_default();
+            let (w, l) = (WPARAM(id.0 as usize), LPARAM(button.0 as isize));
+            let _ = PostMessageW(Some(active), WM_COMMAND, w, l);
+        }
+        return;
+    }
+    if let Some(key) = step.strip_prefix('k').and_then(|k| k.parse().ok()) {
+        println!("Ctrl and {key}");
+        listen::probe_key(key);
+        return;
+    }
+    match step.parse().ok() {
+        Some(0) => println!("wait"),
+        Some(id) => {
+            println!("command {id}");
+            let to = if playing(id).is_some() || listen::window().is_none() {
+                behind(hwnd)
+            } else {
+                front
+            };
+            unsafe {
+                let _ = PostMessageW(Some(to), WM_COMMAND, WPARAM(id as usize), LPARAM(0));
+            }
+        }
+        None => unsafe {
+            // As Alt+F4 does, in the YouTube window if that is open.
+            let _ = KillTimer(Some(hwnd), PROBE_TIMER);
+            let _ = PostMessageW(Some(behind(hwnd)), WM_CLOSE, WPARAM(0), LPARAM(0));
+        },
+    }
+}
+
+/// The VidFetch window the user is in: the Play window if shown, else the
+/// YouTube window, else the main one. Questions belong to it.
+fn front(hwnd: HWND, app: &App) -> HWND {
+    listen::window().or(app.browse).or(app.main).unwrap_or(hwnd)
+}
+
+/// The window the Play window covers, or was left for: the YouTube window
+/// while it is open, else the main one.
+pub fn behind(main: HWND) -> HWND {
+    unsafe { app(main) }.and_then(|a| a.browse).unwrap_or(main)
+}
+
+/// Kept in the Status box of the window behind, and said from the window the
+/// user is in, which may be another over it.
+pub fn say_behind(main: HWND, text: &str) {
+    note_behind(main, text);
+    let active = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow() };
+    crate::announce::say(
+        if active.is_invalid() {
+            behind(main)
+        } else {
+            active
+        },
+        text,
+    );
+}
+
+/// Kept in that Status box, and not said.
+pub fn note_behind(main: HWND, text: &str) {
+    set_text(behind(main), IDC_STATUS, text);
+}
+
+/// What can be read about the video in the Play window.
+#[derive(Clone, Copy, Debug)]
+pub enum Read {
+    Description,
+    Comments,
+    Transcript,
+}
+
+/// Fetches it for the video `id`, called `name`, asked for in the Play
+/// window `play`.
+pub fn read_playing(play: HWND, main: HWND, what: Read, id: String, name: String) {
+    if let Some(app) = unsafe { app(main) } {
+        online::read_playing(play, app, what, id, name);
+    }
+}
+
+/// The Play window was closed, left with its sound playing, or went out of
+/// sight.
+fn play_over(hwnd: HWND, app: &mut App, over: listen::Over) {
+    keep_speed(app, over.speed);
+    if over.how == listen::How::Unseen {
+        return;
+    }
+    if over.how == listen::How::Closed {
+        online::stop_play_lookup(app);
+        // Shown, not said: the Play window said it all.
+        note_behind(
+            hwnd,
+            &format!(
+                "Stopped playing {}. Next time, it will resume from this point.",
+                over.name
+            ),
+        );
+    }
+    // Another may be playing already, such as a copied link.
+    let behind = behind(hwnd);
+    if listen::window().is_none() && in_front(behind) {
+        focus(behind, IDC_LIST);
+    }
+}
+
 /// Whether the window in front is one of VidFetch's own: what is copied
 /// there, such as Copy link, is not played.
-fn ours_in_front() -> bool {
+pub fn ours_in_front() -> bool {
     unsafe {
         let mut pid = 0u32;
         GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid));
@@ -915,7 +1176,7 @@ fn come_forward(hwnd: HWND, app: &App) -> HWND {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
     }
-    let front = listen::window().or(app.browse).unwrap_or(hwnd);
+    let front = front(hwnd, app);
     unsafe {
         let _ = SetForegroundWindow(front);
         let other = GetForegroundWindow();
@@ -948,18 +1209,16 @@ fn hotkey_pressed(hwnd: HWND, app: &mut App) {
         None => say(
             front,
             &format!(
-                "The clipboard holds no YouTube link. Copy a video's link, then press {}.",
+                "There is no YouTube link on the clipboard. Copy a video's link, then press {}.",
                 app.cfg.play_hotkey
             ),
         ),
     }
 }
 
-/// Plays `url` as soon as it can: at once, or once the Play window, if open,
-/// has closed.
+/// Plays `url` in a moment, in place of anything else.
 fn play_link(hwnd: HWND, app: &mut App, url: String) {
     app.link = Some(url);
-    app.link_waits = 0;
     unsafe {
         let _ = PostMessageW(Some(hwnd), WM_PLAY_LINK, WPARAM(0), LPARAM(0));
     }
@@ -969,81 +1228,114 @@ fn play_waiting_link(hwnd: HWND, app: &mut App) {
     let Some(url) = app.link.clone() else {
         return;
     };
-    if listen::is_open() {
-        // Closed first, then tried again, once it has.
-        app.link_waits += 1;
-        if app.link_waits > 20 {
-            app.link = None;
-            return;
-        }
-        listen::close_soon();
-        unsafe {
-            let _ = PostMessageW(Some(hwnd), WM_PLAY_LINK, WPARAM(0), LPARAM(0));
-        }
-        return;
-    }
     app.link = None;
+    if listen::window().is_some() && !listen::is_asking() {
+        if let Some(speed) = listen::stop() {
+            keep_speed(app, speed);
+        }
+    }
     let owner = app.browse.unwrap_or(hwnd);
     if !in_front(owner) {
         say(
             owner,
-            "The copied link was not played, as a window is open in VidFetch. Close it, then \
-             copy the link again.",
+            "The copied link could not be played, because a VidFetch window needs your attention. \
+             Close it, then copy the link again.",
         );
         return;
     }
     online::listen_address(owner, app, url);
 }
 
-/// Options, Hotkey to play a copied link: asked until the hotkey chosen can
-/// be claimed, or the user cancels.
-fn choose_hotkey(hwnd: HWND, app: &mut App) {
-    let mut start = crate::hotkeybox::Chosen {
-        used: app.cfg.use_play_hotkey,
-        key: app.cfg.play_hotkey,
-        typed: app.cfg.play_hotkey.to_string(),
-    };
-    // Over the YouTube window when it is open; the hotkey stays the main
-    // window's, which hears it.
-    let owner = app.browse.unwrap_or(hwnd);
-    loop {
-        let Some(chosen) = crate::hotkeybox::ask(owner, start) else {
-            say(hwnd, "The hotkey is as it was.");
+/// Options, All options: every setting, asked until the hotkey chosen can be
+/// claimed, or the user cancels. Saved, then done.
+fn options(hwnd: HWND, app: &mut App) {
+    let main = app.main.unwrap_or(hwnd);
+    // The Play window's speed is kept when that is left.
+    if let Some(speed) = listen::speed() {
+        app.cfg.speed = speed;
+    }
+    let mut start = app.cfg.clone();
+    let mut at = crate::options::Start::Folder;
+    let new = loop {
+        let Some(new) = crate::options::ask(hwnd, &start, at) else {
+            say(hwnd, "No options were changed.");
+            focus(hwnd, IDC_LIST);
             return;
         };
-        let (old_used, old_key) = (app.cfg.use_play_hotkey, app.cfg.play_hotkey);
-        app.cfg.use_play_hotkey = chosen.used;
-        app.cfg.play_hotkey = chosen.key;
-        match claim_hotkey(hwnd, app) {
-            None => {
-                app.cfg.save();
-                let said = if chosen.used {
-                    format!(
-                        "{} now plays the YouTube link you copied, from any program.",
-                        chosen.key
-                    )
-                } else {
-                    "No hotkey plays a copied link now.".to_string()
-                };
-                say(hwnd, &said);
-                return;
-            }
-            Some(_) => {
-                message::problem(
-                    owner,
-                    &format!(
-                        "{} is already taken by another program, so VidFetch cannot use it. \
-                         Choose another, such as one with more modifiers.",
-                        chosen.key
-                    ),
-                );
-                app.cfg.use_play_hotkey = old_used;
-                app.cfg.play_hotkey = old_key;
-                let _ = claim_hotkey(hwnd, app);
-                start = chosen;
-            }
+        let (used, key) = (app.cfg.use_play_hotkey, app.cfg.play_hotkey);
+        if (used, key) == (new.use_play_hotkey, new.play_hotkey) {
+            break new;
         }
+        app.cfg.use_play_hotkey = new.use_play_hotkey;
+        app.cfg.play_hotkey = new.play_hotkey;
+        if claim_hotkey(main, app).is_none() {
+            break new;
+        }
+        message::problem(
+            hwnd,
+            &format!(
+                "{} is already in use by another program. Please choose another hotkey, for \
+                 example one with more modifiers.",
+                new.play_hotkey
+            ),
+        );
+        app.cfg.use_play_hotkey = used;
+        app.cfg.play_hotkey = key;
+        let _ = claim_hotkey(main, app);
+        start = new;
+        at = crate::options::Start::Hotkey;
+    };
+    let folder = (new.output_folder() != app.cfg.output_folder()).then(|| new.output_folder());
+    let ytdlp_changed = new.installed_ytdlp != app.cfg.installed_ytdlp;
+    // Downloads went on behind the window: only what it holds is taken.
+    app.cfg = Config {
+        output_folder: app.cfg.output_folder.clone(),
+        category: app.cfg.category.clone(),
+        looked_for_newer: app.cfg.looked_for_newer,
+        offered_own: app.cfg.offered_own,
+        ..new
+    };
+    app.cfg.save();
+    ytdlp::prefer_installed(app.cfg.installed_ytdlp);
+    listen::options(app.cfg.speed, app.cfg.cut_silence);
+    listen::play_next(app.cfg.play_next);
+    listen::lower_to(app.cfg.lower.then_some(app.cfg.lower_to));
+    let mut said = "Options saved.".to_string();
+    if let Some(folder) = folder {
+        said = format!("{said} {}", use_folder(hwnd, app, folder));
     }
+    if ytdlp_changed {
+        let words = match (
+            app.cfg.installed_ytdlp,
+            ytdlp::installed().is_some(),
+            ytdlp::own().is_some(),
+        ) {
+            (true, true, _) => {
+                "VidFetch now uses your own installation of yt-dlp. You will need to keep it up \
+                 to date yourself."
+            }
+            (true, false, _) => {
+                "VidFetch could not find another installation of yt-dlp on this computer's path, \
+                 so it will continue to use its own copy."
+            }
+            (false, _, true) => {
+                "VidFetch now uses its own copy of yt-dlp, and will keep it up to \
+                date."
+            }
+            (false, _, false) if app.job.is_none() => {
+                app.job = Some(job::fetch_own(main));
+                app.quiet = false;
+                "VidFetch is downloading its own copy of yt-dlp."
+            }
+            (false, _, false) => {
+                "A download is in progress. Once it has finished, choose Get or update yt-dlp in \
+                 the File menu to install VidFetch's own copy."
+            }
+        };
+        said = format!("{said} {words}");
+    }
+    say(hwnd, &said);
+    focus(hwnd, IDC_LIST);
 }
 
 /// Whether `text` is one web address, and nothing else.
@@ -1079,7 +1371,8 @@ fn read_captions(hwnd: HWND, e: &library::Entry) {
     if e.is_playlist() {
         say(
             hwnd,
-            "Captions belong to one video: Enter shows the playlist's videos, then choose one.",
+            "Captions apply to a single video. Press Enter to open the playlist, then select a \
+             video.",
         );
         return;
     }
@@ -1087,8 +1380,8 @@ fn read_captions(hwnd: HWND, e: &library::Entry) {
         say(
             hwnd,
             &format!(
-                "{} has no captions saved beside it. Save captions as a file, in the Options \
-                 menu, keeps them with the next downloads.",
+                "No captions were saved for {}. To save captions with future downloads, turn on \
+                 Save captions in Options, Ctrl+comma.",
                 e.name
             ),
         );
@@ -1099,7 +1392,7 @@ fn read_captions(hwnd: HWND, e: &library::Entry) {
     if cues.is_empty() {
         say(
             hwnd,
-            &format!("The captions of {} could not be read.", e.name),
+            &format!("The captions for {} could not be read.", e.name),
         );
         return;
     }
@@ -1110,75 +1403,109 @@ fn read_captions(hwnd: HWND, e: &library::Entry) {
     focus(hwnd, IDC_LIST);
 }
 
-/// What the Play window needs for the download at `i` in the list, if it
-/// is a file.
-fn file_track(app: &App, i: usize) -> Option<listen::Track> {
-    let e = app.entries.get(i).filter(|e| e.is_file())?;
-    let file = |e: &library::Entry| e.is_file();
+/// Whether a download can be played: it is a file, and still there.
+fn playable(e: &library::Entry) -> bool {
+    e.is_file() && e.path.exists()
+}
+
+/// What the Play window needs for the download at `i` in `entries`.
+fn file_track(entries: &[library::Entry], i: usize) -> listen::Track {
+    let e = &entries[i];
     let key = crate::places::of_file(&e.path);
     crate::history::record(&key, &e.name);
-    Some(listen::Track {
+    listen::Track {
         source: listen::Source::Ready(e.path.display().to_string()),
         name: e.name.clone(),
         key,
         video: library::video_of(Config::past_path().as_deref(), &e.path),
         page: None,
-        has_next: app.entries[i + 1..].iter().any(file),
-        has_previous: app.entries[..i].iter().any(file),
+        file: Some(e.path.clone()),
+
+        has_next: entries[i + 1..].iter().any(playable),
+        has_previous: entries[..i].iter().any(playable),
         download: None,
-    })
+    }
 }
 
 /// Plays the download at `at` in the list in the Play window, which goes on
 /// to the next or previous one with Page Down and Page Up, skipping
-/// playlists; the list follows, so Backspace lands on the one last played.
-fn play(hwnd: HWND, at: usize) {
+/// playlists. It keeps its own copy of the list, which may show something
+/// else once the window is left; until then the list follows, so Backspace
+/// lands on the one last played.
+fn play(hwnd: HWND, app: &mut App, at: usize) {
+    play_from(hwnd, app, app.entries.clone(), at, false);
+}
+
+/// The same, among `entries`; `chosen`: the user chose just those, which play
+/// one after another whether or not continuous play is on.
+fn play_from(hwnd: HWND, app: &mut App, entries: Vec<library::Entry>, at: usize, chosen: bool) {
+    let Some(e) = entries.get(at).filter(|e| e.is_file()) else {
+        return;
+    };
+    if !chosen && listen::playing_now(&crate::places::of_file(&e.path)) {
+        listen::back_to();
+        return;
+    }
+    // Before its name goes in Recently played, which the last one's would
+    // follow.
+    listen::stop();
+    let track = file_track(&entries, at);
+    let mut at = at;
+    let step = move |next: bool| -> Option<listen::Track> {
+        let to = if next {
+            (at + 1..entries.len()).find(|&i| playable(&entries[i]))
+        } else {
+            (0..at).rev().find(|&i| playable(&entries[i]))
+        }?;
+        at = to;
+        follow(hwnd, &entries[to].path);
+        Some(file_track(&entries, to))
+    };
+    listen::show(
+        hwnd,
+        listen::Listen {
+            track,
+            speed: app.cfg.speed,
+            play_next: app.cfg.play_next || chosen,
+            cut_silence: app.cfg.cut_silence,
+            step: Some(Box::new(step)),
+        },
+    );
+}
+
+/// Chooses the download `path` in the list, as it plays now.
+fn follow(hwnd: HWND, path: &Path) {
+    if !listen::follows() {
+        return;
+    }
     let Some(app) = (unsafe { app(hwnd) }) else {
         return;
     };
-    let Some(track) = file_track(app, at) else {
-        return;
-    };
-    let (speed, play_next, cut) = (app.cfg.speed, app.cfg.play_next, app.cfg.cut_silence);
-    let mut step = move |next: bool| -> Option<listen::Track> {
-        let app = unsafe { self::app(hwnd) }?;
-        let lb = list(hwnd);
-        let at = downloads::chosen(lb)?;
-        let file = |i: &usize| app.entries[*i].is_file();
-        let to = if next {
-            (at + 1..app.entries.len()).find(file)
-        } else {
-            (0..at).rev().find(file)
-        }?;
-        unsafe {
-            SendMessageW(lb, LB_SETCURSEL, Some(WPARAM(to)), None);
-        }
+    if let Some(i) = app.entries.iter().position(|e| e.path == path) {
+        choose::go_to(list(hwnd), i);
         name_enter(hwnd, app);
-        file_track(app, to)
-    };
-    let mut l = listen::Listen {
-        track,
-        speed,
-        play_next,
-        cut_silence: cut,
-        step: Some(&mut step),
-    };
-    let r = listen::show(hwnd, &mut l);
-    let speed = l.speed;
-    drop(l);
-    let Some(app) = (unsafe { self::app(hwnd) }) else {
-        return;
-    };
-    keep_speed(app, speed);
-    if let Err(why) = r {
-        message::problem(hwnd, &why);
     }
-    focus(hwnd, IDC_LIST);
+}
+
+/// Whether what is left playing is the file `path`, or in the folder `path`:
+/// it cannot be moved or deleted then, which is said.
+fn being_played(hwnd: HWND, path: &Path) -> bool {
+    let Some(name) = listen::playing_from(path) else {
+        return false;
+    };
+    say(
+        hwnd,
+        &format!("{name} is playing. Please press Shift+F7 to stop it first."),
+    );
+    true
 }
 
 /// The running job is filling this playlist's folder, so it and its videos
-/// must stay as they are.
+/// must stay as they are; or it is playing.
 fn busy_with(hwnd: HWND, app: &App, e: &library::Entry) -> bool {
+    if being_played(hwnd, &e.path) {
+        return true;
+    }
     let folder = if e.is_playlist() {
         e.path.as_path()
     } else {
@@ -1191,15 +1518,15 @@ fn busy_with(hwnd: HWND, app: &App, e: &library::Entry) -> bool {
     if app.current.as_ref().is_some_and(here) {
         say(
             hwnd,
-            "VidFetch is downloading into this playlist's folder now. Wait for it to finish, or \
-             press Escape to stop it first.",
+            "This playlist is being downloaded. Wait for the download to finish, or press Escape \
+             to stop it.",
         );
         return true;
     }
     if app.queue.iter().any(here) {
         say(
             hwnd,
-            "This playlist is waiting in the queue to be updated. Remove it from the queue first, \
+            "This playlist is in the queue to be updated. Please remove it from the queue first, \
              with Ctrl+Q.",
         );
         return true;
@@ -1245,18 +1572,18 @@ fn resume(hwnd: HWND, app: &mut App) {
     let empty = message::ask(
         hwnd,
         &format!(
-            "When VidFetch last closed, {} had not finished:\n\n{}\n\nCarry on downloading now, \
-             or empty the queue?",
+            "When VidFetch last closed, {} had not finished:\n\n{}\n\nResume downloading, or \
+             empty the queue?",
             count(kept.len()),
             names.join("\n")
         ),
         "&Empty the queue",
-        "&Carry on downloading",
+        "&Resume downloading",
         false,
     );
     if empty {
         queue::save(std::iter::empty());
-        say(hwnd, "The queue is empty. Nothing more will be downloaded.");
+        say(hwnd, "The queue has been emptied.");
         focus(hwnd, IDC_LIST);
         return;
     }
@@ -1269,88 +1596,215 @@ fn resume(hwnd: HWND, app: &mut App) {
     }
 }
 
-/// A right click chooses the row it is on, as in File Explorer.
-fn choose_under(lb: HWND, x: i32, y: i32) {
-    let mut p = windows::Win32::Foundation::POINT { x, y };
-    unsafe {
-        let _ = windows::Win32::Graphics::Gdi::ScreenToClient(lb, &mut p);
-        let r = SendMessageW(
-            lb,
-            LB_ITEMFROMPOINT,
-            None,
-            Some(LPARAM(
-                ((p.y as isize & 0xFFFF) << 16) | (p.x as isize & 0xFFFF),
-            )),
-        )
-        .0;
-        if (r >> 16) & 0xFFFF == 0 {
-            SendMessageW(lb, LB_SETCURSEL, Some(WPARAM((r & 0xFFFF) as usize)), None);
+/// The context menu of the list, for the download chosen, or the one under
+/// the mouse, or all of those chosen.
+fn context_menu(hwnd: HWND, app: &mut App, at: LPARAM) {
+    let lb = list(hwnd);
+    let mouse = at_mouse(at);
+    if let Some((x, y)) = mouse {
+        choose::under(lb, x, y);
+    }
+    let inside = app.inside.is_some();
+    let all = all_chosen(hwnd, app);
+    let items = match all.as_slice() {
+        [] => empty_menu(inside),
+        [e] => {
+            let video = e.is_file() && online::knows_video(e);
+            let captions = e.is_file() && !library::captions_of(&e.path).is_empty();
+            menu_for(e, inside, video, captions, !app.channels.is_empty())
         }
+        _ => several_menu(inside),
+    };
+    if let Some(id) = downloads::context_menu(hwnd, lb, mouse, &items) {
+        command(hwnd, app, id);
     }
 }
 
-/// The context menu of the list, for the download chosen, or the one under
-/// the mouse.
-fn context_menu(hwnd: HWND, app: &mut App, at: LPARAM) {
-    let lb = list(hwnd);
-    let (x, y) = (
+/// Where the mouse was for a WM_CONTEXTMENU, or None from the keyboard.
+fn at_mouse(at: LPARAM) -> Option<(i32, i32)> {
+    let p = (
         (at.0 & 0xFFFF) as i16 as i32,
         ((at.0 >> 16) & 0xFFFF) as i16 as i32,
     );
-    let mouse = (x, y) != (-1, -1);
-    if mouse {
-        choose_under(lb, x, y);
+    (p != (-1, -1)).then_some(p)
+}
+
+type Items = Vec<(i32, &'static str)>;
+
+const CHOOSE_ALL: (i32, &str) = (IDM_CHOOSE_ALL, "Select &all\tCtrl+A");
+
+/// With nothing in the list: where to go from there.
+fn empty_menu(inside: bool) -> Items {
+    let mut items = vec![
+        (IDM_ADD, "&New download...\tCtrl+N"),
+        (IDM_SEARCH, "&Search YouTube...\tCtrl+F"),
+        (IDM_HOME, "YouTube &home\tCtrl+Y"),
+    ];
+    if inside {
+        items.insert(0, (IDM_BACK, "&Back\tBackspace"));
     }
-    let Some(e) = chosen(hwnd, app) else {
-        return;
-    };
+    items
+}
+
+/// With several chosen: what can be done to them all.
+fn several_menu(inside: bool) -> Items {
+    let mut items = vec![(IDM_OPEN, "&Play them, one after another\tEnter")];
+    if !inside {
+        items.push((IDM_MOVE, "Mo&ve them to category...\tCtrl+Shift+M"));
+    }
+    items.extend([
+        (IDM_COPY, "Cop&y their web addresses\tCtrl+C"),
+        (IDM_DELETE, "&Delete them...\tDelete"),
+        (0, ""),
+        CHOOSE_ALL,
+    ]);
+    if inside {
+        items.push((IDM_BACK, "&Back\tBackspace"));
+    }
+    items
+}
+
+/// What can be done to the download `e`, whose YouTube video is known if
+/// `video`; `inside`: among a playlist's videos.
+fn menu_for(e: &library::Entry, inside: bool, video: bool, captions: bool, follows: bool) -> Items {
     let mut items = if e.is_gone() {
         vec![(IDM_OPEN, "&Download again\tEnter")]
     } else if e.is_playlist() {
         vec![
             (IDM_OPEN, "&Open playlist\tEnter"),
             (IDM_UPDATE, "&Update playlist\tCtrl+U"),
-            (IDM_EXTERNAL, "Open folder in file &explorer"),
+            (IDM_EXTERNAL, "Open folder in File &Explorer"),
         ]
     } else {
-        let mut items = vec![
+        vec![
             (IDM_OPEN, "&Play video\tEnter"),
             (IDM_EXTERNAL, "Open video using default &media player"),
-        ];
-        if online::knows_video(&e) {
-            items.extend([
-                (IDM_DESCRIBE, "Show d&escription\tCtrl+I"),
-                (IDM_RELATED, "Related v&ideos\tCtrl+R"),
-                (IDM_COMMENTS, "Comme&nts\tCtrl+K"),
-                (IDM_TRANSCRIPT, "Tran&script\tCtrl+T"),
-                (IDM_FOLLOW, "&Follow channel"),
-            ]);
-        }
-        if !library::captions_of(&e.path).is_empty() {
-            items.push((IDM_CAPTIONS_TEXT, "Show &captions"));
-        }
-        items
+        ]
     };
-    if app.inside.is_some() {
-        items.push((IDM_BACK, "&Back\tBackspace"));
+    if video {
+        items.extend([
+            (IDM_DESCRIBE, "Show d&escription\tCtrl+I"),
+            (IDM_RELATED, "Related v&ideos\tCtrl+R"),
+            (IDM_COMMENTS, "Comme&nts\tCtrl+K"),
+            (IDM_TRANSCRIPT, "Tran&script\tCtrl+T"),
+            (IDM_FOLLOW, "&Follow channel"),
+        ]);
+        if follows {
+            items.push((IDM_UNFOLLOW, "&Unfollow channel..."));
+        }
+    }
+    if captions {
+        items.push((IDM_CAPTIONS_TEXT, "Show &captions"));
+    }
+    if video || e.is_playlist() {
+        items.extend([
+            (IDM_COPY, "Cop&y web address\tCtrl+C"),
+            (IDM_BROWSER, "Open in bro&wser\tCtrl+O"),
+        ]);
+    }
+    items.push((0, ""));
+    if !e.is_gone() {
+        if !inside {
+            items.push((IDM_MOVE, "Mo&ve to category...\tCtrl+Shift+M"));
+        }
+        items.extend([
+            (IDM_RENAME, "&Rename...\tF2"),
+            (IDM_SHOW, "Show in file e&xplorer"),
+            (IDM_DELETE, "&Delete...\tDelete"),
+        ]);
     } else {
-        items.push((IDM_MOVE, "Mo&ve to category...\tCtrl+Shift+M"));
+        items.push((IDM_DELETE, "Remo&ve from the list\tDelete"));
     }
-    if e.is_playlist() || online::knows_video(&e) {
-        items.push((IDM_COPY, "Cop&y web address"));
+    items.push(CHOOSE_ALL);
+    if inside {
+        items.extend([
+            (0, ""),
+            (IDM_UPDATE, "Upda&te this playlist\tCtrl+U"),
+            (IDM_BACK, "&Back\tBackspace"),
+        ]);
     }
-    items.extend([
-        (0, ""),
-        (IDM_RENAME, "&Rename...\tF2"),
-        (IDM_SHOW, "Show in file e&xplorer"),
-        (IDM_DELETE, "&Delete...\tDelete"),
-    ]);
-    if e.is_gone() {
-        items.retain(|(id, _)| ![IDM_RENAME, IDM_SHOW, IDM_MOVE, IDM_EXTERNAL].contains(id));
+    items
+}
+
+/// The downloads chosen, copied from the list, so that a question can come
+/// between choosing them and acting on them.
+fn all_chosen(hwnd: HWND, app: &App) -> Vec<library::Entry> {
+    choose::rows(list(hwnd))
+        .into_iter()
+        .filter_map(|i| app.entries.get(i).cloned())
+        .collect()
+}
+
+/// What acts on every download chosen, when several are; false for anything
+/// else, which acts on the one with the focus.
+fn on_several(hwnd: HWND, app: &mut App, id: i32) -> bool {
+    if ![IDM_OPEN, IDM_DELETE, IDM_MOVE, IDM_COPY].contains(&id) || !choose::several(list(hwnd)) {
+        return false;
     }
-    if let Some(id) = downloads::context_menu(hwnd, lb, mouse.then_some((x, y)), &items) {
-        command(hwnd, app, id);
+    let all = all_chosen(hwnd, app);
+    match id {
+        IDM_OPEN => {
+            // A playlist's videos, in its order, in its place.
+            let entries: Vec<library::Entry> = all
+                .into_iter()
+                .flat_map(|e| {
+                    if e.is_playlist() {
+                        library::videos_in(&e.path)
+                    } else {
+                        vec![e]
+                    }
+                })
+                .collect();
+            match entries.iter().position(playable) {
+                Some(at) => play_from(hwnd, app, entries, at, true),
+                None => say(
+                    hwnd,
+                    "None of the selected items is still on this computer.",
+                ),
+            }
+        }
+        IDM_DELETE => delete(hwnd, app, all),
+        IDM_MOVE => category::move_chosen(hwnd, app),
+        _ => {
+            let urls: Vec<String> = all.iter().filter_map(online::address_of).collect();
+            online::copy_several(hwnd, &urls, all.len());
+        }
     }
+    true
+}
+
+/// Asks, then moves the downloads to the Recycle Bin and takes those whose
+/// files have gone off the list.
+fn delete(hwnd: HWND, app: &mut App, all: Vec<library::Entry>) {
+    if all.iter().any(|e| busy_with(hwnd, app, e)) {
+        return;
+    }
+    online::learn_sources();
+    let (done, mut said) = downloads::delete(hwnd, &all);
+    if done {
+        if let Some(record) = Config::past_path() {
+            for e in all.iter().filter(|e| !e.is_playlist() && !e.path.exists()) {
+                library::forget_file(&record, &e.path);
+            }
+        }
+        let gone = all.iter().filter(|e| e.is_gone()).count();
+        if gone > 0 {
+            said = format!("{said} Removed {} from the list.", count(gone));
+        }
+    }
+    if done {
+        stay_near(app, &all);
+    }
+    refresh(hwnd, app);
+    if app.entries.is_empty() {
+        said += if app.inside.is_some() {
+            " This playlist's folder is now empty. Press Backspace to return to all downloads."
+        } else {
+            " The list is now empty. Press Ctrl+N for a new download."
+        };
+    }
+    say(hwnd, said.trim_start());
+    focus(hwnd, IDC_LIST);
 }
 
 /// What applies to a download whose file has gone; true if `id` was one of
@@ -1399,17 +1853,18 @@ fn gone_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
     match id {
         IDM_OPEN => online::download_gone_file(hwnd, &e.path, &e.name),
         IDM_DELETE => {
+            online::learn_sources();
             if let Some(record) = Config::past_path() {
                 library::forget_file(&record, &e.path);
             }
             refresh(hwnd, app);
-            say(hwnd, &format!("Took {} off the list.", e.name));
+            say(hwnd, &format!("Removed {} from the list.", e.name));
         }
         _ => say(
             hwnd,
             &format!(
-                "{} is no longer on this computer. Enter downloads it again; Delete takes it off \
-                 the list.",
+                "{} is no longer on this computer. Press Enter to download it again, or Delete to \
+                 remove it from the list.",
                 e.name
             ),
         ),
@@ -1420,16 +1875,16 @@ fn gone_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 /// Asks for a file of channels, and follows those not followed yet.
 fn import_channels(hwnd: HWND, app: &mut App) {
     let Some(path) = pick_file(hwnd, "Import channels - VidFetch") else {
-        say(hwnd, "Nothing imported.");
+        say(hwnd, "Import cancelled.");
         return;
     };
     let found = crate::import::from_file(&path);
     if found.is_empty() {
         message::problem(
             hwnd,
-            "No channels were found in that file. VidFetch reads the zip file from Google Takeout, \
-             or subscriptions.csv from inside it, the export files of FreeTube and NewPipe, and \
-             an OPML list.",
+            "No channels were found in that file. VidFetch can import the zip file from Google \
+             Takeout or the subscriptions.csv file inside it, exports from FreeTube and NewPipe, \
+             and OPML files.",
         );
         focus(hwnd, IDC_LIST);
         return;
@@ -1448,7 +1903,8 @@ fn import_channels(hwnd: HWND, app: &mut App) {
     say(
         hwnd,
         &format!(
-            "{added} new, of {} channels in the file. You follow {} now; Ctrl+Shift+L lists them.",
+            "Added {added} of the {} channels in the file. You now follow {}. Press Ctrl+Shift+L \
+             to list them.",
             found.len(),
             app.channels.len()
         ),
@@ -1461,7 +1917,7 @@ fn backup_channels(hwnd: HWND, app: &mut App) {
     if app.channels.is_empty() {
         say(
             hwnd,
-            "You follow no channels yet, so there is nothing to save.",
+            "You are not following any channels yet, so there is nothing to back up.",
         );
         return;
     }
@@ -1470,15 +1926,15 @@ fn backup_channels(hwnd: HWND, app: &mut App) {
         "Save a backup of your channels - VidFetch",
         "VidFetch channels.json",
     ) else {
-        say(hwnd, "Nothing saved.");
+        say(hwnd, "Backup cancelled.");
         return;
     };
     match std::fs::write(&path, crate::import::backup(&app.channels)) {
         Ok(()) => say(
             hwnd,
             &format!(
-                "Saved {} channels. Import channels, in the File menu, reads the file back; so \
-                 do NewPipe and FreeTube.",
+                "Saved {} channels. To restore them, choose Import channels from a file in the \
+                 File menu. NewPipe and FreeTube can also read this file.",
                 app.channels.len()
             ),
         ),
@@ -1492,23 +1948,23 @@ fn fetch_deno(hwnd: HWND, app: &mut App) {
     if app.job.is_some() {
         say(
             hwnd,
-            "Already downloading. Fetch Deno once this download has finished.",
+            "A download is in progress. Please try again once it has finished.",
         );
         return;
     }
     let question = if ytdlp::has_deno() {
-        "Deno is already here. Fetch its latest version?"
+        "Deno is already installed. Download the latest version?"
     } else {
-        "Deno is a free program, about 100 megabytes once on your computer, which yt-dlp uses to answer YouTube's \
-         JavaScript. VidFetch works without it today, but YouTube may come to need it. Fetch it \
-         from its own page on GitHub?"
+        "Deno is a free program that helps yt-dlp to download from YouTube. VidFetch currently \
+         works without it, but YouTube may require it in future. It takes up about 100 megabytes. \
+         Download it from its official GitHub page?"
     };
-    if !message::ask(hwnd, question, "&Fetch", "&Cancel", true) {
-        say(hwnd, "Deno was not fetched.");
+    if !message::ask(hwnd, question, "&Download", "&Cancel", true) {
+        say(hwnd, "Deno was not installed.");
         focus(hwnd, IDC_LIST);
         return;
     }
-    app.job = Some(job::fetch_deno(hwnd));
+    app.job = Some(job::fetch_deno(app.main.unwrap_or(hwnd)));
     app.quiet = false;
     focus(hwnd, IDC_LIST);
 }
@@ -1550,55 +2006,66 @@ fn newer_found(
             say(
                 hwnd,
                 &format!(
-                    "VidFetch {} is available. Check for a newer version, in the Help menu, \
-                     installs it.",
+                    "VidFetch {} is available. To install it, choose Check for a newer version in \
+                     the Help menu.",
                     r.tag
                 ),
             );
             return;
         }
         Ok(None) if asked => {
-            say(hwnd, "This is the latest version of VidFetch.");
+            say(hwnd, "You have the latest version of VidFetch.");
             return;
         }
         Err(_) if asked => {
             say(
                 hwnd,
-                "GitHub could not be reached to look for a newer version.",
+                "VidFetch could not check for a newer version, because GitHub could not be \
+                 reached.",
             );
             return;
         }
         _ => return,
     };
     let tag = release.tag.clone();
+    let front = front(hwnd, app);
     if app.job.is_some() || !app.queue.is_empty() {
         say(
             hwnd,
             &format!(
-                "VidFetch {tag} is available. It can be installed once the downloads have \
-                 finished: then choose Check for a newer version again."
+                "VidFetch {tag} is available. To install it, wait for your downloads to finish, \
+                 then choose Check for a newer version again."
+            ),
+        );
+        return;
+    }
+    if !in_front(front) {
+        say(
+            hwnd,
+            &format!(
+                "VidFetch {tag} is available. To install it, close the open window, then choose \
+                 Check for a newer version again."
             ),
         );
         return;
     }
     let yes = message::ask(
-        hwnd,
+        front,
         &format!(
-            "VidFetch {tag} is available; you have {}. Install it now? It takes a few seconds, \
-             then VidFetch starts again by itself. Your settings, channels and downloads stay as \
-             they are. What is new is on its page, which Help, Check for a newer version opens \
-             if the installing fails.",
+            "VidFetch {tag} is available. You have version {}. Install it now? This takes a few \
+             seconds, and VidFetch will then restart. Your settings, channels and downloads will \
+             not be affected.",
             env!("CARGO_PKG_VERSION")
         ),
         "&Install now",
         "&Not now",
         true,
     );
-    focus(hwnd, IDC_LIST);
+    focus(front, IDC_LIST);
     if !yes {
         return;
     }
-    say(hwnd, &format!("Fetching VidFetch {tag}. Please wait."));
+    say(hwnd, &format!("Downloading VidFetch {tag}. Please wait."));
     let to = hwnd.0 as isize;
     std::thread::spawn(move || {
         let done = crate::newer::install(&release, &AtomicBool::new(false));
@@ -1633,20 +2100,21 @@ fn installed(hwnd: HWND, app: &mut App, tag: &str, done: Result<Option<PathBuf>,
         }
         Err(why) => why,
     };
+    let front = front(hwnd, app);
     if message::ask(
-        hwnd,
+        front,
         &format!(
-            "VidFetch {tag} could not be installed: {why}. This version goes on working. Open the \
-             new version's page in the browser, to download it yourself?"
+            "VidFetch {tag} could not be installed: {why}. You can continue to use this version. \
+             Open the download page in your browser, to install the new version yourself?"
         ),
         "&Open the page",
         "&Not now",
         true,
     ) && !downloads::browse(RELEASES)
     {
-        say(hwnd, "Windows could not open the browser.");
+        say(hwnd, "Your browser could not be opened.");
     }
-    focus(hwnd, IDC_LIST);
+    focus(front, IDC_LIST);
 }
 
 /// A file to read, chosen in Windows' own window.
@@ -1709,8 +2177,8 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
                 && ytdlp::list_id(&url).is_some_and(|l| !ytdlp::is_mix(&l))
                 && message::ask(
                     hwnd,
-                    "This video is part of a playlist. Download the whole playlist, into a folder \
-                     of its own, or just this video?",
+                    "This video is part of a playlist. Download the whole playlist into a \
+                     separate folder, or just this video?",
                     "The &whole playlist",
                     "Just this &video",
                     false,
@@ -1719,9 +2187,9 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
                 say(
                     hwnd,
                     if busy {
-                        "Nothing added to the queue."
+                        "Cancelled. Nothing was added to the queue."
                     } else {
-                        "Nothing downloaded."
+                        "Download cancelled."
                     },
                 );
                 if !busy {
@@ -1730,15 +2198,15 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
                 return;
             }
             let folder = app.cfg.output_folder().join(category);
-            submit(hwnd, app, url, whole, None, folder);
+            submit_from(hwnd, app, url, whole, folder);
         }
         None => {
             say(
                 hwnd,
                 if busy {
-                    "Nothing added to the queue."
+                    "Cancelled. Nothing was added to the queue."
                 } else {
-                    "Nothing downloaded."
+                    "Download cancelled."
                 },
             );
             if !busy {
@@ -1746,6 +2214,21 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
             }
         }
     }
+}
+
+/// Downloads `url` as asked in `hwnd`, which may be the YouTube window: the
+/// main window has the downloads, and what it says is said here.
+fn submit_from(hwnd: HWND, app: &mut App, url: String, whole: bool, folder: PathBuf) {
+    let main = app.main.unwrap_or(hwnd);
+    if main == hwnd {
+        submit(hwnd, app, url, whole, None, folder, None);
+        return;
+    }
+    HUSH.with(|h| h.set(true));
+    submit(main, app, url, whole, None, folder, None);
+    HUSH.with(|h| h.set(false));
+    say(hwnd, &get_text(main, IDC_STATUS));
+    focus(hwnd, IDC_LIST);
 }
 
 /// This address is already saved at this format and quality, so a second copy
@@ -1766,22 +2249,26 @@ fn download_again(hwnd: HWND, app: &mut App, url: &str) -> bool {
         .to_string_lossy()
         .into_owned();
     let again = message::ask(
-        hwnd,
-        &format!("Already downloaded as {name}, at this quality. Download it again?"),
+        front(hwnd, app),
+        &format!(
+            "You have already downloaded this at the same quality, as {name}. Download it \
+            again?"
+        ),
         "&Download again",
         "&Cancel",
         false,
     );
     if !again && app.inside.is_none() {
         app.select = Some(file);
-        refresh(hwnd, app);
+        refresh(app.main.unwrap_or(hwnd), app);
     }
     again
 }
 
 /// Downloads `url`, now or when its turn comes, as the options stand, into
 /// `folder`, a category's; `whole` takes the whole playlist a video is in,
-/// and `into` is the playlist's folder when it is being updated.
+/// `into` is the playlist's folder when it is being updated, and `title` its
+/// title if known.
 fn submit(
     hwnd: HWND,
     app: &mut App,
@@ -1789,6 +2276,7 @@ fn submit(
     whole: bool,
     into: Option<PathBuf>,
     folder: PathBuf,
+    title: Option<String>,
 ) {
     let settings = job::Settings {
         url,
@@ -1798,24 +2286,18 @@ fn submit(
         number: app.cfg.number,
         captions: app.cfg.captions,
         whole_list: whole,
-        fetch_ytdlp: false,
     };
-    let q = Queued::new(settings, into);
+    let mut q = Queued::new(settings, into);
+    q.title = title.filter(|t| !t.is_empty());
     queue::fetch_title(hwnd, &q);
     if app.job.is_none() {
         begin(hwnd, app, q, false);
         return;
     }
     if app.current.as_ref().is_some_and(|c| c.same_as(&q)) {
-        say(
-            hwnd,
-            "That is the download running now, so it was not added again.",
-        );
+        say(hwnd, "This is already being downloaded.");
     } else if app.queue.iter().any(|w| w.same_as(&q)) {
-        say(
-            hwnd,
-            "That is already in the queue, so it was not added again.",
-        );
+        say(hwnd, "This is already in the queue.");
     } else {
         app.queue.push_back(q);
         let place = app.queue.len();
@@ -1823,37 +2305,14 @@ fn submit(
         save_queue(app);
         say(
             hwnd,
-            &format!(
-                "Added to the queue, number {place}. It starts when its turn comes; Ctrl+Q shows \
-                 the queue."
-            ),
+            &format!("Added to the queue at number {place}. Press Ctrl+Q to view the queue."),
         );
     }
 }
 
 /// Starts a download. `quiet`: it came from the queue, so nothing is said and
-/// focus stays where it is. False if it could not start.
-fn begin(hwnd: HWND, app: &mut App, mut q: Queued, quiet: bool) -> bool {
-    if ytdlp::find().is_none() {
-        q.settings.fetch_ytdlp = message::ask(
-            hwnd,
-            "VidFetch downloads videos with yt-dlp, a free program that is not on this computer \
-             yet. Download it now from its official page on GitHub? It is about 24 MB, is checked \
-             against its published checksum, and is kept in VidFetch's own folder.",
-            "&Download",
-            "&Not now",
-            true,
-        );
-        if !q.settings.fetch_ytdlp {
-            // Everything waiting needs it too.
-            app.queue.clear();
-            refill_queue(app);
-            save_queue(app);
-            say(hwnd, "Not started: downloading needs yt-dlp.");
-            focus(hwnd, IDC_LIST);
-            return false;
-        }
-    }
+/// focus stays where it is.
+fn begin(hwnd: HWND, app: &mut App, q: Queued, quiet: bool) {
     // The job takes its own copy; the queue's window and the checks above
     // want this one kept.
     app.job = Some(job::start(hwnd, q.settings()));
@@ -1864,20 +2323,19 @@ fn begin(hwnd: HWND, app: &mut App, mut q: Queued, quiet: bool) -> bool {
     save_queue(app);
     if quiet {
         set_text(hwnd, IDC_STATUS, "Starting the next download in the queue.");
-    } else if app.browse.is_some() {
-        // Said by the YouTube window, which stays in front.
+    } else if app.browse.is_some() || listen::window().is_some() {
+        // Said by the window in front, which stays there.
         say(
             hwnd,
-            "Started downloading. It carries on when you close this window; Escape in the main \
-             window stops it.",
+            "Download started. It will continue if you close this window. To stop it, press \
+             Escape in the main window.",
         );
     } else {
-        say(hwnd, "Started. Press Escape to stop.");
+        say(hwnd, "Download started. Press Escape to stop it.");
         if in_front(hwnd) {
             focus(hwnd, IDC_STATUS);
         }
     }
-    true
 }
 
 /// A job has ended, or a window in front has closed: start what is waiting,
@@ -1887,11 +2345,6 @@ fn settle(hwnd: HWND, app: &mut App) {
         return;
     }
     if !app.queue.is_empty() {
-        // Asking for yt-dlp needs the window; everything else carries on
-        // behind whatever is in front.
-        if ytdlp::find().is_none() && !in_front(hwnd) {
-            return;
-        }
         if let Some(q) = app.queue.pop_front() {
             begin(hwnd, app, q, true);
         }
@@ -1904,6 +2357,14 @@ fn settle(hwnd: HWND, app: &mut App) {
     if !problems.is_empty() {
         message::problem(hwnd, &problems.join("\n\n"));
     }
+    if std::mem::take(&mut app.offer_own) && !std::mem::replace(&mut app.offered_own, true) {
+        offer_own(
+            hwnd,
+            app,
+            "This download used your own installation of yt-dlp, which VidFetch does not update. \
+             An outdated yt-dlp is the most common cause.",
+        );
+    }
     let reports = std::mem::take(&mut app.reports);
     if !reports.is_empty() {
         message::report(hwnd, &reports.join("\n\n"));
@@ -1911,6 +2372,122 @@ fn settle(hwnd: HWND, app: &mut App) {
     if std::mem::take(&mut app.ending) {
         focus(hwnd, IDC_LIST);
     }
+}
+
+/// Offers VidFetch's own yt-dlp in place of the one installed, after `why`,
+/// and fetches it if the user agrees. The one installed is left alone.
+fn offer_own(hwnd: HWND, app: &mut App, why: &str) {
+    let owner = front(hwnd, app);
+    if message::ask(
+        owner,
+        &format!(
+            "{why} VidFetch can download its own copy instead, about 24 megabytes, and keep it up \
+             to date. Your own installation will not be changed."
+        ),
+        "&Use VidFetch's own copy",
+        "&Not now",
+        true,
+    ) {
+        use_own(hwnd, app);
+    }
+    focus(owner, IDC_LIST);
+}
+
+/// As VidFetch starts: with no yt-dlp on this computer it is fetched, in the
+/// background; with one installed that VidFetch does not look after, a copy
+/// of its own is offered, once (milestone 13 test, 7.5).
+fn set_up(hwnd: HWND, app: &mut App) {
+    if ytdlp::find().is_none() {
+        if app.job.is_none() {
+            app.job = Some(job::fetch_first(hwnd));
+            app.quiet = true;
+        }
+        return;
+    }
+    if ytdlp::own().is_some()
+        || app.cfg.installed_ytdlp
+        || app.cfg.offered_own
+        || !in_front(front(hwnd, app))
+    {
+        return;
+    }
+    app.cfg.offered_own = true;
+    app.cfg.save();
+    offer_own(
+        hwnd,
+        app,
+        "VidFetch uses yt-dlp for downloading, and you already have it installed. You would need \
+         to keep it up to date yourself, as an outdated yt-dlp is the most common reason for a \
+         download to fail.",
+    );
+}
+
+/// From now on VidFetch's own yt-dlp is used, fetched if it is not here.
+fn use_own(hwnd: HWND, app: &mut App) {
+    app.cfg.installed_ytdlp = false;
+    app.cfg.save();
+    ytdlp::prefer_installed(false);
+    if ytdlp::own().is_some() {
+        say(
+            hwnd,
+            "VidFetch now uses its own copy of yt-dlp, and will keep it up to date. Your own \
+             installation has not been changed.",
+        );
+    } else if app.job.is_none() {
+        app.job = Some(job::fetch_own(app.main.unwrap_or(hwnd)));
+        app.quiet = false;
+    } else {
+        say(
+            hwnd,
+            "A download is in progress. Once it has finished, choose Get or update yt-dlp in the \
+             File menu again.",
+        );
+    }
+}
+
+/// The yt-dlp installed would not update itself: says why, and what can be
+/// done instead (log entry 20, point 2).
+fn refused(hwnd: HWND, app: &mut App, refusal: &ytdlp::Refusal) {
+    let owner = front(hwnd, app);
+    let how = match refusal.command {
+        Some(_) => "was installed with pip, so only pip can update it.".to_string(),
+        None => format!("cannot update itself. It reported: {}.", refusal.why),
+    };
+    let why = format!("The yt-dlp on this computer {how}");
+    if !in_front(owner) {
+        say(
+            hwnd,
+            &format!("{why} For your options, choose Get or update yt-dlp again."),
+        );
+        return;
+    }
+    let Some(command) = refusal.command else {
+        offer_own(hwnd, app, &why);
+        return;
+    };
+    match message::ask_three(
+        owner,
+        &format!(
+            "{why} VidFetch can download its own copy instead, about 24 megabytes, and keep it up \
+             to date. Your own installation will not be changed.\n\nAlternatively, you can copy \
+             the update command and run it in a terminal:\n\n{command}"
+        ),
+        "&Use VidFetch's own copy",
+        "&Copy the update command",
+        "C&ancel",
+    ) {
+        message::Answer::Yes => use_own(hwnd, app),
+        message::Answer::Other => {
+            let said = if downloads::copy(owner, command) {
+                "Copied. Paste it into a terminal, such as PowerShell, and press Enter."
+            } else {
+                "The clipboard is in use by another program. Please try again."
+            };
+            say(owner, said);
+        }
+        message::Answer::No => say(owner, "yt-dlp was not changed."),
+    }
+    focus(owner, IDC_LIST);
 }
 
 /// The job running now has ended; `focus_after`: focus goes to the list once
@@ -1935,14 +2512,14 @@ fn stop(hwnd: HWND) {
             let said = match app.queue.len() {
                 0 => "Stopping.".to_string(),
                 n => format!(
-                    "Stopping this download. {} in the queue will carry on; Ctrl+Q shows the \
-                     queue.",
+                    "Stopping this download. {} in the queue will continue. Press Ctrl+Q to view \
+                     the queue.",
                     count(n)
                 ),
             };
             say(hwnd, &said);
         }
-        None => say(hwnd, "Nothing is downloading, so there is nothing to stop."),
+        None => say(hwnd, "There is no download to stop."),
     }
 }
 
@@ -1965,7 +2542,7 @@ fn job_event(hwnd: HWND, app: &mut App, event: Event) {
             if app.browse.is_some() {
                 said = said.replace(
                     " Press Enter to play it.",
-                    " It is in your downloads, in the main window.",
+                    " You will find it in your downloads, in the main window.",
                 );
             }
             app.select = Some(path);
@@ -1976,16 +2553,17 @@ fn job_event(hwnd: HWND, app: &mut App, event: Event) {
         }
         Event::Failed(why) => {
             refresh(hwnd, app);
+            app.offer_own |= why.contains("may need updating") && ytdlp::uses_installed();
             app.problems.push(why);
             if app.queue.is_empty() && in_front(hwnd) {
                 // The problem's own window says it at once.
-                set_text(hwnd, IDC_STATUS, "Stopped by a problem.");
+                set_text(hwnd, IDC_STATUS, "Stopped because of a problem.");
             } else {
                 say(
                     hwnd,
                     &format!(
-                        "A download stopped with a problem; VidFetch says what it was once the \
-                         queue is done.{}",
+                        "A download failed. VidFetch will give the details once the queue has \
+                         finished.{}",
                         more_waiting(app)
                     ),
                 );
@@ -1995,6 +2573,11 @@ fn job_event(hwnd: HWND, app: &mut App, event: Event) {
         Event::Said(text) => {
             say(hwnd, &format!("{text}{}", more_waiting(app)));
             ended(hwnd, app, false);
+            online::refresh_home(app);
+        }
+        Event::Refused(refusal) => {
+            ended(hwnd, app, false);
+            refused(hwnd, app, &refusal);
         }
         Event::Stopped(text) => {
             refresh(hwnd, app);
@@ -2046,24 +2629,16 @@ fn refill_queue(app: &App) {
             return;
         };
         let shown = SendMessageW(lb, LB_GETCOUNT, None, None).0.max(0) as usize;
-        let item = |i: usize| {
-            let n = SendMessageW(lb, LB_GETTEXTLEN, Some(WPARAM(i)), None)
-                .0
-                .max(0) as usize;
-            let mut buf = vec![0u16; n + 1];
-            SendMessageW(
-                lb,
-                LB_GETTEXT,
-                Some(WPARAM(i)),
-                Some(LPARAM(buf.as_mut_ptr() as isize)),
-            );
-            String::from_utf16_lossy(&buf[..n])
-        };
+
         let labels: Vec<String> = app.queue.iter().map(Queued::label).collect();
         let at = downloads::chosen(lb).unwrap_or(0);
         if shown == labels.len() {
             // A title come in: that item alone changes.
-            for (i, l) in labels.iter().enumerate().filter(|(i, l)| item(*i) != **l) {
+            let rows = choose::rows(lb);
+            for (i, l) in labels.iter().enumerate() {
+                if choose::text(lb, i) == *l {
+                    continue;
+                }
                 let t = wide(l);
                 SendMessageW(lb, LB_DELETESTRING, Some(WPARAM(i)), None);
                 SendMessageW(
@@ -2072,10 +2647,11 @@ fn refill_queue(app: &App) {
                     Some(WPARAM(i)),
                     Some(LPARAM(t.as_ptr() as isize)),
                 );
-                if i == at {
-                    SendMessageW(lb, LB_SETCURSEL, Some(WPARAM(i)), None);
+                if rows.contains(&i) {
+                    choose::too(lb, i);
                 }
             }
+            choose::focus_on(lb, at);
             return;
         }
         SendMessageW(lb, LB_RESETCONTENT, None, None);
@@ -2084,25 +2660,28 @@ fn refill_queue(app: &App) {
             SendMessageW(lb, LB_ADDSTRING, None, Some(LPARAM(t.as_ptr() as isize)));
         }
         if !app.queue.is_empty() {
-            let at = at.min(app.queue.len() - 1);
-            SendMessageW(lb, LB_SETCURSEL, Some(WPARAM(at)), None);
+            choose::only(lb, at.min(app.queue.len() - 1));
         }
     }
 }
 
-/// Takes the chosen item out of the queue; says what happened, from the window
+/// Takes what is chosen out of the queue; says what happened, from the window
 /// in front.
 fn remove_queued(w: HWND, app: &mut App) {
     let chosen = unsafe { GetDlgItem(Some(w), IDC_Q_LIST) }
-        .ok()
-        .and_then(downloads::chosen);
-    let said = match chosen.and_then(|i| app.queue.remove(i)) {
-        Some(q) => format!(
-            "Removed: {}. {} waiting.",
-            q.label(),
-            count(app.queue.len())
-        ),
-        None => "Nothing is waiting, so there is nothing to remove.".to_string(),
+        .map(choose::rows)
+        .unwrap_or_default();
+    // From the end, so those before keep their places.
+    let removed: Vec<Queued> = chosen
+        .into_iter()
+        .rev()
+        .filter_map(|i| app.queue.remove(i))
+        .collect();
+    let left = count(app.queue.len());
+    let said = match removed.as_slice() {
+        [] => "The queue is empty.".to_string(),
+        [q] => format!("Removed {}. {left} left in the queue.", q.label()),
+        all => format!("Removed {}. {left} left in the queue.", count(all.len())),
     };
     refill_queue(app);
     save_queue(app);
@@ -2123,14 +2702,49 @@ unsafe extern "system" fn queue_proc(
     match message {
         WM_INITDIALOG => {
             app.queue_window = Some(w);
+            if let Ok(lb) = GetDlgItem(Some(w), IDC_Q_LIST) {
+                choose::watch(lb, 0);
+            }
             refill_queue(app);
             let said = match app.queue.len() {
-                0 => "Nothing is waiting.".to_string(),
-                n => format!("{} waiting.", count(n)),
+                0 => "The queue is empty.".to_string(),
+                n => format!("{} in the queue.", count(n)),
             };
             focus(w, IDC_Q_LIST);
             crate::announce::say(w, &said);
             0
+        }
+        WM_CONTEXTMENU => {
+            let lb = GetDlgItem(Some(w), IDC_Q_LIST).unwrap_or_default();
+            if wparam.0 != lb.0 as usize {
+                return 0;
+            }
+            let mouse = at_mouse(lparam);
+            if let Some((x, y)) = mouse {
+                choose::under(lb, x, y);
+            }
+            if app.queue.is_empty() {
+                crate::announce::say(w, "The queue is empty.");
+                return 1;
+            }
+            let remove = if choose::several(lb) {
+                "&Remove selected\tDelete"
+            } else {
+                "&Remove\tDelete"
+            };
+            let items = [
+                (IDC_Q_REMOVE, remove),
+                (IDC_Q_ALL, "&Empty the queue..."),
+                CHOOSE_ALL,
+            ];
+            match downloads::context_menu(w, lb, mouse, &items) {
+                Some(IDM_CHOOSE_ALL) => choose::all(lb),
+                Some(id) => {
+                    let _ = PostMessageW(Some(w), WM_COMMAND, WPARAM(id as usize), LPARAM(0));
+                }
+                None => {}
+            }
+            1
         }
         WM_VKEYTOITEM => {
             if (wparam.0 & 0xFFFF) as u16 != VK_DELETE.0 {
@@ -2166,19 +2780,19 @@ unsafe extern "system" fn queue_proc(
 fn empty_queue(main: HWND, owner: HWND) -> String {
     let n = unsafe { app(main) }.map_or(0, |a| a.queue.len());
     if n == 0 {
-        return "Nothing is waiting in the queue, so there is nothing to remove.".into();
+        return "The queue is already empty.".into();
     }
     if !message::ask(
         owner,
         &format!(
-            "Remove all {} waiting from the queue? The one running now carries on.",
+            "Remove all {} from the queue? The current download will continue.",
             count(n)
         ),
-        "&Remove them",
-        "&Keep them",
+        "&Remove all",
+        "&Keep",
         false,
     ) {
-        return "The queue was kept as it was.".into();
+        return "The queue was not changed.".into();
     }
     // Taken again from the app: downloads moved on behind the question.
     if let Some(app) = unsafe { app(main) } {
@@ -2197,20 +2811,53 @@ fn submenu(menu: HMENU, pos: i32) -> HMENU {
 /// shares (milestone 9 test, 3).
 fn is_option(id: i32) -> bool {
     let in_list = |first: i32, len: usize| (first..first + len as i32).contains(&id);
-    [
-        IDM_NUMBER,
-        IDM_CAPTIONS,
-        IDM_PLAY_NEXT,
-        IDM_CUT_SILENCE,
-        IDM_OFFER_COPIED,
-        IDM_PLAY_COPIED,
-        IDM_PLAY_HOTKEY,
-        IDM_START_HOME,
-    ]
-    .contains(&id)
+    id == IDM_PLAY_NEXT
         || in_list(IDM_FORMAT, FORMATS.len())
         || in_list(IDM_QUALITY, QUALITIES.len())
         || in_list(IDM_SPEED, SPEEDS.len())
+}
+
+/// Whether `id` is one of the File and Help menus', which the YouTube window
+/// has too: done from there as from the main window (log entry 20, point 3).
+fn is_shared(id: i32) -> bool {
+    [
+        IDM_ADD,
+        IDM_FOLDER,
+        IDM_EXPLORER,
+        IDM_UPDATE_YTDLP,
+        IDM_DENO,
+        IDM_IMPORT,
+        IDM_BACKUP,
+        IDM_EXIT,
+        IDM_OPTIONS,
+        IDM_NEWER,
+        IDM_REPORT,
+        IDM_ABOUT,
+    ]
+    .contains(&id)
+        || playing(id).is_some()
+}
+
+/// What an item of the Playing menu asks.
+fn playing(id: i32) -> Option<listen::Do> {
+    usize::try_from(id - IDM_P_WINDOW)
+        .ok()
+        .and_then(|i| PLAYING.get(i))
+        .copied()
+}
+
+/// Greys out the Playing menu when nothing plays.
+fn fill_playing(menu: HMENU) {
+    let state = if listen::is_open() {
+        MF_ENABLED
+    } else {
+        MF_GRAYED
+    };
+    for i in 0..PLAYING.len() as i32 {
+        unsafe {
+            let _ = EnableMenuItem(menu, (IDM_P_WINDOW + i) as u32, MF_BYCOMMAND | state);
+        }
+    }
 }
 
 /// The Options menu as `menu`, part of it, opens: `options` is the Options
@@ -2236,13 +2883,7 @@ fn fill_options(options: HMENU, cfg: &Config, menu: HMENU) {
             (MF_BYCOMMAND | if on { MF_CHECKED } else { MF_UNCHECKED }).0,
         );
     };
-    tick(IDM_NUMBER, cfg.number);
-    tick(IDM_CAPTIONS, cfg.captions);
     tick(IDM_PLAY_NEXT, cfg.play_next);
-    tick(IDM_CUT_SILENCE, cfg.cut_silence);
-    tick(IDM_OFFER_COPIED, cfg.offer_copied);
-    tick(IDM_PLAY_COPIED, cfg.play_copied);
-    tick(IDM_START_HOME, cfg.start_home);
 }
 
 /// A menu is about to open: tick what is chosen, fill the lists of choices,
@@ -2251,8 +2892,10 @@ fn fill_options(options: HMENU, cfg: &Config, menu: HMENU) {
 fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
     let bar = unsafe { GetMenu(hwnd) };
     fill_options(submenu(bar, OPTIONS_MENU), &app.cfg, menu);
+    fill_playing(menu);
     let cfg = &app.cfg;
     let e = downloads::chosen(list(hwnd)).and_then(|i| app.entries.get(i));
+    let several = choose::several(list(hwnd));
     let file = e.is_some_and(|e| e.is_file());
     let playlist = e.is_some_and(|e| e.is_playlist());
     let video = file && e.is_some_and(online::knows_video);
@@ -2282,12 +2925,13 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
         enable(id, there);
     }
     enable(IDM_DELETE, e.is_some());
-    enable(IDM_MOVE, there && app.inside.is_none());
+    enable(IDM_CHOOSE_ALL, e.is_some());
+    enable(IDM_MOVE, (there || several) && app.inside.is_none());
     enable(IDM_DENO, app.job.is_none());
     enable(IDM_BACKUP, !app.channels.is_empty());
     enable(IDM_FOLLOW, video);
     enable(IDM_UNFOLLOW, video && !app.channels.is_empty());
-    enable(IDM_COPY, video || playlist);
+    enable(IDM_COPY, video || playlist || several);
     enable(IDM_BROWSER, video || playlist);
     enable(IDM_CHANNELS, !app.channels.is_empty());
     enable(IDM_NEW_VIDEOS, !app.channels.is_empty());
@@ -2297,7 +2941,7 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
 }
 
 /// A speed as the Options menu says it: "Normal", "1.25 times as fast".
-fn speed_item(x: f64) -> String {
+pub fn speed_item(x: f64) -> String {
     let words = listen::speed_words(x);
     let mut c = words.chars();
     c.next()
@@ -2353,6 +2997,9 @@ fn shortcut(key: u16) -> Option<i32> {
             _ => None,
         };
     }
+    if key == VK_OEM_COMMA.0 {
+        return Some(IDM_OPTIONS);
+    }
     match key as u8 {
         b'N' => Some(IDM_ADD),
         b'U' => Some(IDM_UPDATE),
@@ -2360,6 +3007,7 @@ fn shortcut(key: u16) -> Option<i32> {
         b'F' => Some(IDM_SEARCH),
         b'L' => Some(IDM_NEW_VIDEOS),
         b'D' => Some(IDM_DOWNLOAD),
+        b'O' => Some(IDM_BROWSER),
         b'I' => Some(IDM_DESCRIBE),
         b'H' => Some(IDM_HISTORY),
         b'R' => Some(IDM_RELATED),
@@ -2374,25 +3022,25 @@ fn shortcut(key: u16) -> Option<i32> {
 /// and said out loud, as the menu closes without a word.
 fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
     let in_list = |first: i32, len: usize| (first..first + len as i32).contains(&id);
+    if on_several(hwnd, app, id) {
+        return true;
+    }
     if online::download_command(hwnd, app, id) {
         return true;
     }
     if gone_command(hwnd, app, id) {
         return true;
     }
+    if let Some(what) = playing(id) {
+        if !listen::ask(what) {
+            listen::nothing(hwnd);
+        }
+        return true;
+    }
     let said = match id {
         IDM_HOME => {
             online::home(hwnd, app);
             return true;
-        }
-        IDM_START_HOME => {
-            app.cfg.start_home = !app.cfg.start_home;
-            if app.cfg.start_home {
-                "VidFetch now opens on YouTube home.".to_string()
-            } else {
-                "VidFetch now opens on your downloads. Ctrl+Y or Backspace goes to YouTube home."
-                    .to_string()
-            }
         }
         IDM_IMPORT => {
             import_channels(hwnd, app);
@@ -2407,8 +3055,8 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             return true;
         }
         IDM_NEWER => {
-            say(hwnd, "Looking for a newer version.");
-            look_for_newer(hwnd, true);
+            say(hwnd, "Checking for a newer version.");
+            look_for_newer(app.main.unwrap_or(hwnd), true);
             return true;
         }
         IDM_MOVE => {
@@ -2426,8 +3074,9 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 say(
                     hwnd,
                     &format!(
-                        "Made the category {name}. Choose it in the Category box, Alt+C, \
-                         to show it and download into it; Ctrl+Shift+M moves a download into it."
+                        "Created the category {name}. To view it or download to it, select it in \
+                         the Category box, Alt+C. To move a download into it, press Ctrl+Shift+M \
+                         on the download."
                     ),
                 );
             }
@@ -2442,50 +3091,22 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             category::delete(hwnd, app);
             return true;
         }
-        IDM_CUT_SILENCE => {
-            app.cfg.cut_silence = !app.cfg.cut_silence;
-            if app.cfg.cut_silence {
-                "The Play window now cuts every silence down to a second.".to_string()
-            } else {
-                "The Play window now plays silences as they are.".to_string()
-            }
-        }
-        IDM_OFFER_COPIED => {
-            app.cfg.offer_copied = !app.cfg.offer_copied;
-            if app.cfg.offer_copied {
-                "When you copy a web address and come back to VidFetch, it now offers to \
-                 download it."
-                    .to_string()
-            } else {
-                "VidFetch no longer offers web addresses you copy.".to_string()
-            }
-        }
-        IDM_PLAY_COPIED => {
-            app.cfg.play_copied = !app.cfg.play_copied;
-            if app.cfg.play_copied {
-                "When you copy a YouTube video's link in any program, VidFetch now plays it at \
-                 once, in the Play window, in front."
-                    .to_string()
-            } else {
-                "Copying a YouTube link no longer plays it.".to_string()
-            }
-        }
-        IDM_PLAY_HOTKEY => {
-            choose_hotkey(hwnd, app);
-            return true;
-        }
         IDM_PLAY_NEXT => {
             app.cfg.play_next = !app.cfg.play_next;
+            listen::play_next(app.cfg.play_next);
             if app.cfg.play_next {
-                "Continuous play is on: at the end of one, the next in the list plays.".to_string()
+                "Continuous play is on. The next item in the list will play automatically."
+                    .to_string()
             } else {
-                "Continuous play is off: at the end of one, playing stops.".to_string()
+                "Continuous play is off. Playback will stop at the end of each item.".to_string()
             }
         }
         id if in_list(IDM_SPEED, SPEEDS.len()) => {
             app.cfg.speed = SPEEDS[(id - IDM_SPEED) as usize];
+            listen::options(app.cfg.speed, app.cfg.cut_silence);
             format!(
-                "Playing speed: {}. Shift with the Up and Down arrows changes it while playing.",
+                "Playing speed: {}. To change it while playing, press Shift with the Up or Down \
+                 arrow.",
                 listen::speed_words(app.cfg.speed)
             )
         }
@@ -2507,17 +3128,22 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             if app.job.is_some() {
                 say(
                     hwnd,
-                    "Already downloading. Update yt-dlp once this download has finished.",
+                    "A download is in progress. Please try again once it has finished.",
                 );
             } else {
-                app.job = Some(job::update_ytdlp(hwnd));
+                app.job = Some(job::update_ytdlp(app.main.unwrap_or(hwnd)));
                 app.quiet = false;
             }
             return true;
         }
         IDM_EXIT => {
             unsafe {
-                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+                let _ = PostMessageW(
+                    Some(app.main.unwrap_or(hwnd)),
+                    WM_CLOSE,
+                    WPARAM(0),
+                    LPARAM(0),
+                );
             }
             return true;
         }
@@ -2539,7 +3165,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 if e.is_playlist() {
                     open_playlist(hwnd, app, &e);
                 } else if let Some(at) = downloads::chosen(list(hwnd)) {
-                    play(hwnd, at);
+                    play(hwnd, app, at);
                 }
             }
             return true;
@@ -2580,21 +3206,21 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 match &e.kind {
                     Kind::Playlist { url, .. } if !url.is_empty() => {
                         let folder = e.path.parent().map(PathBuf::from).unwrap_or_default();
-                        submit(hwnd, app, url.clone(), true, Some(e.path.clone()), folder);
+                        let into = Some(e.path.clone());
+                        submit(hwnd, app, url.clone(), true, into, folder, None);
                     }
                     Kind::Playlist { .. } => say(
                         hwnd,
                         &format!(
-                            "VidFetch does not know where the playlist {} came from. Download \
-                             it again with Ctrl+N.",
+                            "The web address of the playlist {} is not known. Please download it \
+                             again with Ctrl+N.",
                             e.name
                         ),
                     ),
                     _ => say(
                         hwnd,
                         &format!(
-                            "{} is a single download, not a playlist, so there is nothing new to \
-                             fetch. Choose a playlist in the list to update it.",
+                            "{} is not a playlist. Please select the playlist you want to update.",
                             e.name
                         ),
                     ),
@@ -2624,24 +3250,8 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             return true;
         }
         IDM_DELETE => {
-            if let Some(e) = chosen(hwnd, app).filter(|e| !busy_with(hwnd, app, e)) {
-                let mut said = downloads::delete(hwnd, &e);
-                if !e.is_playlist() && !e.path.exists() {
-                    if let Some(record) = Config::past_path() {
-                        library::forget_file(&record, &e.path);
-                    }
-                }
-                refresh(hwnd, app);
-                if app.entries.is_empty() {
-                    said += if app.inside.is_some() {
-                        " No videos are left in this playlist's folder: Backspace goes back to all \
-                         downloads."
-                    } else {
-                        " The list is empty now: press Ctrl+N to download something."
-                    };
-                }
-                say(hwnd, &said);
-                focus(hwnd, IDC_LIST);
+            if let Some(e) = chosen(hwnd, app) {
+                delete(hwnd, app, vec![e]);
             }
             return true;
         }
@@ -2649,37 +3259,34 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             help(hwnd);
             return true;
         }
+        IDM_CHOOSE_ALL => {
+            focus(hwnd, IDC_LIST);
+            choose::all(list(hwnd));
+            return true;
+        }
+        IDM_OPTIONS => {
+            options(hwnd, app);
+            return true;
+        }
+        IDM_REPORT => {
+            crate::report::report(hwnd);
+            return true;
+        }
         IDM_ABOUT => {
             message::about(hwnd, &about());
             return true;
         }
-        IDM_NUMBER => {
-            app.cfg.number = !app.cfg.number;
-            if app.cfg.number {
-                "A playlist's files now start with their place in it, such as 03, so they sort \
-                 in the playlist's order."
-                    .to_string()
-            } else {
-                "A playlist's files are now named by their titles alone.".to_string()
-            }
-        }
-        IDM_CAPTIONS => {
-            app.cfg.captions = !app.cfg.captions;
-            if app.cfg.captions {
-                "Each download's captions are now saved beside it as an SRT file, when it has any."
-                    .to_string()
-            } else {
-                "Captions are no longer saved.".to_string()
-            }
-        }
         id if in_list(IDM_FORMAT, FORMATS.len()) => {
             app.cfg.format = FORMATS[(id - IDM_FORMAT) as usize].0;
-            format!("Downloads are now saved as: {}.", app.cfg.format_label())
+            format!(
+                "Downloads will now be saved as: {}.",
+                app.cfg.format_label()
+            )
         }
         id if in_list(IDM_QUALITY, QUALITIES.len()) => {
             app.cfg.lines = QUALITIES[(id - IDM_QUALITY) as usize].0;
             format!(
-                "Picture quality: {}. Sound only downloads are not affected.",
+                "Picture quality: {}. This does not affect sound only downloads.",
                 app.cfg.quality_label()
             )
         }
@@ -2692,51 +3299,53 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 
 fn choose_folder(hwnd: HWND, app: &mut App) {
     let current = app.cfg.output_folder();
-    if let Some(folder) = pick_folder(hwnd, Some(&current), "Choose the folder for downloads") {
-        let loose = library::list(&folder).len();
-        if loose > 0
-            && !message::ask(
-                hwnd,
-                &format!(
-                    "{} holds {} directly in it: sound or video files, or playlists. VidFetch \
-                     keeps downloads in category folders, so it would move them into a folder \
-                     called Uncategorised there. Move them, or keep the output folder as it was?",
-                    folder.display(),
-                    count(loose)
-                ),
-                "&Move them",
-                "&Keep the output folder as it was",
-                false,
-            )
-        {
-            say(hwnd, "The output folder was not changed.");
-            focus(hwnd, IDC_LIST);
-            return;
-        }
-        app.cfg.output_folder = Some(folder.clone());
-        app.cfg.category = None;
-        app.cfg.save();
-        let moved = category::tidy(app);
-        category::fill(hwnd, app);
-        app.online.clear();
-        app.inside = None;
-        name_list(hwnd, app);
-        refresh(hwnd, app);
-        let moved = if moved > 0 {
-            format!(" {} moved into Uncategorised.", count(moved))
-        } else {
-            String::new()
-        };
-        say(
-            hwnd,
-            &format!(
-                "Downloads will be saved in {}. The list now shows the {} there.{moved}",
-                folder.display(),
-                count(app.entries.len())
-            ),
-        );
+    if let Some(folder) = pick_folder(hwnd, Some(&current), "Select the folder for downloads") {
+        let said = use_folder(hwnd, app, folder);
+        say(hwnd, &said);
     }
     focus(hwnd, IDC_LIST);
+}
+
+/// Downloads go into `folder` from now on, and the list shows what is there,
+/// once the user has agreed to anything loose in it being moved; what to say.
+fn use_folder(hwnd: HWND, app: &mut App, folder: PathBuf) -> String {
+    let loose = library::list(&folder).len();
+    if loose > 0
+        && !message::ask(
+            hwnd,
+            &format!(
+                "{} already contains {}, such as sound files, video files or playlists. VidFetch \
+                 organises downloads in category folders, so it would move them to a subfolder \
+                 named Uncategorised. Move them, or keep your current output folder?",
+                folder.display(),
+                count(loose)
+            ),
+            "&Move them",
+            "&Keep current folder",
+            false,
+        )
+    {
+        return "The output folder was not changed.".into();
+    }
+    app.cfg.output_folder = Some(folder.clone());
+    app.cfg.category = None;
+    app.cfg.save();
+    let moved = category::tidy(app);
+    let main = app.main.unwrap_or(hwnd);
+    category::fill(main, app);
+    app.inside = None;
+    name_list(main, app);
+    refresh(main, app);
+    let moved = if moved > 0 {
+        format!(" {} moved to Uncategorised.", count(moved))
+    } else {
+        String::new()
+    };
+    format!(
+        "Downloads will now be saved in {}. The list shows the {} in that folder.{moved}",
+        folder.display(),
+        count(app.entries.len())
+    )
 }
 
 /// A folder picker. None when cancelled, which is not a problem to report.
@@ -2769,20 +3378,27 @@ pub fn pick_folder(owner: HWND, start: Option<&Path>, title: &str) -> Option<Pat
 
 fn about() -> String {
     format!(
-        "VidFetch, version {}.\n\nAn accessible interface for YouTube, which can also download \
-         from many other video sites, with a screen reader first. Free and open source, under the MIT licence.\n\n\
-         By Laurent Cadet de Fontenay, with assistance from Claude. Downloads by yt-dlp \
-         (Unlicense), fetched from its own page on GitHub; picture and sound put together by \
-         Windows' own Media Foundation.\n\nThe help (F1) has the details.",
-        env!("CARGO_PKG_VERSION")
+        "VidFetch, version {}.\n\nAn accessible interface for YouTube, designed for screen reader \
+         users, which can also download from many other video sites. Free and open source, under \
+         the MIT licence.\n\nDeveloped by Laurent Cadet de Fontenay, with assistance from Claude. \
+         Downloading is powered by yt-dlp (Unlicense), obtained from its official GitHub page. \
+         Picture and sound are combined by Windows Media Foundation.\n\n{}\n\nFor more details, \
+         press F1 for the guide.",
+        env!("CARGO_PKG_VERSION"),
+        ytdlp::in_use()
     )
 }
 
 /// Say it in the Status box and out loud, for things that happen without
 /// focus moving: a choice from a menu, a download starting or ending.
-fn say(hwnd: HWND, text: &str) {
+pub fn say(hwnd: HWND, text: &str) {
     set_text(hwnd, IDC_STATUS, text);
     if !HUSH.with(|h| h.get()) {
+        // What the main window says while the YouTube window is in front, such
+        // as yt-dlp being fetched, can be read again there too.
+        if let Some((_, b)) = OVER_MAIN.with(|o| o.get()).filter(|o| o.0 == hwnd) {
+            set_text(b, IDC_STATUS, text);
+        }
         crate::announce::say(hwnd, text);
     }
 }
@@ -2805,7 +3421,7 @@ fn help(hwnd: HWND) {
     let Some(path) = written else {
         message::problem(
             hwnd,
-            "The help page could not be written to the settings folder, so it cannot be opened.",
+            "The guide could not be opened, because it could not be saved to the settings folder.",
         );
         return;
     };
@@ -2826,8 +3442,8 @@ fn help(hwnd: HWND) {
         message::problem(
             hwnd,
             &format!(
-                "Windows could not open the help page in a browser. It is saved at {}; you can \
-                 open it from File Explorer.",
+                "The guide could not be opened in your browser. You can open it from File \
+                 Explorer, at {}.",
                 path.display()
             ),
         );
@@ -2900,8 +3516,21 @@ pub fn focus(hwnd: HWND, id: i32) {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+
+    pub fn unique_letters(items: &[(i32, &str)]) {
+        let mut letters: Vec<char> = items
+            .iter()
+            .filter(|i| i.0 != 0)
+            .map(|i| i.1.split_once('&').unwrap().1.chars().next().unwrap())
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        letters.sort_unstable();
+        let n = letters.len();
+        letters.dedup();
+        assert_eq!(letters.len(), n, "{items:?}");
+    }
 
     /// Menu titles and control labels both answer Alt+letter in the main
     /// window, so no letter may be used twice.
@@ -2939,7 +3568,7 @@ mod tests {
                 .filter(|l| l.starts_with("    POPUP"))
                 .filter_map(letter),
         );
-        assert_eq!(letters.len(), 18, "{letters:?}");
+        assert_eq!(letters.len(), 19, "{letters:?}");
         let mut sorted = letters.clone();
         sorted.sort();
         sorted.dedup();
@@ -2947,14 +3576,51 @@ mod tests {
         assert_eq!(sorted.len(), letters.len() - 2, "{letters:?}");
     }
 
+    /// The same in the YouTube window, and in the Play window.
+    #[test]
+    fn other_windows_alt_letters_are_unique() {
+        let rc = include_str!("../vidfetch.rc");
+        for (dialog, bar) in [
+            ("IDD_BROWSE DIALOGEX", Some("IDR_BROWSE MENU")),
+            ("IDD_PLAY DIALOGEX", None),
+            ("IDD_ASK_THREE DIALOGEX", None),
+            ("IDD_REPORT DIALOGEX", None),
+            ("IDD_OPTIONS DIALOGEX", None),
+        ] {
+            let mut letters: Vec<char> = Vec::new();
+            for start in std::iter::once(dialog).chain(bar) {
+                let b = &rc[rc.find(start).unwrap()..];
+                let b = &b[..b.find("\nEND").unwrap()];
+                for line in b.lines().filter(|l| {
+                    l.starts_with("    POPUP")
+                        || l.contains("LTEXT")
+                        || l.contains("PUSHBUTTON")
+                        || l.contains("CHECKBOX")
+                }) {
+                    let q = line.split('"').nth(1).unwrap();
+                    if let Some(at) = q.find('&') {
+                        letters.push(q[at + 1..].chars().next().unwrap().to_ascii_lowercase());
+                    }
+                }
+            }
+            let n = letters.len();
+            letters.sort_unstable();
+            letters.dedup();
+            assert_eq!(letters.len(), n, "{dialog}: {letters:?}");
+        }
+    }
+
     /// Within each menu, every item's letter is unique.
     #[test]
     fn menu_letters_are_unique_within_each_menu() {
         let rc = include_str!("../vidfetch.rc");
-        let bar = &rc[rc.find("IDR_MENU MENU").unwrap()..];
-        let bar = &bar[..bar.find("\nEND").unwrap()];
+        let bar = |start: &str| {
+            let bar = &rc[rc.find(start).unwrap()..];
+            bar[..bar.find("\nEND").unwrap()].to_string()
+        };
+        let bars = bar("IDR_MENU MENU") + &bar("IDR_BROWSE MENU");
         let mut menu: Vec<char> = Vec::new();
-        for line in bar.lines() {
+        for line in bars.lines() {
             if line.starts_with("    POPUP") {
                 menu.clear();
             } else if line.starts_with("        MENUITEM \"") || line.starts_with("        POPUP") {
@@ -2965,6 +3631,31 @@ mod tests {
                     menu.push(c);
                 }
             }
+        }
+    }
+
+    /// The same in the context menus, whatever is chosen.
+    #[test]
+    fn context_menu_letters_are_unique() {
+        let entry = |kind| library::Entry {
+            category: String::new(),
+            name: String::new(),
+            kind,
+            made: std::time::SystemTime::now(),
+            path: PathBuf::new(),
+        };
+        let mut menus = Vec::new();
+        for inside in [false, true] {
+            menus.extend([empty_menu(inside), several_menu(inside)]);
+            menus.push(menu_for(&entry(Kind::Sound), inside, true, true, true));
+        }
+        let list = Kind::Playlist {
+            videos: 1,
+            url: String::new(),
+        };
+        menus.push(menu_for(&entry(list), false, false, false, true));
+        for m in menus {
+            unique_letters(&m);
         }
     }
 
@@ -2984,6 +3675,22 @@ mod tests {
         assert!(items[FORMAT_MENU as usize].contains("&Download as"));
         assert!(items[QUALITY_MENU as usize].contains("Picture &quality"));
         assert!(items[SPEED_MENU as usize].contains("Playing &speed"));
+        let bar = &rc[rc.find("IDR_BROWSE MENU").unwrap()..];
+        let tops: Vec<&str> = bar.lines().filter(|l| l.starts_with("    POPUP")).collect();
+        assert!(tops[online::OPTIONS_MENU as usize].contains("&Options"));
+        // The Playing menu's numbers, in the order of what they ask.
+        for (i, name) in [
+            "WINDOW", "PAUSE", "STOP", "WHAT", "NEXT", "PREVIOUS", "QUIETER", "LOUDER",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let line = rc
+                .lines()
+                .find(|l| l.starts_with(&format!("#define IDM_P_{name} ")))
+                .unwrap();
+            assert!(line.ends_with(&(IDM_P_WINDOW + i as i32).to_string()));
+        }
     }
 
     #[test]
@@ -2992,5 +3699,27 @@ mod tests {
             file_url(Path::new(r"C:\Users\Ann Lee\VidFetch\help.html")),
             "file:///C:/Users/Ann%20Lee/VidFetch/help.html"
         );
+    }
+
+    #[test]
+    fn deleting_leaves_the_focus_where_the_first_was() {
+        let e = |n: &str| library::Entry {
+            path: PathBuf::from(n),
+            category: String::new(),
+            name: n.into(),
+            kind: library::Kind::Sound,
+            made: std::time::SystemTime::UNIX_EPOCH,
+        };
+        let all = ["a", "b", "c", "d"].map(e);
+        let to = |gone: &[&str]| {
+            let gone: Vec<PathBuf> = gone.iter().map(PathBuf::from).collect();
+            neighbour(&all, &gone.iter().collect::<Vec<_>>()).map(|e| e.path.clone())
+        };
+        let at = |n: &str| Some(PathBuf::from(n));
+        assert_eq!(to(&["a", "b"]), at("c"));
+        assert_eq!(to(&["b"]), at("c"));
+        assert_eq!(to(&["a", "c"]), at("b"));
+        assert_eq!(to(&["c", "d"]), at("b"));
+        assert_eq!(to(&["a", "b", "c", "d"]), None);
     }
 }

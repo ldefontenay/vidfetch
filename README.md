@@ -10,10 +10,10 @@ No installer, no FFmpeg, no runtime to install.
 ## Download
 
 **[Download vidfetch.exe][exe]** or **[vidfetch.zip][zip]** (the same, zipped, which Microsoft Edge
-objects to less). Windows 10 or 11, 64-bit. This is a beta.
+objects to less). Windows 10 or 11, 64-bit.
 
-Nothing to install: put it in a folder of its own and run it. It fetches
-[yt-dlp](https://github.com/yt-dlp/yt-dlp) itself the first time, after asking. **The
+Nothing to install: put it in a folder of its own and run it. It downloads
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) automatically the first time it starts. **The
 [VidFetch guide](https://ldefontenay.github.io/vidfetch/userguide/) walks you through it.**
 
 VidFetch is not signed with a code-signing certificate, so Windows SmartScreen may show "Windows
@@ -33,7 +33,8 @@ what you have the right to.
   Enter. The address is taken from the clipboard.
 - **Sound only (M4A or MP3) to begin with, or video (MP4)**, with the picture at 360 to 1080 lines.
 - **A built-in player**: Enter on a download plays its sound at once, carrying on where you stopped,
-  with volume, speed (voices keep their pitch), the next one, and a YouTube video's chapters.
+  with volume, speed (voices keep their pitch), the next one, and a YouTube video's chapters. F6 leaves
+  it playing while you do something else, and the keyboard's own play keys work from any program.
 - **Search YouTube, Ctrl+F**, and listen to what it finds before downloading it, in a window of its
   own.
 - **Follow channels** without an account: Ctrl+L lists what is new from them. A channel's playlists
@@ -43,6 +44,8 @@ what you have the right to.
   comments and transcripts to read with the arrow keys, a channel's search and older videos, and import
   of your subscriptions from Google Takeout, FreeTube or NewPipe.
 - **Read** a video's description, or its captions as text; **Recently played**, Ctrl+H.
+- **Choose several items** in any list, with the keys File Explorer uses, to play, download, move or
+  delete them together.
 - **A queue**: Ctrl+N while one download runs adds the next; Ctrl+Q shows what is waiting, by title.
   What has not finished is kept when VidFetch closes, and offered again when it starts.
 - **Captions**, as an option, saved beside each download as an SRT file.
@@ -54,7 +57,8 @@ what you have the right to.
   track number.
 
 Downloading is done by [yt-dlp](https://github.com/yt-dlp/yt-dlp), which VidFetch fetches from its
-official release the first time, checks against its published checksum, and keeps up to date. YouTube's
+official release the first time, checks against its published checksum, and keeps up to date. A yt-dlp you installed yourself can be used
+instead. YouTube's
 separate picture and sound are put together by Windows' own Media Foundation, copied as they are.
 
 Windows 10 or 11, 64-bit. F1 in the program opens the help.

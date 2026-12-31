@@ -48,12 +48,7 @@ pub fn description(owner: HWND, text: &str) {
 
 /// A download's captions as text, to read with the arrow keys.
 pub fn captions(owner: HWND, text: &str) {
-    show(
-        owner,
-        text,
-        MB_OK,
-        "&Captions, with the time each part starts:",
-    );
+    show(owner, text, MB_OK, "&Captions, with times:");
 }
 
 /// A video's comments, to read with the arrow keys.
@@ -63,22 +58,74 @@ pub fn comments(owner: HWND, text: &str) {
 
 /// What is said in a video, to read with the arrow keys.
 pub fn transcript(owner: HWND, text: &str) {
-    show(
-        owner,
-        text,
-        MB_OK,
-        "&Transcript, with the time each part starts:",
-    );
+    show(owner, text, MB_OK, "&Transcript, with times:");
 }
 
 /// How to write something, such as a hotkey, to read with the arrow keys.
 pub fn how_to(owner: HWND, text: &str) {
-    show(owner, text, MB_OK, "&How to write it:");
+    show(owner, text, MB_OK, "&How to write a hotkey:");
 }
 
 /// A finished job's report, to read with the arrow keys.
 pub fn report(owner: HWND, text: &str) {
     show(owner, text, MB_ICONINFORMATION, REPORT_HEADING);
+}
+
+const IDD_REPORT: u16 = 115;
+const IDC_REPORT_COPY: i32 = 1022;
+
+/// How to report a problem.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ReportBy {
+    Email,
+    Copy,
+    GitHub,
+}
+
+/// Help, Report a problem: `text` explains the ways. None: cancelled. Enter
+/// writes an email, which sends nothing by itself.
+pub fn report_how(owner: HWND, text: &str) -> Option<ReportBy> {
+    let body = wide(&text.replace("\r\n", "\n").replace('\n', "\r\n"));
+    unsafe {
+        let instance = GetModuleHandleW(None).ok()?;
+        match DialogBoxParamW(
+            Some(instance.into()),
+            PCWSTR(IDD_REPORT as usize as *const u16),
+            Some(owner),
+            Some(report_proc),
+            LPARAM(body.as_ptr() as isize),
+        ) as i32
+        {
+            i if i == IDOK.0 => Some(ReportBy::Email),
+            IDC_REPORT_COPY => Some(ReportBy::Copy),
+            IDC_ASK_OTHER => Some(ReportBy::GitHub),
+            _ => None,
+        }
+    }
+}
+
+unsafe extern "system" fn report_proc(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> isize {
+    match message {
+        WM_INITDIALOG => {
+            let _ = SetDlgItemTextW(hwnd, IDC_ASK_TEXT, PCWSTR(lparam.0 as *const u16));
+            focus_text_at_start(hwnd, IDC_ASK_TEXT);
+            0
+        }
+        WM_COMMAND => {
+            let id = (wparam.0 & 0xFFFF) as i32;
+            if [IDOK.0, IDCANCEL.0, IDC_REPORT_COPY, IDC_ASK_OTHER].contains(&id) {
+                let _ = EndDialog(hwnd, id as isize);
+                return 1;
+            }
+            0
+        }
+        _ => 0,
+    }
 }
 
 struct Shown {
@@ -147,9 +194,9 @@ unsafe fn copy_whole(edit: HWND) {
     let n = GetWindowTextW(edit, &mut buf).max(0) as usize;
     let text = String::from_utf16_lossy(&buf[..n]);
     let said = if crate::downloads::copy(edit, &text) {
-        "Copied all the text."
+        "All the text was copied."
     } else {
-        "Windows would not let VidFetch use the clipboard. Try again."
+        "The clipboard is in use by another program. Please try again."
     };
     crate::announce::say(edit, said);
 }
@@ -264,6 +311,9 @@ unsafe fn safe_answer_first(hwnd: HWND) {
 
 const IDD_ASK: u16 = 102;
 const IDC_ASK_TEXT: i32 = 1020;
+/// The same with a third answer, between the two.
+const IDD_ASK_THREE: u16 = 114;
+const IDC_ASK_OTHER: i32 = 1021;
 // DM_GETDEFID is WM_USER; sending that by mistake left yes as the default
 // (round 6, 1.1).
 const DM_SETDEFID: u32 = WM_USER + 1;
@@ -272,33 +322,61 @@ struct Asked {
     body: Vec<u16>,
     yes: Vec<u16>,
     no: Vec<u16>,
+    other: Option<Vec<u16>>,
     yes_is_default: bool,
+}
+
+/// What was answered to `ask_three`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Answer {
+    Yes,
+    Other,
+    No,
 }
 
 /// A question with two answers, labelled by what they do ("&Download",
 /// "&Not now"). True for `yes`. Enter gives the default answer, Escape `no`;
 /// make the default the answer that cannot lose anything.
 pub fn ask(owner: HWND, text: &str, yes: &str, no: &str, yes_is_default: bool) -> bool {
-    unsafe {
-        let _ = MessageBeep(MB_ICONQUESTION);
-    }
     let asked = Asked {
         body: wide(&text.replace("\r\n", "\n").replace('\n', "\r\n")),
         yes: wide(yes),
         no: wide(no),
+        other: None,
         yes_is_default,
     };
+    put(owner, IDD_ASK, &asked) == IDOK.0 as isize
+}
+
+/// A question with three answers. Enter gives `yes`, Escape `no`.
+pub fn ask_three(owner: HWND, text: &str, yes: &str, other: &str, no: &str) -> Answer {
+    let asked = Asked {
+        body: wide(&text.replace("\r\n", "\n").replace('\n', "\r\n")),
+        yes: wide(yes),
+        no: wide(no),
+        other: Some(wide(other)),
+        yes_is_default: true,
+    };
+    match put(owner, IDD_ASK_THREE, &asked) as i32 {
+        id if id == IDOK.0 => Answer::Yes,
+        IDC_ASK_OTHER => Answer::Other,
+        _ => Answer::No,
+    }
+}
+
+fn put(owner: HWND, template: u16, asked: &Asked) -> isize {
     unsafe {
+        let _ = MessageBeep(MB_ICONQUESTION);
         let Ok(instance) = GetModuleHandleW(None) else {
-            return false;
+            return 0;
         };
         DialogBoxParamW(
             Some(instance.into()),
-            PCWSTR(IDD_ASK as usize as *const u16),
+            PCWSTR(template as usize as *const u16),
             Some(owner),
             Some(ask_proc),
-            LPARAM(&asked as *const Asked as isize),
-        ) == IDOK.0 as isize
+            LPARAM(asked as *const Asked as isize),
+        )
     }
 }
 
@@ -314,6 +392,9 @@ unsafe extern "system" fn ask_proc(
             let _ = SetDlgItemTextW(hwnd, IDC_ASK_TEXT, PCWSTR(asked.body.as_ptr()));
             let _ = SetDlgItemTextW(hwnd, IDOK.0, PCWSTR(asked.yes.as_ptr()));
             let _ = SetDlgItemTextW(hwnd, IDCANCEL.0, PCWSTR(asked.no.as_ptr()));
+            if let Some(other) = &asked.other {
+                let _ = SetDlgItemTextW(hwnd, IDC_ASK_OTHER, PCWSTR(other.as_ptr()));
+            }
             let default = if asked.yes_is_default { IDOK } else { IDCANCEL };
             SendMessageW(hwnd, DM_SETDEFID, Some(WPARAM(default.0 as usize)), None);
             // The styles too, so the default is also marked on the button.
@@ -350,7 +431,7 @@ unsafe extern "system" fn ask_proc(
                     id = IDCANCEL.0;
                 }
             }
-            if id == IDOK.0 || id == IDCANCEL.0 {
+            if id == IDOK.0 || id == IDCANCEL.0 || id == IDC_ASK_OTHER {
                 let _ = EndDialog(hwnd, id as isize);
                 return 1;
             }

@@ -1,0 +1,55 @@
+VidFetch - milestone 15: version 1.0, final check
+=================================================
+
+Why: your answers to test-milestone-14.txt. Log entry 25 says what changed.
+
+How to start it: close VidFetch if it is running, then run
+C:\Users\ldefo\dev\VidFetch\target\release\vidfetch.exe
+
+
+Section 1 - the two faults
+--------------------------
+
+1.1  In your downloads, select the first two items and delete them. Use downloads you can spare. Are you
+     on the first item of the list afterwards?
+ANSWER:
+
+1.2  In Recently played, on a download from YouTube, press Ctrl+C, then paste into Notepad. Is the web
+     address there?
+ANSWER: Yes
+
+1.3  On the same item, press Ctrl+O. Does the video open in your browser?
+ANSWER: Yes
+
+ANYTHING ODD: Items in the recently played list include downloads that have been deleted. This is correct. However, their addresses cannot be copied and ctrl+o does not open them in the browser. When pressing enter on these items, the following error message appears: "Laura Branigan - Gloria (Lyrics HD) is no longer on this computer, and its original web address is not known. Press Delete to remove it from this list.". Deleted downloads in the recently played list should behave like any other item in that list.
+
+
+Section 2 - the wording
+-----------------------
+
+2.1  Press Ctrl+comma and Tab through. Is the numbering option clear now, and do the others read well?
+ANSWER: This is so much better, much more in line with the high writing standards I expect from Claude. It sounds like you need to switch from software engineer to wordsmith mode! Could I please ask you to create a rule so that you use this writing style in all my coding projects?
+
+2.2  Choose Help, Report a problem. Does the text read well?
+ANSWER: Yes
+
+2.3  Use VidFetch as you normally would for a few minutes: search, play, download, follow a channel. Does
+     any message still sound awkward? If so, please write it here, or describe it.
+ANSWER: Good for now, but I may pick up on things as I live with the app.
+
+2.4  In the Play window, is "Play in the background" a good name for F6?
+ANSWER: Yes
+
+2.5  Press F1 and read a few parts of the guide. Does it read well?
+ANSWER: Yes, very good.
+
+ANYTHING ODD: At some point, I'll do a thorough read through and suggest edits, but this is a really good start.
+
+
+Section 3 - releasing
+---------------------
+
+3.1  Is version 1.0 ready to release?
+ANSWER: Yes. Please also prepare a Mastodon post advertising the release. Look at the latest one for Vidfetch to see how I like these done.
+
+ANYTHING ODD: No.

@@ -141,14 +141,14 @@ pub fn plan(cfg: &Config, address: Option<&str>, busy: bool, category: &str) -> 
     let mut lines = Vec::new();
     match address {
         None => lines.push(
-            "Paste the web address of a video or a playlist, such as one from YouTube, into the \
-             web address box."
+            "Paste the web address of a video or a playlist, from YouTube or another site, into \
+             the Web address box."
                 .to_string(),
         ),
         Some(url) if crate::youtube::is_channel(url) => lines.push(
-            "From YouTube: a channel. Start downloading fetches every one of its videos, into a \
-             folder of its own; Follow the channel instead (Alt+F) keeps it in Your channels, \
-             where Ctrl+L shows what is new."
+            "This is a YouTube channel. Start downloading will download every one of its videos \
+             into a separate folder. Follow the channel instead (Alt+F) adds it to Your channels, \
+             and Ctrl+L then lists its new videos."
                 .to_string(),
         ),
         Some(url) => {
@@ -157,51 +157,49 @@ pub fn plan(cfg: &Config, address: Option<&str>, busy: bool, category: &str) -> 
             let video = ytdlp::video_id(url);
             lines.push(match (ytdlp::is_youtube(url), video, list) {
                 (true, Some(_), Some(_)) => format!(
-                    "From {site}: a video in a playlist. When you start, VidFetch asks whether \
-                     to download the whole playlist or just this video."
+                    "This is a video in a playlist, from {site}. When you start, you can choose \
+                     between the whole playlist and just this video."
                 ),
-                (true, Some(_), None) => format!("From {site}: one video."),
+                (true, Some(_), None) => format!("This is a single video from {site}."),
                 (true, None, _) => format!(
-                    "From {site}: a playlist or a channel. Every video in it is downloaded, one \
-                     after the other, into a folder of its own named after it. Downloading it \
-                     again later fetches only the videos that are new."
+                    "This is a playlist or a channel from {site}. All its videos will be \
+                     downloaded into a folder with its name. If you download it again later, only \
+                     new videos will be added."
                 ),
                 _ => format!(
-                    "From {site}. If the address is a playlist or a channel, every video in it \
-                     is downloaded, into a folder of its own named after it."
+                    "This address is from {site}. If it is a playlist or a channel, all its \
+                     videos will be downloaded into a folder with its name."
                 ),
             });
         }
     }
     lines.push(match cfg.format {
         Format::Video => format!(
-            "Saved as a video, an MP4, with the picture at most {} lines high.",
+            "It will be saved as an MP4 video, with a picture of up to {} lines.",
             cfg.lines
         ),
-        Format::M4a => "Saved as the sound alone, an M4A, as the site sends it. Picture quality \
-                        does not matter for sound."
-            .to_string(),
-        Format::Mp3 => "Saved as the sound alone, an MP3. Picture quality does not matter for \
-                        sound."
-            .to_string(),
+        Format::M4a => {
+            "Only the sound will be saved, as an M4A file, in its original quality.".to_string()
+        }
+        Format::Mp3 => "Only the sound will be saved, as an MP3 file.".to_string(),
     });
     lines.push(format!(
-        "Saved in the category {category}, named after the title: the folder {}.",
+        "It will be saved in the category {category}, under its own title. The folder is {}.",
         cfg.output_folder().join(category).display()
     ));
     if cfg.captions {
         lines.push(
-            "Captions are saved beside it as an SRT file, when it has any: a person's if there \
-             are some, else the site's automatic ones."
+            "Any captions will be saved with it as an SRT file. Captions written by a person are \
+             preferred to automatic ones."
                 .to_string(),
         );
     }
     lines.push(if busy {
-        "Only the address goes to the site, through yt-dlp. Another download is running, so \
-         pressing Enter puts this one in the queue, to start when its turn comes."
+        "Another download is in progress, so this one will be added to the queue. Press Enter to \
+         add it."
             .to_string()
     } else {
-        "Only the address goes to the site, through yt-dlp. Press Enter to start.".to_string()
+        "Press Enter to start.".to_string()
     });
     lines.join("\n\n")
 }
@@ -255,7 +253,7 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam:
                 let names: Vec<&str> = s.categories.iter().map(String::as_str).collect();
                 fill(hwnd, IDC_A_CATEGORY, &names, s.category);
                 if s.busy {
-                    set_text(hwnd, IDOK.0, "&Start when its turn comes");
+                    set_text(hwnd, IDOK.0, "Add &to queue");
                 }
                 set_text(hwnd, IDC_A_SOURCE, &s.text);
                 update_plan(hwnd, s);
@@ -298,9 +296,9 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam:
                         message::problem(
                             hwnd,
                             &format!(
-                                "VidFetch follows YouTube channels only, and {url} is not on \
-                                     YouTube. Copy the address of a YouTube channel, or of one of \
-                                     its videos."
+                                "Only YouTube channels can be followed, and {url} is not a \
+                                 YouTube address. Copy the address of a YouTube channel, or of \
+                                 one of its videos."
                             ),
                         );
                         focus(hwnd, IDC_A_SOURCE);
@@ -368,17 +366,18 @@ mod tests {
     fn the_plan_says_what_the_address_is() {
         let cfg = Config::default();
         let p = |u: &str| plan(&cfg, Some(u), false, "Uncategorised");
-        assert!(p("https://youtu.be/_cMxraX_5RE").contains("one video"));
-        assert!(p("https://www.youtube.com/watch?v=_cMxraX_5RE&list=PLx").contains("asks whether"));
+        assert!(p("https://youtu.be/_cMxraX_5RE").contains("a single video"));
+        assert!(p("https://www.youtube.com/watch?v=_cMxraX_5RE&list=PLx")
+            .contains("the whole playlist and just this video"));
         // A mix is not a playlist anyone made: the video alone.
         assert!(
             p("https://www.youtube.com/watch?v=_cMxraX_5RE&list=RD_cMxraX_5RE")
-                .contains("one video")
+                .contains("a single video")
         );
         assert!(p("https://www.youtube.com/playlist?list=PLx").contains("a playlist"));
         assert!(plan(&cfg, None, false, "Talks").contains("Paste"));
         assert!(p("https://www.youtube.com/@BlenderStudio").contains("Follow the channel"));
-        assert!(p("https://youtu.be/_cMxraX_5RE").contains("sound alone"));
+        assert!(p("https://youtu.be/_cMxraX_5RE").contains("Only the sound"));
         let video = Config {
             format: Format::Video,
             captions: true,

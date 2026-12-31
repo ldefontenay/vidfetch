@@ -148,7 +148,7 @@ struct Remote {
 
 impl Remote {
     fn open(address: &str) -> Result<Arc<Remote>, String> {
-        let (host, path) = split(address).ok_or("it is not a web address VidFetch can read")?;
+        let (host, path) = split(address).ok_or("the web address is not valid")?;
         let net = Arc::new(Pieces::open(&host)?);
         let mut at = Where {
             host,
@@ -158,7 +158,7 @@ impl Remote {
         };
         let (first, total) = fetch(address, &mut at, 0, PIECE - 1)?;
         if total == 0 {
-            return Err("YouTube did not say how long the sound is".into());
+            return Err("YouTube did not provide the length of the sound".into());
         }
         let (head, parts) = index(&first).unwrap_or((0, Vec::new()));
         let mut kept = Kept::default();
@@ -210,7 +210,7 @@ impl Remote {
                 break;
             }
             if started.elapsed() > Duration::from_secs(60) {
-                return Err("the sound stopped coming from YouTube".into());
+                return Err("YouTube stopped sending the sound".into());
             }
             k = self
                 .came
@@ -227,7 +227,7 @@ impl Remote {
             .have
             .get(&n)
             .cloned()
-            .ok_or_else(|| "the sound stopped coming from YouTube".to_string())
+            .ok_or_else(|| "YouTube stopped sending the sound".to_string())
     }
 
     /// Fetches piece `n`, already marked as being fetched, and keeps it.
@@ -267,7 +267,7 @@ impl Remote {
             let piece = self.piece(pos / PIECE)?;
             let inside = (pos % PIECE) as usize;
             if inside >= piece.len() {
-                return Err("YouTube sent less of the sound than it said".into());
+                return Err("YouTube sent only part of the sound".into());
             }
             let n = (piece.len() - inside).min(out.len() - done);
             out[done..done + n].copy_from_slice(&piece[inside..inside + n]);
@@ -366,7 +366,7 @@ fn fetch(address: &str, at: &mut Where, from: u64, to: u64) -> Result<(Vec<u8>, 
 /// A fresh address for the same sound, from YouTube, when the old one has
 /// expired or been refused.
 fn refresh(address: &str, at: &mut Where) -> std::result::Result<(), String> {
-    let expired = "YouTube no longer accepts this sound's address".to_string();
+    let expired = "the link to this sound has expired".to_string();
     if at
         .refreshed
         .is_some_and(|t| t.elapsed() < Duration::from_secs(60))

@@ -1,0 +1,215 @@
+VidFetch - milestone 13: version 1.0
+====================================
+
+Why: your answers to log entry 20. Log entry 21 says what changed. Three new things: what plays can
+be left playing, with BlisStudio's keys; yt-dlp installed another way; and the same File and Help
+menus everywhere.
+
+How to start it: close VidFetch if it is running, then run
+C:\Users\ldefo\dev\VidFetch\target\release\vidfetch.exe
+Help, About says version 1.0.0.
+
+
+Section 1 - leaving it playing
+------------------------------
+
+1.1  In the YouTube window, search for something and press Enter on a video. Once it plays, press F6.
+     Are you back in the list, with the sound still playing, and nothing in the way of hearing where
+     you are?
+ANSWER: Yes
+
+1.2  Press F8. Does it say what is playing, and where it is?
+ANSWER: Yes
+
+1.3  Press F7 twice. Does it pause, then carry on?
+ANSWER: Yes
+
+1.4  Press F9, then Shift+F9. Does it go to the next, then back, saying each name?
+ANSWER: Yes
+
+1.5  Press F12, then F11. Do they say the volume, and does it change?
+ANSWER: Yes
+
+1.6  While it plays, press Ctrl+F and search for something else. Does it play on while you type and
+     while the results come?
+ANSWER: Yes
+
+1.7  Press Escape to go to your downloads. Does it still play there?
+ANSWER: Yes
+
+1.8  Press F6. Does the Play window come back, saying what is playing and where?
+ANSWER: Yes
+
+1.9  Press Escape. Does it stop, and are you back in your downloads?
+ANSWER: Yes
+
+1.10 Press F7 with nothing playing. Does VidFetch say nothing is playing?
+ANSWER: Yes
+
+1.11 Play one of your downloads, press F6, and press Enter on the same download. Does the Play window
+     come back, rather than starting it again?
+ANSWER: Yes
+
+1.12 Press F6 again to leave it playing, then press Delete on that download. Does VidFetch say it is
+     playing, and leave it alone?
+ANSWER: Yes
+
+1.13 Press Shift+F7. Does it stop, and say so?
+ANSWER: Yes
+
+ANYTHING ODD: No, very nice.
+Feature request: Please implement the same accessible features for selecting multiple items in a list found in BlisStudio. This could be useful when creating a playlist with multiple items in one go, or deleting items.
+Also: Do a check to see that the context menus appear wherever they can be useful, and also list the keyboard shortcuts in them, as is done in BlisStudio. 
+
+Section 2 - the Playing menu and the Play window's own menu
+-----------------------------------------------------------
+
+The Playing menu is Alt+A, not Alt+Y as log entry 20 said: Alt+Y is already the YouTube menu.
+
+2.1  With something left playing, press Alt+A in the main window, then in the YouTube window. Is the
+     menu there in both, with its keys?
+ANSWER: Yes
+
+2.2  With nothing playing, open it again. Are its items unavailable?
+ANSWER: No when stopped, yes when paused. Very good.
+
+2.3  In the Play window, press Shift+F10. Is there a menu of everything the window does, and does an
+     item from it work?
+ANSWER: Yes, excellent.
+
+2.4  In the Play window, on a YouTube video, press Ctrl+I, then Escape. Does the description show, while
+     the sound plays on, and are you back in the Play window afterwards?
+ANSWER: Yes
+
+2.5  The same with Ctrl+K, for the comments.
+ANSWER: Yes
+
+2.6  The same with Ctrl+T, for the transcript.
+ANSWER:  Yes
+
+ANYTHING ODD: No.
+Feature request: To facilitate listening to the comments, descriptions and transcript in the player window, make the volume softer when those options are selected. Same principle as pressing f6.
+
+
+Section 3 - your keyboard's play keys
+-------------------------------------
+
+Skip this if neither your keyboard nor your headset has play or pause keys.
+
+3.1  Leave something playing, and switch to another program. Press the play or pause key. Does VidFetch
+     pause, without a word, and without coming to the front?
+ANSWER: Yes
+
+3.2  Press it again. Does it carry on?
+ANSWER: Yes
+
+3.3  If you have a next key, press it. Does the next one play?
+ANSWER: Yes, previous also works.
+
+ANYTHING ODD: No.
+
+
+Section 4 - lowering the sound
+------------------------------
+
+4.1  Options, Lower what is left playing with F6. Play something, and press F6. Does the sound go down?
+ANSWER: Yes
+
+4.2  Press F12 three times. Does it get louder, a little at a time?
+ANSWER: Yes.
+
+4.3  Press F6 to go back. Is it as loud as before you left?
+ANSWER: Yes
+
+4.4  Is 30 percent a good level to start from, for speech? You can turn the option off again now.
+ANSWER: Yes. I left the option on, as I may use it for background music or soundscapes.
+
+ANYTHING ODD: No.
+Feature request: The options menu feels cluttered. I wonder if it might be better to make it look like BlisStudio's options menu, also with ctrl-comma as a key to access the dialogue. Let me have your thoughts.
+
+Section 5 - the menus
+---------------------
+
+5.1  In YouTube home, press Alt+F. Is the File menu there, with New download, the output folder and Get
+     or update yt-dlp?
+ANSWER: Yes
+
+5.2  Still in YouTube home, press Ctrl+N. Does New download open there? Press Escape. Are you back in
+     YouTube home?
+ANSWER: Yes
+
+5.3  In YouTube home, open the Help menu. Does it have Check for a newer version and About?
+ANSWER: Yes
+
+5.4  Open About. Does it say which yt-dlp is in use?
+ANSWER: Yes
+
+ANYTHING ODD: No.
+Feature request: Please implement the issue reporting features in BlisStudio's help menu.
+
+Section 6 - the computer where yt-dlp was installed with pip
+------------------------------------------------------------
+
+Copy C:\Users\ldefo\dev\VidFetch\target\release\vidfetch.exe to that computer, in place of the
+VidFetch there, and run it. If its yt-dlp is the newest already, it says so instead of refusing. In
+that case, go straight to 6.5.
+
+6.1  Choose File, Get or update yt-dlp. Does VidFetch say plainly that it was installed with pip?
+ANSWER: Not tested.
+
+6.2  Tab through the three buttons. Is each clear by itself?
+ANSWER: Not tested.
+
+6.3  Press Copy the update command, then paste into Notepad. Is the command there?
+ANSWER: Not tested.
+
+6.4  Choose Get or update yt-dlp again, and this time Use VidFetch's own. Does it say it is fetching, then
+     that VidFetch uses its own?
+ANSWER: Not tested.
+
+6.5  Open Help, About. Which yt-dlp does it say is in use?
+ANSWER: Not tested.
+
+6.6  Download something. Does it work?
+ANSWER: Not tested.
+
+ANYTHING ODD: No. I won't have access to this machine for some days, and want to release before then.
+
+
+Section 7 - a first-time user
+-----------------------------
+
+This starts VidFetch as someone new would find it, without touching your own settings.
+
+7.1  Close VidFetch. Press Windows+R, paste this line, and press Enter:
+     cmd /c "set APPDATA=%TEMP%\vfnew&& set LOCALAPPDATA=%TEMP%\vfnew&& C:\Users\ldefo\dev\VidFetch\target\release\vidfetch.exe"
+     This VidFetch has settings of its own, so yours are left alone. It does use the usual folder for
+     downloads, so yours are still in its list: please do not delete any of them there.
+     Does the welcome make it clear that VidFetch fetches what it needs?
+ANSWER:  Yes
+
+7.2  In YouTube home, press End. Is the last line "Set up downloading: yt-dlp is not here yet"?
+ANSWER: Yes
+
+7.3  Press Enter on it. Does VidFetch say it is fetching yt-dlp, then that it is here?
+ANSWER: Yes
+
+7.4  Is the line gone from the list?
+ANSWER: Yes
+
+7.5  Close this VidFetch. Would this have saved the users who got lost?
+ANSWER: No, they may not have known to go to the last line in Youtube Home to download YT-DLP. I think VidFetch should just download it automatically on first run if its not yet installed. If it is, it could offer to download its own copy. What do you think?
+
+ANYTHING ODD: No.
+
+
+Section 8 - releasing
+---------------------
+
+8.1  Please read release-notes.md. Is anything wrong, or missing?
+ANSWER: I'll look at the release notes in the next testing round.
+
+8.2  Is version 1.0 ready to release?
+ANSWER: No.
+
+ANYTHING ODD: If one wants to close the app while in the Youtube Home window, that requires pressing alt+f4 twice. This feels confusing. It would be better if alt+f4 just closes the whole app on a single press.

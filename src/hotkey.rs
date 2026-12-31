@@ -67,21 +67,20 @@ impl ParseError {
     /// combination is added by the caller, and is the same in every case.
     pub fn describe(&self, typed: &str) -> String {
         match self {
-            ParseError::Empty => "No hotkey was typed.".to_string(),
+            ParseError::Empty => "The hotkey is empty.".to_string(),
             ParseError::Unknown(word) => {
-                format!("'{word}' is not a modifier or a key VidFetch recognises.")
+                format!("'{word}' is not recognised as a modifier or a key.")
             }
             ParseError::TwoKeys => format!(
-                "'{typed}' names two keys. A hotkey is one key, with modifiers held down \
-                 alongside it."
+                "'{typed}' contains two keys. A hotkey is made of one key and one or more \
+                 modifiers."
             ),
             ParseError::NoKey => {
-                format!("'{typed}' is only modifiers. There has to be a key to press with them.")
+                format!("'{typed}' contains only modifiers. Please add a key to press with them.")
             }
             ParseError::NoModifier => format!(
-                "'{typed}' has no modifier, and a key on its own is refused on purpose: \
-                 registering it would take that key away from every other program on the \
-                 machine for as long as VidFetch is running."
+                "'{typed}' has no modifier. Without one, the key would stop working in every \
+                 other program while VidFetch is running."
             ),
         }
     }

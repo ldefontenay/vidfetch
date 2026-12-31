@@ -33,6 +33,16 @@ pub struct Config {
     /// program (log entry 14, Q3b), and whether it is used.
     pub play_hotkey: crate::hotkey::Hotkey,
     pub use_play_hotkey: bool,
+    /// The yt-dlp installed on this computer is used even once VidFetch has
+    /// its own (log entry 20, point 2).
+    pub installed_ytdlp: bool,
+    /// VidFetch's own copy was offered in place of the installed yt-dlp as
+    /// VidFetch started, which happens once.
+    pub offered_own: bool,
+    /// What plays is lowered once the Play window is left, and to how much,
+    /// in percent (log entry 20, Q1: off to begin with).
+    pub lower: bool,
+    pub lower_to: u32,
     /// The category the list shows, and new downloads go into: None for all
     /// of them, with new downloads in Uncategorised.
     pub category: Option<String>,
@@ -54,11 +64,8 @@ pub enum Format {
 
 /// The choices, as the menus and the New download window say them.
 pub const FORMATS: &[(Format, &str)] = &[
-    (
-        Format::M4a,
-        "Sound only, as the site sends it, nothing lost (M4A)",
-    ),
-    (Format::Mp3, "Sound only, for any player (MP3)"),
+    (Format::M4a, "Sound only, in its original quality (M4A)"),
+    (Format::Mp3, "Sound only, for older players (MP3)"),
     (Format::Video, "Video, with picture and sound (MP4)"),
 ];
 
@@ -84,10 +91,10 @@ impl Format {
 
 /// YouTube offers H.264, which an MP4 holds, up to 1080 lines.
 pub const QUALITIES: &[(u32, &str)] = &[
-    (360, "Low, 360 lines: small files"),
+    (360, "Low, 360 lines, small files"),
     (480, "Standard, 480 lines"),
     (720, "High, 720 lines"),
-    (1080, "Full HD, 1080 lines: large files"),
+    (1080, "Full HD, 1080 lines, large files"),
 ];
 
 impl Default for Config {
@@ -109,6 +116,10 @@ impl Default for Config {
             use_play_hotkey: true,
             looked_for_newer: 0,
             category: None,
+            installed_ytdlp: false,
+            offered_own: false,
+            lower: false,
+            lower_to: 30,
         }
     }
 }
@@ -202,6 +213,14 @@ impl Config {
                         cfg.play_hotkey = k;
                     }
                 }
+                "use the yt-dlp installed on this computer" => cfg.installed_ytdlp = yes,
+                "offered vidfetch's own yt-dlp" => cfg.offered_own = yes,
+                "lower the sound outside the play window" => cfg.lower = yes,
+                "lower it to" => {
+                    if let Ok(n) = value.trim_end_matches('%').trim().parse::<u32>() {
+                        cfg.lower_to = n.min(100);
+                    }
+                }
                 "category shown" if !value.is_empty() => cfg.category = Some(value.to_string()),
                 "looked for a newer version" => cfg.looked_for_newer = value.parse().unwrap_or(0),
                 _ => {}
@@ -227,6 +246,10 @@ impl Config {
              play youtube links i copy = {}\r\n\
              use the hotkey to play a copied link = {}\r\n\
              hotkey to play a copied link = {}\r\n\
+             use the yt-dlp installed on this computer = {}\r\n\
+             offered vidfetch's own yt-dlp = {}\r\n\
+             lower the sound outside the play window = {}\r\n\
+             lower it to = {}\r\n\
              category shown = {}\r\n\
              looked for a newer version = {}\r\n",
             self.output_folder
@@ -245,6 +268,10 @@ impl Config {
             yn(self.play_copied),
             yn(self.use_play_hotkey),
             self.play_hotkey,
+            yn(self.installed_ytdlp),
+            yn(self.offered_own),
+            yn(self.lower),
+            self.lower_to,
             self.category.as_deref().unwrap_or_default(),
             self.looked_for_newer,
         )
@@ -306,6 +333,10 @@ mod tests {
             use_play_hotkey: false,
             looked_for_newer: 0,
             category: Some("Talks".into()),
+            installed_ytdlp: true,
+            offered_own: true,
+            lower: true,
+            lower_to: 45,
         };
         assert_eq!(Config::parse(&cfg.to_text()), cfg);
     }

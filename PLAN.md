@@ -10,9 +10,9 @@ Win32 program, a screen reader first, no installer.
 
 ## 2. How it works
 
-- **yt-dlp** does the downloading, as in Video Scribe: found on the PATH or fetched from its GitHub
-  release into `%LOCALAPPDATA%\VidFetch\tools`, checked against `SHA2-256SUMS`, updated with `-U` every
-  two weeks. Only formats over plain HTTP are asked for, as a stream in pieces (HLS) needs FFmpeg.
+- **yt-dlp** does the downloading, as in Video Scribe: fetched from its GitHub
+  release into `%LOCALAPPDATA%\VidFetch\tools`, checked against `SHA2-256SUMS`, updated every two weeks.
+  One installed on the PATH is used while there is no such copy, or when Options says so (log entry 20). Only formats over plain HTTP are asked for, as a stream in pieces (HLS) needs FFmpeg.
   `--encoding utf-8`, or titles with accents arrive in Windows' old code page.
 - **No FFmpeg.** YouTube sends the picture (H.264, up to 1080 lines) and the sound (AAC) as two files.
   Media Foundation's sink writer copies both, unchanged, into one MP4 (`media::join`). YouTube's picture
@@ -146,3 +146,17 @@ Picture quality and Save captions in it.
    I copy, Help installing the update, one VidFetch at a time. Tested by the user
    (`test-milestone-12.txt`, log entries 15 and 16). Milestones 11 to 13 merged into `main` and
    released as 0.8.0-beta.1 on 28 November 2026 (log entry 15, Q2).
+14. **Upkeep** (branch `m15-upkeep`): the monthly check-up covers downloads, other sites and updates, and
+   each new feature is weighed for it, with a test that keeps the two in step. Log entry 18.
+15. **Version 1.0** (branch `m16-v1`): what plays can be left playing, with BlisStudio's keys, a
+   Playing menu and the keyboard's own play keys; an installed yt-dlp handled, and VidFetch's own
+   preferred; the same File and Help menus in every window. After `test-milestone-13.txt`: one Options
+   window, several items chosen at once, fuller context menus, Report a problem, yt-dlp fetched without
+   asking, Alt+F4 ending VidFetch from any window. Wording revised throughout.
+   Awaiting `test-milestone-15.txt`. Log entries 20, 21, 24 and 25.
+16. **Version 1.1**, next: searching comments, reading replies, and importing history and playlists
+   from Google Takeout. Log entry 19.
+    Also Write a comment, which copies it and opens the video in the user's browser. VidFetch does not
+    sign in to Google or use a Google key (log entry 23).
+    Also playlists of the user's own, saved from several selected items (log entry 24, Q3), and saving a
+    list as a spreadsheet file (log entry 22, Q2).

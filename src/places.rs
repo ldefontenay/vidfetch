@@ -64,6 +64,18 @@ pub fn moved(from: &Path, to: &Path) {
     crate::history::moved(from, to);
 }
 
+/// The place of `from` is now that of `to`, replacing any it had.
+pub fn carry(from: &str, to: &str) {
+    let Some(p) = path() else { return };
+    let mut all = read(&p);
+    let at = all.iter().find(|(k, _)| k == from).map(|(_, at)| *at);
+    all.retain(|(k, _)| k != from && k != to);
+    if let Some(at) = at {
+        all.insert(0, (to.to_string(), at));
+    }
+    write(&p, &all);
+}
+
 fn put(p: &Path, key: &str, at: f64, length: f64) {
     let mut all = read(p);
     all.retain(|(k, _)| k != key);

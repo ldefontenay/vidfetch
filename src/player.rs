@@ -39,6 +39,8 @@ enum Command {
     Speed(f64),
     /// Percent.
     Volume(u32),
+    /// CEILING has changed.
+    Ceiling,
     Quit,
 }
 
@@ -46,7 +48,7 @@ enum Command {
 /// how long it was: a YouTube sound file whose edit list stops Media
 /// Foundation reading it (milestone 4 test, section 3). The Play window then
 /// fetches the file whole and plays it without the edit list.
-pub const NO_SOUND: &str = "It gave no sound at all.";
+pub const NO_SOUND: &str = "No sound was found.";
 
 /// Below this, a sample is silence: about -45 dB.
 const QUIET: i16 = 184;
@@ -57,6 +59,11 @@ const KEPT_QUIET: usize = RATE as usize;
 pub const SLOWEST: f64 = 0.5;
 pub const FASTEST: f64 = 3.0;
 pub const SPEED_STEP: f64 = 0.25;
+
+/// The loudest anything may play now, in percent, whatever its own volume,
+/// which it leaves alone: lower while the user is out of the Play window, if
+/// they asked for that (from BlisStudio's player.rs).
+pub static CEILING: AtomicU32 = AtomicU32::new(100);
 
 /// What the window can read at any time.
 #[derive(Default)]
@@ -73,6 +80,8 @@ struct Shared {
     /// The sound's length in milliseconds; nought until it is known, or when
     /// the source does not say.
     length_ms: AtomicU64,
+    /// The source is open: from here on, the thread answers at once.
+    opened: AtomicBool,
     /// Why it stopped, if it failed.
     failed: Mutex<Option<String>>,
 }
@@ -144,6 +153,11 @@ impl Player {
         v
     }
 
+    /// CEILING has changed: heard at once.
+    pub fn ceiling_changed(&self) {
+        let _ = self.send.send(Command::Ceiling);
+    }
+
     /// The sound's length in seconds; nought until it is known, or when the
     /// source does not say.
     pub fn secs(&self) -> f64 {
@@ -212,6 +226,12 @@ impl Player {
 impl Drop for Player {
     fn drop(&mut self) {
         let _ = self.send.send(Command::Quit);
+        // Still opening, as over a slow connection: not waited for, or the
+        // window would not answer the screen reader meanwhile. The thread
+        // ends by itself, playing nothing.
+        if !self.shared.opened.load(Ordering::Relaxed) {
+            return;
+        }
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
@@ -244,7 +264,7 @@ fn set_volume(device: HWAVEOUT, percent: u32) {
 /// Windows plays from it: each is allocated once and never resized.
 struct Out {
     device: HWAVEOUT,
-    /// The volume it opened with, in percent.
+    /// The user's own volume, in percent.
     volume: u32,
     /// Tests play silence, and so does the app when VF_SILENT is set.
     silent: bool,
@@ -298,6 +318,12 @@ impl Out {
             queued: vec![false; BUFFERS],
             secs_known: false,
         })
+    }
+
+    /// The user's own volume, heard no louder than CEILING.
+    fn set_volume(&mut self, percent: u32) {
+        self.volume = percent;
+        set_volume(self.device, percent.min(CEILING.load(Ordering::Relaxed)));
     }
 
     /// Takes back the buffers Windows has finished with. Whether any are
@@ -373,6 +399,11 @@ impl Out {
 impl Drop for Out {
     fn drop(&mut self) {
         self.reset();
+        // Windows keeps what it was last set to: the user's own volume, not
+        // a lower one for the time being.
+        if CEILING.load(Ordering::Relaxed) < self.volume {
+            set_volume(self.device, self.volume);
+        }
         unsafe {
             waveOutClose(self.device);
         }
@@ -506,7 +537,8 @@ impl Run<'_> {
                 }
             }
             Ok(Command::Speed(s)) => self.stretch.set_speed(s),
-            Ok(Command::Volume(v)) => set_volume(self.out.device, v),
+            Ok(Command::Volume(v)) => self.out.set_volume(v),
+            Ok(Command::Ceiling) => self.out.set_volume(self.out.volume),
             Ok(c) => self.next = Some(c),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => self.next = Some(Command::Quit),
@@ -539,16 +571,26 @@ fn run(
     speed: f64,
     cut_silence: bool,
     commands: Receiver<Command>,
-    shared: &Shared,
+    shared: &Arc<Shared>,
 ) -> Result<(), String> {
     let _session = media::Session::start()?;
-    let secs = media::length(source)?;
+    let (opened, secs) = media::open(source)?;
+    shared.opened.store(true, Ordering::Relaxed);
+    // Closed while it opened.
+    if Arc::strong_count(shared) == 1 {
+        return Ok(());
+    }
+    // The first run plays from it; any after a move opens afresh.
+    let mut opened = Some(opened);
     shared
         .length_ms
         .store((secs.max(0.0) * 1000.0) as u64, Ordering::Relaxed);
     let mut out = Out::open()?;
     out.secs_known = secs > 1.0;
     shared.volume.store(out.volume, Ordering::Relaxed);
+    if CEILING.load(Ordering::Relaxed) < out.volume {
+        out.set_volume(out.volume);
+    }
     let mut run = Run {
         out,
         commands: &commands,
@@ -577,7 +619,8 @@ fn run(
                 Ok(Command::Pause) => {}
                 Ok(Command::Seek(to)) => run.base = to,
                 Ok(Command::Speed(s)) => run.stretch.set_speed(s),
-                Ok(Command::Volume(v)) => set_volume(run.out.device, v),
+                Ok(Command::Volume(v)) => run.out.set_volume(v),
+                Ok(Command::Ceiling) => run.out.set_volume(run.out.volume),
                 Ok(Command::Quit) | Err(_) => return Ok(()),
             }
             continue;
@@ -591,25 +634,33 @@ fn run(
         run.next = None;
         let first = (run.base * RATE as f64).round() as i64;
         let stop = AtomicBool::new(false);
-        let decoded = media::sound_from(source, run.base, RATE, CHANNELS, &stop, &mut |at, s| {
-            let start = (at * RATE as f64).round() as i64;
-            // Seeking lands near the place, not on it.
-            let skip = (first - start).clamp(0, (s.len() / per) as i64) as usize;
-            heard |= !s.is_empty();
-            let cut = run.keep(&s[skip * per..]);
-            run.used += cut as f64;
-            let kept = std::mem::take(&mut run.kept);
-            run.stretch.push(&kept);
-            run.kept = kept;
-            let before = run.pending.len();
-            run.stretch.pull(&mut run.pending);
-            run.used += ((run.pending.len() - before) / per) as f64 * run.stretch.speed();
-            if run.send(false) {
-                Ok(())
-            } else {
-                Err(BROKEN_OFF.into())
-            }
-        });
+        let decoded = media::sound_from(
+            opened.take(),
+            source,
+            run.base,
+            RATE,
+            CHANNELS,
+            &stop,
+            &mut |at, s| {
+                let start = (at * RATE as f64).round() as i64;
+                // Seeking lands near the place, not on it.
+                let skip = (first - start).clamp(0, (s.len() / per) as i64) as usize;
+                heard |= !s.is_empty();
+                let cut = run.keep(&s[skip * per..]);
+                run.used += cut as f64;
+                let kept = std::mem::take(&mut run.kept);
+                run.stretch.push(&kept);
+                run.kept = kept;
+                let before = run.pending.len();
+                run.stretch.pull(&mut run.pending);
+                run.used += ((run.pending.len() - before) / per) as f64 * run.stretch.speed();
+                if run.send(false) {
+                    Ok(())
+                } else {
+                    Err(BROKEN_OFF.into())
+                }
+            },
+        );
         match decoded {
             Err(why) if why != BROKEN_OFF => return Err(why),
             Err(_) => {}
@@ -786,6 +837,39 @@ mod on_a_file {
         assert_eq!(run.keep(&quiet), 0);
     }
 
+    /// Lowered by the ceiling, and Windows left with the user's own volume.
+    /// Run alone: `VF_TEST_SOUND=<path> cargo test lowers -- --ignored`.
+    #[test]
+    #[ignore]
+    fn lowers_for_the_time_being() {
+        let path = std::env::var("VF_TEST_SOUND").unwrap();
+        let mixer = || Out::open().unwrap().volume;
+        let own = mixer();
+        let p = Player::open(&path, 1.0, true).unwrap();
+        known(&p);
+        p.set_volume(80);
+        CEILING.store(30, Ordering::Relaxed);
+        p.ceiling_changed();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(p.volume(), 80);
+        let lowered = {
+            let mut v = 0u32;
+            let out = Out::open().unwrap();
+            unsafe { waveOutGetVolume(Some(out.device), &mut v) };
+            // Only looked at: dropping it must not put back a volume.
+            std::mem::forget(out);
+            v & 0xFFFF
+        };
+        assert!(lowered.abs_diff(30 * 0xFFFF / 100) < 700, "{lowered}");
+        drop(p);
+        assert!(mixer().abs_diff(80) <= 1, "{}", mixer());
+        CEILING.store(100, Ordering::Relaxed);
+        let p = Player::open(&path, 1.0, true).unwrap();
+        known(&p);
+        p.set_volume(own as i32);
+        std::thread::sleep(Duration::from_millis(200));
+    }
+
     /// A YouTube video's sound, found straight from YouTube and read in
     /// pieces: how long to find, start, jump ahead, and jump back.
     /// `VF_TEST_VIDEO=<id> [VF_TEST_JUMP=<secs>] cargo test from_youtube -- --ignored --nocapture`.
@@ -837,11 +921,11 @@ mod on_a_file {
         let id = std::env::var("VF_TEST_VIDEO").unwrap_or_else(|_| "dQw4w9WgXcQ".into());
         let url = crate::youtube::sound(&id, &std::sync::atomic::AtomicBool::new(false)).unwrap();
         let _session = media::Session::start().unwrap();
-        let secs = media::length(&url).unwrap();
+        let secs = media::open(&url).unwrap().1;
         let started = std::time::Instant::now();
         let (mut last, mut gaps, mut end) = (0.0f64, 0, 0.0f64);
         let stop = std::sync::atomic::AtomicBool::new(false);
-        media::sound_from(&url, 0.0, RATE, CHANNELS, &stop, &mut |at, s| {
+        media::sound_from(None, &url, 0.0, RATE, CHANNELS, &stop, &mut |at, s| {
             if at - last > 0.5 {
                 gaps += 1;
             }

@@ -60,8 +60,12 @@ fn old_copy(exe: &Path) -> PathBuf {
 /// Fetches `release`'s vidfetch.exe, checks it, and puts it where this one
 /// is; the path to start. This one goes on running, moved aside.
 pub fn install(release: &Release, stop: &AtomicBool) -> Result<Option<PathBuf>, String> {
-    let exe =
-        std::env::current_exe().map_err(|e| format!("VidFetch could not find itself: {e}"))?;
+    let exe = std::env::current_exe().map_err(|e| {
+        format!(
+            "the location of VidFetch could not be \
+            determined: {e}"
+        )
+    })?;
     install_at(release, &exe, stop)
 }
 
@@ -69,21 +73,20 @@ pub fn install(release: &Release, stop: &AtomicBool) -> Result<Option<PathBuf>, 
 fn install_at(release: &Release, exe: &Path, stop: &AtomicBool) -> Result<Option<PathBuf>, String> {
     let Some((url, sum)) = &release.exe else {
         return Err(format!(
-            "GitHub does not list a checked vidfetch.exe for {}, so VidFetch will not install it",
+            "GitHub does not provide a checksum for version {}, so it cannot be verified",
             release.tag
         ));
     };
     let (host, path) = url
         .strip_prefix("https://")
         .and_then(|r| r.find('/').map(|i| (&r[..i], &r[i..])))
-        .ok_or("GitHub gave an address VidFetch cannot read")?;
+        .ok_or("GitHub provided an invalid address")?;
     let Some(data) = net::download(host, path, stop, &mut |_, _| {})? else {
         return Ok(None);
     };
     if net::hex(&net::sha256(&data)) != *sum || !data.starts_with(b"MZ") {
         return Err(
-            "the file that came does not match the one GitHub lists, so it was not \
-                    installed"
+            "the downloaded file does not match its published checksum, so it was not installed"
                 .into(),
         );
     }
@@ -91,7 +94,7 @@ fn install_at(release: &Release, exe: &Path, stop: &AtomicBool) -> Result<Option
     let old = old_copy(exe);
     let cannot = |e: std::io::Error| {
         format!(
-            "VidFetch could not replace itself in {}: {e}",
+            "VidFetch could not be replaced in {}: {e}",
             exe.parent().unwrap_or(Path::new("")).display()
         )
     };
@@ -101,7 +104,7 @@ fn install_at(release: &Release, exe: &Path, stop: &AtomicBool) -> Result<Option
         let _ = std::fs::remove_file(&fresh);
         return Err(cannot(e));
     }
-    if let Err(e) = std::fs::rename(&fresh, exe) {
+    if let Err(e) = crate::library::put_in_place(&fresh, exe) {
         // Put back as it was.
         let _ = std::fs::rename(&old, exe);
         let _ = std::fs::remove_file(&fresh);
@@ -116,7 +119,7 @@ pub fn restart(exe: &Path) -> Result<(), String> {
         .arg(UPDATED)
         .spawn()
         .map(|_| ())
-        .map_err(|e| format!("the new VidFetch would not start: {e}"))
+        .map_err(|e| format!("the new version could not be started: {e}"))
 }
 
 /// The copy an update moved aside, deleted once it has closed.

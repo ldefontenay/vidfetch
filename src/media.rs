@@ -34,8 +34,12 @@ impl Session {
     pub fn start() -> Result<Session, String> {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            MFStartup(MF_VERSION, MFSTARTUP_FULL)
-                .map_err(|e| format!("Windows' media support would not start: {}", e.message()))?;
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).map_err(|e| {
+                format!(
+                    "Windows media support could not be started: {}",
+                    e.message()
+                )
+            })?;
         }
         Ok(Session)
     }
@@ -68,15 +72,17 @@ fn into_place(
     let name = shown(out);
     let result = write(&part).map_err(|e| {
         format!(
-            "Windows could not make {name}: {}",
+            "Windows could not create {name}: {}",
             e.message().trim().trim_end_matches('.')
         )
     });
     match result {
-        Ok(true) => std::fs::rename(&part, out).map(|_| true).map_err(|e| {
-            let _ = std::fs::remove_file(&part);
-            format!("{name} could not be saved: {e}")
-        }),
+        Ok(true) => crate::library::put_in_place(&part, out)
+            .map(|_| true)
+            .map_err(|e| {
+                let _ = std::fs::remove_file(&part);
+                format!("{name} could not be saved: {e}")
+            }),
         other => {
             let _ = std::fs::remove_file(&part);
             other
@@ -323,8 +329,8 @@ fn unreadable(e: windows::core::Error, source: &str) -> String {
     };
     match e.code().0 as u32 {
         0xC00D36C4 | 0xC00D36C3 | 0xC00D36B4 | 0xC00D36E6 => format!(
-            "Windows cannot play the sound of {name}: it is not a kind of file Windows can \
-             read, or it is damaged. Try Open in the default player, in its context menu."
+            "Windows cannot play {name}. The file may be damaged, or in a format Windows does not \
+             support. Try Open video using default media player, in its context menu."
         ),
         0x80070002 | 0x80070003 => format!("{name} could not be found."),
         _ => format!(
@@ -343,7 +349,7 @@ fn reader_of(source: &str) -> Result<IMFSourceReader, String> {
             return MFCreateSourceReaderFromURL(&HSTRING::from(source), None).map_err(fail);
         }
         let stream = crate::stream::open(source)
-            .map_err(|why| format!("The sound could not be had from YouTube: {why}."))?;
+            .map_err(|why| format!("YouTube did not provide the sound: {why}."))?;
         reader_on(&stream, source)
     }
 }
@@ -367,20 +373,25 @@ fn reader_on(
     }
 }
 
-/// How long `source`, a file or a web address, plays, in seconds; nought if
-/// it does not say. For the player, from Video Scribe's media.rs.
-pub fn length(source: &str) -> Result<f64, String> {
-    unsafe {
-        let r = reader_of(source)?;
-        Ok(secs_of(&r))
-    }
+/// `source` opened, to read from.
+pub struct Opened(IMFSourceReader);
+
+/// Opens `source`, a file or a web address, and says how long it plays, in
+/// seconds; nought if it does not say. The same reader then plays it, so it
+/// is not opened twice (from BlisStudio's media.rs). For the player.
+pub fn open(source: &str) -> Result<(Opened, f64), String> {
+    let r = reader_of(source)?;
+    let secs = unsafe { secs_of(&r) };
+    Ok((Opened(r), secs))
 }
 
 /// The sound of `source` from `from` seconds to the end, as 16-bit samples
 /// at `rate` with `channels`, each piece handed over with the time it starts
 /// at. Seeking lands near `from`, not on it. False if `stop` was set. Video
-/// Scribe's media.rs, for the player.
+/// Scribe's media.rs, for the player. `opened`: `source` already opened, used
+/// instead of opening it again.
 pub fn sound_from(
+    opened: Option<Opened>,
     source: &str,
     from: f64,
     rate: u32,
@@ -395,17 +406,18 @@ pub fn sound_from(
         let mut part = None;
         if from > 0.0 && crate::stream::is_piecewise(source) {
             part = crate::stream::open_at(source, from)
-                .map_err(|why| format!("The sound could not be had from YouTube: {why}."))?;
+                .map_err(|why| format!("YouTube did not provide the sound: {why}."))?;
         }
-        let r = match &part {
-            Some((stream, _)) => reader_on(stream, source)?,
-            None => reader_of(source)?,
+        let r = match (&part, opened) {
+            (Some((stream, _)), _) => reader_on(stream, source)?,
+            (None, Some(Opened(r))) => r,
+            (None, None) => reader_of(source)?,
         };
         let starts = part.as_ref().map(|(_, s)| *s);
         let mut shift = None;
         r.SetStreamSelection(ALL, false).map_err(fail)?;
         if r.SetStreamSelection(AUDIO, true).is_err() {
-            return Err("It has no sound to play.".into());
+            return Err("This file has no sound.".into());
         }
         r.SetCurrentMediaType(AUDIO, None, &pcm_at(rate, channels).map_err(fail)?)
             .map_err(fail)?;
@@ -501,7 +513,7 @@ mod tests {
         let stop = AtomicBool::new(false);
         let mut samples = 0usize;
         let mut last = 0.0;
-        sound_from(&path, 0.0, 44_100, 2, &stop, &mut |at, s| {
+        sound_from(None, &path, 0.0, 44_100, 2, &stop, &mut |at, s| {
             samples += s.len();
             last = at;
             Ok(())
@@ -509,7 +521,7 @@ mod tests {
         .unwrap();
         println!(
             "{path}: {} s long, {} s of sound read, the last piece at {last:.1} s",
-            length(&path).unwrap_or(-1.0),
+            open(&path).map_or(-1.0, |o| o.1),
             samples as f64 / 88_200.0
         );
     }

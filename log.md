@@ -2,6 +2,543 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 26 — Version 1.0 is ready to publish (2026-12-31)
+
+You answered that 1.0 is ready, in `test-milestone-15.txt`. The last fault you found is mended, on the branch
+`m16-v1`. Nothing is pushed or released until you confirm in the chat.
+
+### Deleted downloads in Recently played
+
+- **They now behave like any other item.** A deleted download from YouTube plays from YouTube, from the point
+  where you stopped. Ctrl+C, Ctrl+O, the comments and the rest work too.
+- **The cause:** deleting a file in VidFetch also forgot its web address. Recently played now keeps it.
+- **Those already deleted,** such as the Laura Branigan song, have lost their address for good. Pressing Enter
+  on one now offers to search YouTube for its title.
+- Downloads from other sites offer to download the file again.
+
+### Your writing rule
+
+It is in `C:\Users\ldefo\.claude\CLAUDE.md`, which Claude Code reads in every project. The file is new. It
+covers messages, labels, menus, guides and release notes, and asks me to read new sentences together before
+finishing. Sessions already open will need restarting to pick it up.
+
+### Release notes
+
+I brought `release-notes.md` into the same style, and kept your edits.
+
+### The Mastodon post
+
+It follows your post of 28 November for the 0.8 beta: plain sentences, the link, then the same four hashtags.
+That post was 546 characters, and this one is 619, counting the link as Mastodon does.
+
+```
+VidFetch 1.0 is out! It's a free, open-source Windows app that makes YouTube work properly with a screen reader. Search, listen, follow channels without an account, read comments and transcripts, and download as MP3, M4A or MP4. It's quick, with no ads.
+
+New since the beta: keep listening in the background while you do other things, select several videos at once, and get started with nothing to set up. Already have the beta? It updates itself from the Help menu.
+
+Thank you to everyone who tried it and wrote in. Please keep telling me what breaks:
+https://github.com/ldefontenay/vidfetch
+
+#Accessibility #Blind #ScreenReader #A11y
+```
+
+### What was checked
+
+- All 100 automatic tests pass. One is new, for deleted downloads.
+- In the running app, on made-up settings: I downloaded a video, played 13 seconds, deleted it, and pressed
+  Enter on it in Recently played. It resumed from YouTube at 13 seconds. An item with no known address offered
+  the search, and the search worked.
+- Steps 1 and 2 of the monthly check-up passed earlier today (entry 24). No request to YouTube has changed
+  since. `MAINTAINING-YOUTUBE.md` needs nothing new.
+- **Not tested:** the computer where yt-dlp was installed with pip. You agreed to release without it.
+
+## Entry 25 — Your second-round points are done (2026-12-31)
+
+Everything from `test-milestone-14.txt` is on the branch `m16-v1`, with a new release build. Nothing is pushed
+or released. **`test-milestone-15.txt`** is a short final check, in three sections.
+
+### Mended
+
+- **The focus after deleting several items.** It now goes to the item that takes the place of the first one
+  deleted. Moving to a category, and unfollowing several channels, had the same fault and are mended too.
+- **Recently played: Ctrl+C and Ctrl+O on a download.** They now find the YouTube address, as in your
+  downloads. So do the description, related videos, comments and transcript, which had the same gap.
+
+### The wording, throughout the app
+
+You were right. The words were clear, but clipped: "Took 2 off the list", "yt-dlp is here now", "Enter opens
+one". I went through every message, question, label and menu, and rewrote about 430 of them. I also reworked
+much of the guide. For example:
+
+- "Took 2 items off the list; nothing was deleted" is now "Removed 2 items from the list. No files were
+  deleted."
+- "Not downloaded again" is now "Download cancelled."
+- "The person who makes VidFetch" is now "the developer".
+- "Chosen" is now "selected", the word Windows and JAWS use.
+- "Fetching" is now "loading" or "downloading", whichever it is.
+- The numbering option is now "Start playlist file names with a number, to keep them in order".
+
+Four names changed in ways you may notice:
+
+- "Leave it playing" is now **Play in the background**, to match your edit to the release notes.
+- "Where playing is" in the Play window is now **Position**, Alt+S instead of Alt+W.
+- "Listen to or download a web address" on home is now **Play or download from a web address**.
+- "Fetch Deno" in the File menu is now **Get Deno**.
+
+`CLAUDE.md` now has a rule on wording, so that new features follow it.
+
+### What was checked
+
+- All 99 automatic tests pass. One is new, for the focus after deleting.
+- In the running app, on made-up settings: deleting the first two items leaves you on the first, and
+  Recently played shows the description of a download.
+- The accessibility probe found nothing wrong in the Options, Play and New download windows.
+- `MAINTAINING-YOUTUBE.md`: nothing needed. No request to YouTube or any other site has changed. I did not
+  repeat the monthly check-up, which passed in entry 24.
+
+**Not checked:** how the new wording sounds in JAWS. I tested Ctrl+C and Ctrl+O in Recently played only through
+the description, which finds the video the same way, so as to leave your clipboard and browser alone.
+
+### Decided for later
+
+Saving selected items as a named playlist of your own goes into version 1.1, as you agreed.
+
+## Entry 24 — Your requests are in version 1.0, ready for a second test (2026-12-31)
+
+Everything you asked for in `test-milestone-13.txt` is built, on the branch `m16-v1`. Nothing is pushed or
+released. The test is in **`test-milestone-14.txt`**, in seven short sections. It uses the release build,
+already made.
+
+### What is new
+
+- **Choosing several items**, with BlisStudio's keys: Ctrl+Space, Ctrl+Up and Ctrl+Down, Shift with the
+  arrows, Ctrl+A. It works in your downloads, every YouTube list and the queue. Enter, Ctrl+D, Delete,
+  Ctrl+Shift+M and Ctrl+C then act on all of them. Deleting asks once, and names them.
+- **Context menus.** Every list now has one, with the key beside each item. They were missing from the queue,
+  the Category box and empty lists, and incomplete in Recently played, Your channels and playlists.
+- **New keys:** Ctrl+C copies the web address, Ctrl+O opens it in the browser.
+- **Softer sound while reading.** The description, comments and transcript now lower the sound over the Play
+  window, as F6 does, with the same option and volume. It comes back when you close them.
+- **Help, Report a problem:** by email, by copying an email's text, or on GitHub.
+- **Alt+F4 closes VidFetch** from the YouTube window in one press. Escape still goes to your downloads.
+
+### The Options menu: my thoughts
+
+**I agree, and built it.** Thirteen items is too many for a menu, and with a tick you cannot tell what an
+item does until you have changed it. Ctrl+comma now opens one window with everything, including the output
+folder and the volume for lowered sound. Escape leaves everything as it was.
+
+I kept four things in the menu, as they are changed often and are quicker there: Download as, Picture
+quality, Playing speed and Continuous play.
+
+### Fetching yt-dlp by itself: my thoughts
+
+**I agree here too, and built it.** Asking first only made sense if somebody might say no, and without
+yt-dlp VidFetch cannot download at all. The welcome message says what is being fetched, and how big it is.
+
+- **None on the computer:** fetched at first start, while you look around. It took about 6 to 15 seconds
+  here. VidFetch says when it is ready.
+- **One already installed:** VidFetch offers its own copy, once. If you say no, it uses the installed one.
+- **If fetching fails,** "Set up downloading" comes back on home, and VidFetch tries again at the next start.
+
+### A fault found on the way, and mended
+
+One download in the monthly check-up failed at its last step. Another program, probably the antivirus, had
+the new file open for a moment, and VidFetch gave up at once. It now waits up to 8 seconds. This covers
+downloads, captions, and fetching yt-dlp, Deno and updates.
+
+### What was checked
+
+- All 98 automatic tests pass, and so do steps 1 and 2 of the monthly check-up.
+- I ran the app on made-up settings: first start, choosing, playing, copying and deleting several, three
+  downloads queued, the sound going to 30 percent and back, Options, and Alt+F4.
+- The accessibility probe found nothing wrong in the main, YouTube, queue, Options and Report windows.
+- `MAINTAINING-YOUTUBE.md`: no new live test needed. Its test for fetching yt-dlp covers the first start, and
+  is now marked urgent. The rest depends on nothing outside this computer.
+- **The pip computer:** I installed an older yt-dlp with pip in a temporary folder here. VidFetch recognised
+  it, and had the right command to copy. The question itself has not been tried by you.
+
+**Not checked:** how any of it sounds in JAWS, and the email opening in your email program.
+
+Two things my testing did on your computer. My first run listed your real downloads, because the usual
+folder was not redirected; nothing was changed. And my tests put web addresses on the clipboard, over
+whatever you had copied.
+
+### Questions
+
+**Q1.** Report a problem gives the same email address as BlisStudio, your own. This repository is public, so
+the address will be too. Is that all right?
+ANSWER: Yes
+
+**Q2.** Alt+F4 in the Play window closes only the player, as Escape does. Should it close VidFetch too? I
+suggest leaving it.
+ANSWER: Ok.
+
+**Q3.** You mentioned creating a playlist from several items. VidFetch has no playlists of your own yet, so
+choosing several and pressing Enter plays just those, once. Shall 1.1 let you save them as a named playlist?
+I suggest yes.
+ANSWER: Yes
+
+## Entry 23 — Writing comments, without signing in (2026-12-31)
+
+**Decided by the user:** VidFetch does not sign in to Google, and does not use a Google key. Version 1.1 gets
+**Write a comment** instead.
+
+### Write a comment, in 1.1
+
+You type the comment in VidFetch. It copies the comment and opens the video in your browser, where you
+are already signed in. You paste it there, and post it. VidFetch says plainly that it is not posted yet.
+
+### Why not sign in
+
+- Google's rules for its official YouTube service cover the whole app. They forbid downloading, sound on
+  its own, playing in the background, and YouTube's undocumented services. VidFetch does all four.
+- Keeping commenting apart inside VidFetch does not change that, and the rules forbid disguising an app.
+- A key for searching comments falls under the same rules. So entry 22's Q1 is settled: no key. The search
+  that needs none, planned in entry 19, is the only one.
+
+### Could an internal browser do it, as in BlisStudio?
+
+**No.** It gets round the rules for the official service, but meets others:
+
+- **Google does not allow signing in from a browser inside another program.** People report being stopped
+  with "This browser or app may not be secure". I did not try it. BlisStudio's case is different:
+  you sign in to Suno there, and can do so without Google.
+- **It would bring the account into VidFetch.** Today VidFetch holds nothing that could be lost or stolen.
+- **It gains little.** It would show the same YouTube page as your own browser, where you are already
+  signed in and your screen reader is set up. Having VidFetch fill in the page itself would be automated
+  posting on your account, and would break whenever YouTube changes the page.
+
+If proper commenting is wanted one day, the honest way is a separate small app that only reads and writes
+comments, by Google's rules. VidFetch could open a video in it. It is not planned.
+
+## Entry 22 — A look at Smokestack 2.8.4 (2026-12-31)
+
+Smokestack is a Windows program for Mastodon, Telegram, WhatsApp and YouTube, made for screen reader users.
+I read its web page, its release notes, and the text inside the program. I did not run it.
+
+**There is no source code to read.** GitHub adds a "Source code" zip to every release by itself. This one
+holds only the readme. There is no licence either, so we can borrow ideas, but nothing else.
+
+### Was it inspired by VidFetch?
+
+**I found no sign of it.** It never mentions VidFetch, and it works differently: another window toolkit,
+channels read from YouTube's feeds, sound found by yt-dlp, and Google's official service for comments.
+
+Its newest features do match the request in entry 19 closely: watch history and Watch later from Google
+Takeout, and searching huge comment sections. But 2.8.4 came out about six hours before that request
+reached this log, and our plan has never been published. The likeliest reason is that both programs were
+asked for the same things. I cannot prove that.
+
+### A correction to entry 19
+
+I wrote that YouTube offers no comment search that I knew of. **It does,** in Google's official service.
+YouTube does the searching, over the whole comment section, up to 100 comments at a time, newest first. No
+sign-in is needed, but it does need a key, which each user makes for free on Google's developer site.
+A key shipped inside VidFetch would be public, and its daily allowance shared by everybody.
+
+### Worth borrowing for 1.1
+
+- **Comment search by YouTube, for those who have a key** (Q1). Everybody else gets the search planned in
+  entry 19, which needs nothing set up.
+- **Telling the export's files apart.** Choosing the wrong one gets a plain answer, such as "That's your
+  subscriptions file". VidFetch would go further: it opens the zip and finds the files itself.
+- **Titles without a key.** Playlist files hold no titles. YouTube has a small public lookup that gives the
+  title and channel. I tried it on two videos: under half a second each. Fetched for a page at a
+  time, that is quick enough.
+- **Long lists a part at a time,** 500 videos in Smokestack.
+- **Saying how many videos have no title,** and why: they may be private, or removed.
+- **Saving a list as a spreadsheet file** (Q2).
+
+One thing to do differently: the history page writes its dates in words, and Smokestack seems to know
+only English forms. VidFetch should show a date as written when it cannot read it, and still list the video.
+
+### Worth thinking about later
+
+- **A portable copy,** with its settings beside it, for a USB stick (Q3).
+- **Keys that work from any program** for next, volume and what is playing. The keyboard's own play keys, new
+  in 1.0, cover most of this.
+
+### Not for VidFetch
+
+- **Signing in to Google,** for commenting, liked videos and private playlists. Each user would have to
+  set up a project with Google first. VidFetch's strength is that it needs no account. The Takeout file
+  brings in the same playlists.
+- **Shipping yt-dlp and VLC inside.** Its installer is about 80 MB. VidFetch is under 1 MB.
+
+VidFetch already does more for YouTube itself: search, downloads, transcripts, continuous play and
+listening without yt-dlp. I found no sign of these in Smokestack.
+
+### Questions
+
+None of these holds up version 1.0.
+
+**Q1.** Shall 1.1 let people add a free Google key, to have YouTube search the comments? I suggest building
+the search that needs no key first, and adding this only if it proves too slow.
+ANSWER: Settled in entry 23: no key.
+
+**Q2.** Would saving a list as a spreadsheet file be useful? It is small to add. I suggest yes, in 1.1.
+ANSWER: Yes
+
+**Q3.** Has anybody asked for a portable copy? If not, I suggest leaving it.
+ANSWER: Maybe later.
+
+## Entry 21 — Version 1.0 is built, and ready for your test (2026-12-30)
+
+Everything in entry 20 is built, on the branch `m16-v1`. Nothing is pushed or released. The test is in
+**`test-milestone-13.txt`**, in eight short sections. It uses the release build, already made.
+
+### What is new
+
+- **Leave it playing.** F6 in the Play window goes back to your list, and the sound goes on. F6 again, or
+  Enter on what is playing, brings the window back. F7 to F12 work in both main windows, as in BlisStudio.
+  The YouTube window can be closed while its video plays on.
+- **A Playing menu**, and a context menu in the Play window.
+- **Your keyboard's play keys** work from any program, while VidFetch has something playing or paused.
+- **Lowering the sound** when you leave the Play window is in Options, off at first.
+- **Ctrl+I, Ctrl+K and Ctrl+T** in the Play window: description, comments and transcript.
+- **yt-dlp installed another way** is left alone. VidFetch's own copy comes first. When the installed one
+  refuses to update, a question offers VidFetch's own copy, or the command to copy.
+- **YouTube home has the File and Help menus.** While yt-dlp is missing, its last line is "Set up
+  downloading: yt-dlp is not here yet", and Enter fetches it.
+- **Help, About** says which yt-dlp is in use, where it is, and its version.
+
+### One change from the plan
+
+The Playing menu is **Alt+A**, not Alt+Y as entry 20 said. Alt+Y already opens the YouTube menu.
+
+### What I checked
+
+- The 91 automatic tests that need no network pass, and so do the live tests with YouTube, yt-dlp, a pip
+  copy, Deno and GitHub.
+- In the running app, on settings of its own: leaving and coming back, next, stop, lowering, going on to
+  the next one out of sight, closing the YouTube window while it plays, comments over the Play window, the
+  pip question, and fetching yt-dlp from YouTube home. Windows' own media controls worked too.
+- The accessibility probe found nothing wrong in the main window, YouTube home, the Play window or the new
+  question.
+- The live tests found one fault, now mended: VidFetch could not read the version of its own yt-dlp, so
+  About would have left it out.
+
+### What I could not check
+
+- What JAWS or NVDA says. That is the main reason for the test.
+- The play keys on a real keyboard or headset.
+- Ctrl+I and Ctrl+T in the Play window of the running app. Ctrl+K, which works the same way, was checked.
+
+One automatic test of the player, `plays_pauses_and_skips`, sometimes fails on timing. It does the same in
+the released version, so it is not new. It passed in the last run.
+
+### The monthly check-up
+
+One live test was added to `MAINTAINING-YOUTUBE.md`: that a pip copy still refuses in words VidFetch
+recognises. The rest of what is new does not depend on YouTube, or uses what the check-up already covers.
+
+### Next
+
+Once the test is done, version 1.0 can be released. Questions about that are in section 8 of the test
+file. Version 1.1 is entry 19, with your idea of a tree for comments and their replies.
+
+## Entry 20 — BlisStudio's player, other copies of yt-dlp, and getting lost in YouTube home (2026-12-30)
+
+Three more points for the new version. Nothing is built yet. Entry 19 has four questions still open.
+
+### 1. BlisStudio's player in VidFetch
+
+The two players share the same origin, so this fits well. **What VidFetch would gain, with the same keys:**
+
+- **F6** leaves the sound playing, and goes back to the list you came from. F6 there, or Enter on what
+  is playing, brings the Play window back. Escape still stops it.
+- **In every VidFetch window:** F7 pause/resume, Shift+F7 stop, F8 what is playing and where, F9 and
+  Shift+F9 next and previous, F11 and F12 quieter and louder. VidFetch uses none of these keys today.
+- **A Playing menu, Alt+Y,** in both windows, with the same commands.
+- **The keyboard's own play keys, and a headset's buttons,** from any program, while VidFetch has something
+  playing or paused.
+- **The sound lowered when you leave the Play window,** to a level F11 and F12 change (see Q1).
+- **A context menu in the Play window,** with everything its keys do.
+
+Searching, downloading, reading comments and following channels would all work while something plays.
+Continuous play carries on through the list you started in, even if you have moved to another. A
+copied link that plays takes the place of what is playing, as now.
+
+**Made for songs, so changed or left out:** liking, extending, marking for the trash, and reading along
+with the lyrics. In their place I suggest Ctrl+I, Ctrl+K and Ctrl+T in the Play window, for the
+description, comments and transcript of what is playing, the same keys as in the lists.
+
+**The hard part:** VidFetch has two windows, and the YouTube window can be closed while its video plays on.
+The player must belong to VidFetch itself, not to the window it was opened from. This is the largest of
+the three.
+
+### 2. When yt-dlp is already installed
+
+**What happens now.** If yt-dlp is on the computer's path, VidFetch uses that one, even if it has a copy
+of its own. Update yt-dlp then asks it to update itself, which one installed by pip refuses. There is
+also a quieter fault: VidFetch updates its own copy every two weeks, but never the installed one. That
+one grows old until downloads fail, and the message then sends the user to the menu item that cannot work.
+
+**What I suggest: VidFetch keeps a copy of its own, and leaves the installed one alone.**
+
+- VidFetch's own copy comes first, when there is one. The installed one is used until then, so nothing
+  changes for anyone it works for.
+- When the installed one cannot update itself, VidFetch says so plainly: "The yt-dlp on this computer was
+  installed with pip, so only pip can update it. VidFetch can fetch a copy of its own, and keep it up to date.
+  Yours is left as it is." The buttons: **Use VidFetch's own**, **Copy the update command**, and
+  **Cancel**.
+- The command is given only when yt-dlp says how it was installed. For pip, it is
+  `python -m pip install -U "yt-dlp[default]"`. If it does not say, VidFetch gives yt-dlp's own words.
+- A download that fails with an installed copy offers the same choice.
+- Help, About says which yt-dlp is in use, where it is, and its version. That helps with
+  support questions too.
+- For those who prefer their own, a choice in Options: use the yt-dlp installed on this computer.
+
+I would not have VidFetch run pip or winget itself. It breaks the rule that VidFetch starts no other
+program, and there are too many ways it could go wrong: several Pythons, or administrator rights.
+
+### 3. Getting lost in YouTube home
+
+**The cause.** VidFetch looks like one program, but it is two windows with different menus. YouTube home
+has Video, Go, Options and Help. File is only in the main window, and nothing in YouTube home says so.
+Its Help menu also has only the guide, without Check for a newer version or About.
+
+**yt-dlp makes it worse, in two ways I found:**
+
+- Nobody should have to look for it: VidFetch offers to fetch it at the first download. But the
+  File menu says Update yt-dlp, which sounds like a step to do first. If it is not there yet, choosing it only
+  says that VidFetch will ask later. **That is a dead end.**
+- If YouTube refuses the quick way of listening, the message says that listening needs yt-dlp, and to
+  download something first. It should simply offer to fetch it.
+
+**What I suggest, together:**
+
+- **(a) The same File menu in both windows,** first in the menu bar, with New download, the output
+  folder, yt-dlp, Deno, channels, backup and Exit. The full Help menu too. Then Alt+F works wherever
+  you are. This is the main cure.
+- **(b) The menu item becomes "Get or update yt-dlp",** and gets it if it is not there.
+- **(c) A last line in YouTube home while yt-dlp is missing:** "Set up downloading: yt-dlp is not here yet".
+  Enter fetches it, and the line goes. Those who only listen can ignore it.
+- **(d) The welcome says it in one sentence:** "There is nothing to install: VidFetch offers to fetch
+  what it needs."
+
+I considered two others. **Starting on the downloads** would bring File back, but greet a new user with an
+empty list. **Merging the two windows into one** would be the most thorough, but it rebuilds the heart of
+the app, and changes keys you and others know. I would see first whether (a) to (d) are enough.
+
+### The order I suggest
+
+1. **Point 3, then point 2:** small, and they stop people getting stuck today. They could be released by
+   themselves, as 0.8.1.
+2. **Playing in the background,** as 0.9.0, with the search in comments (entry 19, A).
+3. **Import from YouTube and Your library** (entry 19, B and C), once there is a real export to build from.
+
+For the monthly check-up: point 2 needs a check that the installed copy's refusal is still recognised.
+Points 1 and 3 need nothing, as they depend on nothing outside this computer.
+
+### Questions
+
+**Q1.** BlisStudio lowers music to 30 percent when you press F6. Most of what VidFetch plays is speech, which may
+be hard to follow that low. I suggest having the same option, but off to begin with. Agreed?
+ANSWER: Yes.
+
+**Q2.** In the Play window, are Ctrl+I, Ctrl+K and Ctrl+T, for description, comments and transcript, what you
+would want? Is there anything else from BlisStudio's player you would miss?
+ANSWER: No, sounds good.
+
+**Q3.** For yt-dlp: do you agree that VidFetch's own copy comes first, once there is one?
+ANSWER: Yes.
+
+**Q4.** On the computer with pip's yt-dlp, is it all right for VidFetch to have a second copy, of about 24 MB
+to download?
+ANSWER: Yes.
+
+**Q5.** For YouTube home, shall I do (a) to (d)?
+ANSWER: Yes.
+
+**Q6.** Shall points 2 and 3 be released first, as 0.8.1, or all together as 0.9.0? I suggest first.
+ANSWER: I'd quite like to release the whole set as v1.0.
+
+## Entry 19 — A user asks about watch history, Watch later, and searching comments (2026-12-30)
+
+### What VidFetch does today
+
+- **Watch history, Watch later, library:** no. It never signs in to YouTube. From a Google Takeout
+  file it reads only the subscriptions. It keeps its own list of the last hundred things played
+  (Ctrl+H). A public or unlisted playlist already opens from its link; a private one does not.
+- **Comments:** Ctrl+K shows the first 100, without replies, and there is no search. Copy all text is the
+  only way to search them elsewhere.
+
+### What is possible
+
+- **Google exports all of it.** The same Takeout zip that brings in subscriptions can hold the watch
+  history and every playlist, including Watch later and private ones. Several guides from 2026 describe
+  the files the same way. I have not seen a real export.
+- **History** has each video's title, address and date, and usually its channel. Google sends it as a
+  web page unless you choose JSON, so VidFetch should read both.
+- **Playlists, Watch later included, hold only the videos' ids and dates, no titles.** VidFetch would
+  have to ask YouTube for the titles, best done a page at a time as you read.
+- **An export is a copy, not a link.** It does not follow later changes, and nothing done in VidFetch
+  changes the YouTube account. A new export brings it up to date.
+- **YouTube offers no comment search that I know of,** so VidFetch would fetch the comments and search
+  them itself. I timed it on one video: 800 comments took 15 seconds, 20 at a time. At that speed,
+  5,000 would take about a minute and a half, and 50,000 about 15 minutes. That many requests could make YouTube
+  refuse for a while, so it needs a limit, and a way to stop.
+
+### The plan I suggest
+
+- **A. Search in comments.** The comments window gets a Search box. Typing words and pressing Enter
+  looks through what is there, then fetches more until it has read 2,000, saying how far it has got.
+  Escape stops it and keeps what was found. The results are the matching comments, whole. Search again to
+  go on through the next 2,000. The first version leaves replies out, and says so.
+- **B. Import from YouTube.** File, Import channels from a file becomes Import from YouTube or another
+  program, and takes channels, playlists and history from the same zip. It says what it found, and
+  asks which to bring in.
+- **C. Your library**, in the YouTube window: Watch later, Liked videos, your other playlists and your
+  watch history, each a list to play and download from. History has a search box. All of it stays
+  on this computer.
+
+I would build A first: it is the smaller, and useful to everyone. B and C belong together. For the
+monthly check-up, A needs a live test that reads several pages of comments, and C one that fetches
+titles from ids. B reads files, so it needs none.
+
+### Questions
+
+**Q1.** Shall I build A, then B and C, for the new version? I suggest yes.
+ANSWER: Yes
+
+**Q2.** Should comment search also look in replies? They cost at least one more request for each comment that has
+some, so it would be much slower. I suggest leaving them out at first.
+ANSWER: Yes. But a freature I would like would be for a user to be able to dig into comments they find interesting and read the replies. Maybe this could be a tree view, with the selected comment or reply displayed in a text box?
+
+**Q3.** For B and C, I need a real export to build from. Could you make one of your own, with only
+history and playlists chosen, and tell me where it is? It is personal, so I would read it only on this
+computer, and never commit it. Otherwise, the user who asked might describe theirs.
+ANSWER: Yes
+
+**Q4.** What other feedback have you gathered for this version?
+ANSWER: See log entry 20.
+Build the entries in log entry 20 as v1. Entries in log entry 19 can be the next 1.1.
+
+## Entry 18 — The check-up now keeps up with new features (2026-12-30)
+
+You asked that new features be added to the maintenance script when appropriate. This is on a new
+branch, `m15-upkeep`, ready for the new version to be built on.
+
+- **A rule for every milestone**, in `CLAUDE.md` and `MAINTAINING-YOUTUBE.md`: before it is finished,
+  each new or changed feature is weighed. If it depends on YouTube, another site, yt-dlp or GitHub,
+  it gets a live test and a place in the check-up. The log entry says what was added, or that
+  nothing was needed. The check-up's tests are also run before each release.
+- **An automatic guard:** `cargo test`, here and on GitHub, fails if a live test is missing from the
+  check-up, or if the check-up runs a test that no longer exists. I checked that it catches both. It
+  cannot notice a feature that has no live test at all; the rule covers that.
+- **Gaps filled.** The check-up missed several things VidFetch already does. It now also covers
+  MP4 with captions, MP3, a site other than YouTube, fetching yt-dlp, fetching Deno, and VidFetch's
+  own update. I ran all six, and they work.
+
+**Noticed on the way:** archive.org downloads can be very slow. A full-length cartoon had not
+finished after 200 seconds, when my time limit stopped it, so I do not know whether it would have
+finished. The check-up uses a small Wikimedia clip instead. The first start of a freshly fetched
+yt-dlp took 33 seconds, with other tests running at the same time.
+
+Nothing you can hear or see in VidFetch has changed, so there is no manual test.
+
 ## Entry 17 — Monthly YouTube check-up: everything works (2026-12-30)
 
 I went through `MAINTAINING-YOUTUBE.md`. Nothing has broken since 0.8.0-beta.1, so no code changed

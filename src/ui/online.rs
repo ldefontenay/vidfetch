@@ -37,6 +37,9 @@ const IDC_B_CLOSE: i32 = 1122;
 pub const IDM_PLAYLISTS: i32 = 2053;
 pub const IDM_CLOSE: i32 = 2054;
 
+/// Where the Options menu sits in this window, in step with vidfetch.rc.
+pub const OPTIONS_MENU: i32 = 4;
+
 /// How many channels are looked at at once.
 const AT_ONCE: usize = 8;
 /// How long a sound's address, from yt-dlp, is trusted: YouTube's last six
@@ -80,6 +83,8 @@ pub enum Place {
     History,
     Address,
     Downloads,
+    /// yt-dlp is not here yet: gets it.
+    SetUp,
 }
 
 /// YouTube home: everything VidFetch does, one line each, so a newcomer finds
@@ -88,7 +93,7 @@ fn home_rows(app: &App) -> Vec<Row> {
     let channels = app.channels.len();
     let played = history::load().len();
     let downloads = library::list_all(&app.cfg.output_folder(), None).len();
-    vec![
+    let mut rows = vec![
         Row::Home(Place::Search, "Search YouTube".into()),
         Row::Home(
             Place::New,
@@ -114,7 +119,7 @@ fn home_rows(app: &App) -> Vec<Row> {
                 format!("Recently played: {played}")
             },
         ),
-        Row::Home(Place::Address, "Listen to or download a web address".into()),
+        Row::Home(Place::Address, "Play or download from a web address".into()),
         Row::Home(
             Place::Downloads,
             if downloads == 0 {
@@ -123,7 +128,37 @@ fn home_rows(app: &App) -> Vec<Row> {
                 format!("Your downloads, in the main window: {downloads}")
             },
         ),
-    ]
+    ];
+    // Only if it could not be fetched as VidFetch started.
+    if ytdlp::find().is_none() && app.job.is_none() {
+        rows.push(Row::Home(
+            Place::SetUp,
+            "Set up downloading: yt-dlp is not installed yet".into(),
+        ));
+    }
+    rows
+}
+
+/// YouTube home counts again, if it is shown and something it says has
+/// changed; the line chosen stays chosen.
+pub fn refresh_home(app: &mut App) {
+    let Some(b) = app.browse else { return };
+    let rows = home_rows(app);
+    let at = downloads::chosen(list(b)).unwrap_or(0);
+    let Some(o) = app
+        .online
+        .last_mut()
+        .filter(|o| matches!(o.shows, Shows::Home))
+    else {
+        return;
+    };
+    let line = |r: &Row| r.line(false);
+    if o.rows.iter().map(line).eq(rows.iter().map(line)) {
+        return;
+    }
+    o.at = at.min(rows.len() - 1);
+    o.rows = rows;
+    show_top(b, app);
 }
 
 impl Row {
@@ -148,7 +183,7 @@ impl Row {
                 }
             }
             Row::Channel(c) => format!("{}: YouTube channel", c.name),
-            Row::Playlists(c) => format!("Playlists of {}: Enter lists them.", c.name),
+            Row::Playlists(c) => format!("Playlists by {}: press Enter to list them", c.name),
             Row::Playlist(p) if p.count.is_empty() => format!("{}: playlist", p.title),
             Row::Playlist(p) => format!("{}: playlist, {}", p.title, p.count),
             Row::Played(p) => {
@@ -157,7 +192,7 @@ impl Row {
                 } else if std::path::Path::new(&p.key).exists() {
                     "downloaded"
                 } else {
-                    "a download no longer there"
+                    "download no longer available"
                 };
                 let place = match places::get(&p.key) {
                     Some(at) => format!(", stopped at {}", listen::clock(at)),
@@ -169,7 +204,7 @@ impl Row {
                     youtube::ago(youtube::now(), p.when)
                 )
             }
-            Row::More(_) => "More: Enter fetches the next page.".into(),
+            Row::More(_) => "More: press Enter to load the next page".into(),
             Row::Home(_, line) => line.clone(),
         }
     }
@@ -182,7 +217,22 @@ impl Row {
         }
     }
 
-    /// The YouTube video it is, if it is one.
+    /// The YouTube video it is, or that a download played came from.
+    fn about(&self) -> Option<Video> {
+        self.video().or_else(|| match self {
+            Row::Played(p) => {
+                let id = youtube_id(&page_of(p)?)?;
+                Some(Video {
+                    id,
+                    title: p.name.clone(),
+                    ..Video::default()
+                })
+            }
+            _ => None,
+        })
+    }
+
+    /// The YouTube video it plays, if it is one: not for a download.
     fn video(&self) -> Option<Video> {
         match self {
             Row::Video { v, .. } => Some(v.clone()),
@@ -196,6 +246,20 @@ impl Row {
     }
 }
 
+/// The web address a download played came from, if VidFetch knows it.
+fn page_of(p: &Played) -> Option<String> {
+    let known = Some(p.page.clone()).filter(|page| !page.is_empty());
+    known.or_else(|| library::source_of(&Config::past_path()?, std::path::Path::new(&p.key)))
+}
+
+/// Has Recently played note where its downloads came from: before some are
+/// deleted, and forgotten.
+pub fn learn_sources() {
+    if let Some(record) = Config::past_path() {
+        history::learn(|file| library::source_of(&record, file));
+    }
+}
+
 /// A live stream, which VidFetch cannot take: it takes sound and picture over
 /// plain web requests, and a live stream only comes in pieces.
 fn is_live(v: &Video) -> bool {
@@ -203,8 +267,8 @@ fn is_live(v: &Video) -> bool {
 }
 
 const LIVE: &str =
-    "That is a live stream, which VidFetch cannot play or download while it is live. \
-                    Once it has ended, YouTube usually keeps it as an ordinary video.";
+    "VidFetch cannot play or download a live stream. Once the stream has ended, YouTube usually \
+     makes it available as an ordinary video.";
 
 #[derive(Clone)]
 pub enum Shows {
@@ -300,19 +364,15 @@ fn plain(name: &str) -> String {
 /// The list's label for what it shows: always with W as its letter.
 fn label(o: &Online) -> String {
     match &o.shows {
-        Shows::Search(q) => format!("&What YouTube found for {}:", plain(&q.text)),
-        Shows::Related(_, t) => format!(
-            "Videos related to {}, as YouTube suggests them, sho&wn:",
-            plain(t)
-        ),
-        Shows::ChannelSearch(c, q) => format!("&What {} has for {}:", plain(&c.name), plain(q)),
+        Shows::Search(q) => format!("Results sho&wn for {}:", plain(&q.text)),
+        Shows::Related(_, t) => format!("Videos related to {}, as sho&wn on YouTube:", plain(t)),
+        Shows::ChannelSearch(c, q) => {
+            format!("Results sho&wn from {} for {}:", plain(&c.name), plain(q))
+        }
         Shows::New => "Ne&w videos from your channels, newest first:".into(),
         Shows::Channels => "Channels you follo&w:".into(),
-        Shows::Channel(c) => format!("Latest videos from {}, ne&west first:", plain(&c.name)),
-        Shows::Playlists(c) => format!(
-            "Playlists of {}, as the channel sho&ws them:",
-            plain(&c.name)
-        ),
+        Shows::Channel(c) => format!("Latest videos by {}, ne&west first:", plain(&c.name)),
+        Shows::Playlists(c) => format!("Playlists sho&wn on the channel {}:", plain(&c.name)),
         Shows::Playlist(p) if p.title.is_empty() => {
             "Videos in the playlist, sho&wn in its order:".into()
         }
@@ -320,7 +380,7 @@ fn label(o: &Online) -> String {
             "Videos in the playlist {}, sho&wn in its order:",
             plain(&p.title)
         ),
-        Shows::History => "&What you played lately, newest first:".into(),
+        Shows::History => "Recently played, ne&west first:".into(),
         Shows::Home => "YouTube Home Menu:".into(),
     }
 }
@@ -334,7 +394,7 @@ fn title(o: &Online) -> String {
         Shows::New => "New videos from your channels".into(),
         Shows::Channels => "Your channels".into(),
         Shows::Channel(c) => c.name.clone(),
-        Shows::Playlists(c) => format!("Playlists of {}", c.name),
+        Shows::Playlists(c) => format!("Playlists by {}", c.name),
         Shows::Playlist(p) if p.title.is_empty() => "Playlist".into(),
         Shows::Playlist(p) => p.title.clone(),
         Shows::History => "Recently played".into(),
@@ -349,7 +409,7 @@ fn enter_words(row: Option<&Row>) -> &'static str {
         Some(Row::Channel(_)) => "O&pen channel  Enter",
         Some(Row::Playlists(_)) => "O&pen playlists  Enter",
         Some(Row::Playlist(_)) => "O&pen playlist  Enter",
-        Some(Row::More(_)) => "Fetch &more  Enter",
+        Some(Row::More(_)) => "Load &more  Enter",
         Some(Row::Home(..)) => "O&pen  Enter",
         _ => "&Play  Enter",
     }
@@ -362,6 +422,14 @@ fn top_row(app: &App, at: Option<usize>) -> Option<&Row> {
 fn chosen_row(hwnd: HWND, app: &App) -> Option<(usize, Row)> {
     let at = downloads::chosen(list(hwnd))?;
     Some((at, top_row(app, Some(at))?.clone()))
+}
+
+/// Every row chosen, in order.
+fn chosen_rows(hwnd: HWND, app: &App) -> Vec<Row> {
+    choose::rows(list(hwnd))
+        .into_iter()
+        .filter_map(|i| top_row(app, Some(i)).cloned())
+        .collect()
 }
 
 fn count_of(n: usize, one: &str, many: &str) -> String {
@@ -406,6 +474,7 @@ fn open<F: FnOnce(HWND, &mut App)>(hwnd: HWND, app: &mut App, first: F) {
         }
     };
     app.browse = Some(b);
+    super::OVER_MAIN.with(|o| o.set(Some((main, b))));
     // Home is always at the bottom, so Backspace comes back to it.
     app.online.push(Online {
         shows: Shows::Home,
@@ -439,6 +508,9 @@ fn run(b: HWND) {
             // VidFetch is ending: the main loop takes the quit.
             unsafe { PostQuitMessage(msg.wParam.0 as i32) };
             return;
+        }
+        if listen::dialog_message(&msg) {
+            continue;
         }
         let ours = msg.hwnd == b || unsafe { IsChild(b, msg.hwnd) }.as_bool();
         // Alt+W is the list's letter in every list, and YouTube Home Menu's
@@ -478,10 +550,15 @@ fn shortcut(key: u16) -> Option<i32> {
             _ => None,
         };
     }
+    if key == VK_OEM_COMMA.0 {
+        return Some(IDM_OPTIONS);
+    }
     match key as u8 {
+        b'N' => Some(IDM_ADD),
         b'F' => Some(IDM_SEARCH),
         b'L' => Some(IDM_NEW_VIDEOS),
         b'D' => Some(IDM_DOWNLOAD),
+        b'O' => Some(IDM_BROWSER),
         b'I' => Some(IDM_DESCRIBE),
         b'H' => Some(IDM_HISTORY),
         b'R' => Some(IDM_RELATED),
@@ -499,6 +576,7 @@ fn close(hwnd: HWND, app: &mut App) {
     }
     app.online.clear();
     app.browse = None;
+    super::OVER_MAIN.with(|o| o.set(None));
     let main = main_of(hwnd, app);
     unsafe {
         // Enabled first, so Windows hands the main window the focus.
@@ -511,6 +589,7 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam:
     match message {
         WM_INITDIALOG => {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, lparam.0);
+            choose::watch(list(hwnd), IDM_COPY);
             0
         }
         WM_FOUND => {
@@ -588,9 +667,17 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam:
             help(hwnd);
             1
         }
+        // Alt+F4 and the close button end VidFetch, as in the main window:
+        // pressing it twice was confusing (milestone 13 test, section 8).
+        // Escape goes back to the downloads.
         WM_CLOSE => {
             if let Some(app) = super::app(hwnd) {
-                close(hwnd, app);
+                if GetKeyState(VK_ESCAPE.0 as i32) < 0 {
+                    escape(hwnd, app);
+                } else {
+                    let main = main_of(hwnd, app);
+                    let _ = PostMessageW(Some(main), WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
             }
             1
         }
@@ -636,7 +723,15 @@ where
     let id = app.next_lookup;
     let stop = Arc::new(AtomicBool::new(false));
     app.lookup = Some((id, stop.clone()));
-    let to = hwnd.0 as isize;
+    // From the Play window, the main one hears, as that may go meanwhile.
+    let to = if listen::window() == Some(hwnd) {
+        app.play_lookup = Some(id);
+        main_of(hwnd, app)
+    } else {
+        app.play_lookup = None;
+        hwnd
+    };
+    let to = to.0 as isize;
     std::thread::spawn(move || {
         let Some(found) = work(&stop) else { return };
         if stop.load(Ordering::Relaxed) {
@@ -730,7 +825,11 @@ fn show_top(hwnd: HWND, app: &App) {
 
 /// The Enter button says what Enter does to the row chosen.
 fn name_enter(hwnd: HWND, app: &App) {
-    let text = enter_words(top_row(app, downloads::chosen(list(hwnd))));
+    let text = if choose::several(list(hwnd)) {
+        "&Play selected  Enter"
+    } else {
+        enter_words(top_row(app, downloads::chosen(list(hwnd))))
+    };
     if get_text(hwnd, IDC_OPEN) != text {
         set_text(hwnd, IDC_OPEN, text);
     }
@@ -779,11 +878,10 @@ fn go_to(hwnd: HWND, app: &mut App, place: Place) {
         Place::History => recently_played(hwnd, app),
         Place::Downloads => close(hwnd, app),
         Place::Address => {
-            let main = main_of(hwnd, app);
-            close(hwnd, app);
-            unsafe {
-                let _ = PostMessageW(Some(main), WM_COMMAND, WPARAM(IDM_ADD as usize), LPARAM(0));
-            }
+            command(hwnd, app, IDM_ADD);
+        }
+        Place::SetUp => {
+            command(hwnd, app, IDM_UPDATE_YTDLP);
         }
     }
 }
@@ -812,6 +910,14 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
         return;
     }
     app.lookup = None;
+    // What is only to read shows over whichever window is in front: the Play
+    // window, if that asked.
+    let hwnd = match &found {
+        Found::Describe { .. } | Found::Comments { .. } | Found::Transcript { .. } => {
+            super::front(hwnd, app)
+        }
+        _ => hwnd,
+    };
     match found {
         Found::Search {
             query,
@@ -826,20 +932,25 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
         } => new_found(hwnd, app, videos, listed, failed),
         Found::Comments { name, result } => match result {
             Ok(text) => {
-                message::comments(hwnd, &format!("Comments on {name}.\n{text}"));
+                listen::while_reading(|| {
+                    message::comments(hwnd, &format!("Comments on {name}\n{text}"))
+                });
                 focus(hwnd, IDC_LIST);
             }
             Err(why) => problem(
                 hwnd,
-                &format!("The comments of {name} could not be fetched: {why}"),
+                &format!("The comments on {name} could not be loaded: {why}"),
             ),
         },
         Found::Transcript { name, result } => match result {
             Ok(text) => {
-                message::transcript(hwnd, &format!("{name}\n\n{text}"));
+                listen::while_reading(|| message::transcript(hwnd, &format!("{name}\n\n{text}")));
                 focus(hwnd, IDC_LIST);
             }
-            Err(why) => problem(hwnd, &format!("No transcript of {name}: {why}")),
+            Err(why) => problem(
+                hwnd,
+                &format!("No transcript is available for {name}: {why}"),
+            ),
         },
         Found::Related {
             id,
@@ -852,7 +963,7 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
             Err(why) => not_found(
                 hwnd,
                 app,
-                &format!("The videos related to {title} could not be listed: {why}"),
+                &format!("The videos related to {title} could not be loaded: {why}"),
             ),
         },
         Found::ChannelSearch {
@@ -879,7 +990,7 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
             Err(why) => not_found(
                 hwnd,
                 app,
-                &format!("The videos of {} could not be listed: {why}", channel.name),
+                &format!("The videos by {} could not be loaded: {why}", channel.name),
             ),
         },
         Found::Playlists { channel, result } => match result {
@@ -888,7 +999,7 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
                 hwnd,
                 app,
                 &format!(
-                    "The playlists of {} could not be listed: {why}",
+                    "The playlists by {} could not be loaded: {why}",
                     channel.name
                 ),
             ),
@@ -904,7 +1015,7 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
                 hwnd,
                 app,
                 &format!(
-                    "The videos of {} could not be listed: {why}",
+                    "The videos by {} could not be loaded: {why}",
                     if playlist.title.is_empty() {
                         "that playlist"
                     } else {
@@ -923,7 +1034,7 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
         },
         Found::Follow(result) => match result {
             Ok((id, name)) => follow(hwnd, app, id, name),
-            Err(why) => problem(hwnd, &format!("No channel was followed: {why}")),
+            Err(why) => problem(hwnd, &format!("The channel could not be followed: {why}")),
         },
         Found::Listen { url, name } => play_address(hwnd, app, url, name),
         Found::Unfollow(result) => match result {
@@ -932,19 +1043,19 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
         },
         Found::Describe { name, result } => match result {
             Ok(text) => {
-                message::description(hwnd, &text);
+                listen::while_reading(|| message::description(hwnd, &text));
                 focus(hwnd, IDC_LIST);
             }
             Err(why) => problem(
                 hwnd,
-                &format!("The description of {name} could not be fetched: {why}"),
+                &format!("The description of {name} could not be loaded: {why}"),
             ),
         },
     }
 }
 
 fn problem(hwnd: HWND, text: &str) {
-    set_text(hwnd, IDC_STATUS, "Stopped by a problem.");
+    set_text(hwnd, IDC_STATUS, "Stopped because of a problem.");
     message::problem(hwnd, text);
     focus(hwnd, IDC_LIST);
 }
@@ -954,14 +1065,14 @@ fn problem(hwnd: HWND, text: &str) {
 fn check_query(text: &str) -> Option<String> {
     text.trim()
         .is_empty()
-        .then(|| "Type what to search for, such as Blender open movie.".to_string())
+        .then(|| "Please type something to search for, such as Blender open movie.".to_string())
 }
 
 /// Ctrl+F: asks what to search for, and how, then searches, in the YouTube
 /// window.
 fn search(hwnd: HWND, app: &mut App) {
     let Some(query) = crate::searchbox::ask(hwnd, &app.last_search) else {
-        say(hwnd, "Nothing searched.");
+        say(hwnd, "Search cancelled.");
         focus(hwnd, IDC_LIST);
         return;
     };
@@ -1014,7 +1125,7 @@ fn start_search(hwnd: HWND, app: &mut App, query: Query) {
 /// Enter on "More": the next page of what is shown.
 fn more(hwnd: HWND, app: &mut App, token: String) {
     let shows = app.online.last().map(|o| o.shows.clone());
-    say(hwnd, "Fetching more.");
+    say(hwnd, "Loading more.");
     match shows {
         Some(Shows::Search(query)) => look(hwnd, app, move |stop| {
             let result = youtube::search(&query, Some(&token), stop);
@@ -1084,7 +1195,7 @@ fn appended(hwnd: HWND, app: &mut App, r: youtube::Results) {
     o.at = first.min(o.rows.len().saturating_sub(1));
     show_top(hwnd, app);
     if n == 0 {
-        say(hwnd, "That was all: there are no more.");
+        say(hwnd, "There are no more results.");
     } else {
         say(
             hwnd,
@@ -1134,7 +1245,7 @@ fn searched(
             not_found(
                 hwnd,
                 app,
-                &format!("YouTube could not be searched for {}: {why}", query.text),
+                &format!("The YouTube search for {} failed: {why}", query.text),
             );
             return;
         }
@@ -1150,7 +1261,7 @@ fn searched(
         say(
             hwnd,
             &format!(
-                "YouTube found nothing for {}. Ctrl+F searches again.",
+                "YouTube found nothing for {}. Press Ctrl+F to search again.",
                 query.text
             ),
         );
@@ -1163,13 +1274,13 @@ fn searched(
         SearchFor::Playlists => count_of(n, "playlist", "playlists"),
     };
     let keys = if query.what == SearchFor::Videos {
-        " Enter plays the sound; Ctrl+D downloads."
+        " Press Enter to play one, or Ctrl+D to download it."
     } else {
-        " Enter opens one."
+        " Press Enter to open one."
     };
     let text = query.text.clone();
     let slow = if slow {
-        " YouTube's own search did not answer, so yt-dlp searched instead."
+        " YouTube did not respond, so these results come from yt-dlp."
     } else {
         ""
     };
@@ -1192,7 +1303,7 @@ fn show_related(hwnd: HWND, app: &mut App, id: String, title: String) {
         hwnd,
         app,
         Shows::Related(id.clone(), title.clone()),
-        &format!("Getting videos related to {title}."),
+        &format!("Loading videos related to {title}."),
     );
     look(hwnd, app, move |stop| {
         let result = youtube::related(&id, None, stop);
@@ -1211,8 +1322,8 @@ fn show_related(hwnd: HWND, app: &mut App, id: String, title: String) {
 fn related_found(hwnd: HWND, app: &mut App, id: String, title: String, r: youtube::Results) {
     let n = r.found();
     let said = format!(
-        "{} related to {title}. Enter plays one; Ctrl+R shows those related to it; Backspace \
-         goes back.",
+        "{} related to {title}. Press Enter to play one, Ctrl+R for videos related to it, or \
+         Backspace to go back.",
         count_of(n, "video", "videos")
     );
     arrive(
@@ -1238,7 +1349,7 @@ fn search_channel(hwnd: HWND, app: &mut App, channel: Channel) {
         "",
         check_query,
     ) else {
-        say(hwnd, "Nothing searched.");
+        say(hwnd, "Search cancelled.");
         focus(hwnd, IDC_LIST);
         return;
     };
@@ -1274,11 +1385,14 @@ fn channel_searched(
         if let Some(o) = app.online.last_mut() {
             o.loading = false;
         }
-        say(hwnd, &format!("{} has nothing for {query}.", channel.name));
+        say(
+            hwnd,
+            &format!("No videos by {} match {query}.", channel.name),
+        );
         return;
     }
     let said = format!(
-        "{} found in {} for {query}.",
+        "{} by {} found for {query}.",
         count_of(r.found(), "video", "videos"),
         channel.name
     );
@@ -1297,7 +1411,7 @@ fn channel_searched(
 
 /// Fetches a video's comments, to read in a window of their own.
 fn show_comments(hwnd: HWND, app: &mut App, id: String, name: String) {
-    say(hwnd, &format!("Fetching the comments on {name}."));
+    say(hwnd, &format!("Loading comments on {name}."));
     look(hwnd, app, move |stop| {
         let result = youtube::comments(&id, stop);
         if stop.load(Ordering::Relaxed) {
@@ -1309,12 +1423,21 @@ fn show_comments(hwnd: HWND, app: &mut App, id: String, name: String) {
 
 /// Fetches a video's captions as text, without downloading the video.
 fn show_transcript(hwnd: HWND, app: &mut App, id: String, name: String) {
-    if !may_use_ytdlp(hwnd) {
-        return;
-    }
-    say(hwnd, &format!("Fetching the transcript of {name}."));
+    say(
+        hwnd,
+        &format!("Loading the transcript of {name}.{}", first_ytdlp()),
+    );
     look(hwnd, app, move |stop| {
-        let exe = ytdlp_exe()?;
+        let exe = match ytdlp_exe(stop) {
+            Ok(exe) => exe,
+            Err(_) if stop.load(Ordering::Relaxed) => return None,
+            Err(why) => {
+                return Some(Found::Transcript {
+                    name,
+                    result: Err(why),
+                })
+            }
+        };
         let url = format!("https://www.youtube.com/watch?v={id}");
         let dir = std::env::temp_dir().join(format!("vidfetch-transcript-{id}"));
         let _ = std::fs::create_dir_all(&dir);
@@ -1327,7 +1450,7 @@ fn show_transcript(hwnd: HWND, app: &mut App, id: String, name: String) {
             Ok(Some((file, _))) => std::fs::read_to_string(&file)
                 .map(|t| crate::captions::as_text(&crate::captions::parse(&t)))
                 .map_err(|e| e.to_string()),
-            Ok(None) => Err("this video has no captions, in any language.".to_string()),
+            Ok(None) => Err("this video has no captions in any language.".to_string()),
             Err(e) => Err(e),
         };
         let _ = std::fs::remove_dir_all(&dir);
@@ -1340,9 +1463,9 @@ fn show_transcript(hwnd: HWND, app: &mut App, id: String, name: String) {
 /// The address of a video's sound, found on a thread, or at once if it was
 /// found lately: about half a second from YouTube itself, or about 4
 /// seconds through yt-dlp.
-fn sound_of(app: &App, url: &str) -> mpsc::Receiver<Result<String, String>> {
+fn sound_of(sounds: &Sounds, url: &str) -> mpsc::Receiver<Result<String, String>> {
     let (tx, rx) = mpsc::channel();
-    let sounds = app.sounds.clone();
+    let sounds = sounds.clone();
     let url = url.to_string();
     std::thread::spawn(move || {
         let _ = tx.send(find_sound(&sounds, &url));
@@ -1351,14 +1474,14 @@ fn sound_of(app: &App, url: &str) -> mpsc::Receiver<Result<String, String>> {
 }
 
 /// Finds the next one's sound while this one plays, so it starts at once.
-fn prefetch(app: &App, url: &str) {
-    let fresh = match app.sounds.lock().unwrap().get(url) {
+fn prefetch(sounds: &Sounds, url: &str) {
+    let fresh = match sounds.lock().unwrap().get(url) {
         Some(Sound::Finding) => true,
         Some(Sound::Found(_, when)) => when.elapsed() < FRESH,
         None => false,
     };
     if !fresh {
-        let sounds = app.sounds.clone();
+        let sounds = sounds.clone();
         let url = url.to_string();
         std::thread::spawn(move || {
             let _ = find_sound(&sounds, &url);
@@ -1366,48 +1489,24 @@ fn prefetch(app: &App, url: &str) {
     }
 }
 
-/// The user has agreed to fetching yt-dlp, for listening.
-static AGREED: AtomicBool = AtomicBool::new(false);
-/// One thread fetches it; the others wait for that one.
-static FETCHING: Mutex<()> = Mutex::new(());
-
-/// Whether yt-dlp is here or may be fetched, asking if need be. A first-time
-/// user's first act is likely to be listening, not downloading.
-fn may_use_ytdlp(hwnd: HWND) -> bool {
-    if ytdlp::find().is_some() || AGREED.load(Ordering::Relaxed) {
-        return true;
+/// yt-dlp, fetched first if there is none; for a thread to call.
+fn ytdlp_exe(stop: &AtomicBool) -> Result<PathBuf, String> {
+    match ytdlp::get(stop, &mut |_, _| {}) {
+        Ok(Some(exe)) => Ok(exe),
+        Ok(None) => Err("it was stopped.".into()),
+        Err(why) => Err(format!(
+            "yt-dlp is needed for this, and could not be downloaded: {why}"
+        )),
     }
-    if message::ask(
-        hwnd,
-        "VidFetch plays and downloads videos with yt-dlp, a free program that is not on this \
-         computer yet. Fetch it now from its own page on GitHub? The first time takes about a \
-         minute.",
-        "&Fetch it",
-        "&Cancel",
-        true,
-    ) {
-        AGREED.store(true, Ordering::Relaxed);
-        return true;
-    }
-    say(hwnd, "Listening needs yt-dlp, so nothing was played.");
-    focus(hwnd, IDC_LIST);
-    false
 }
 
-/// yt-dlp, fetched first if the user has agreed; for a thread to call.
-fn ytdlp_exe() -> Option<PathBuf> {
-    if let Some(exe) = ytdlp::find() {
-        return Some(exe);
+/// Said when yt-dlp has to be fetched before what was asked for.
+fn first_ytdlp() -> &'static str {
+    if ytdlp::find().is_some() {
+        ""
+    } else {
+        " VidFetch is downloading yt-dlp first, which may take a minute."
     }
-    if !AGREED.load(Ordering::Relaxed) {
-        return None;
-    }
-    let _one = FETCHING.lock().unwrap();
-    ytdlp::find().or_else(|| {
-        ytdlp::fetch(&AtomicBool::new(false), &mut |_, _| {})
-            .ok()
-            .flatten()
-    })
 }
 
 /// The video id of a YouTube address; None for other sites.
@@ -1438,17 +1537,11 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
         Some(id) => youtube::sound(id, &AtomicBool::new(false)),
         None => Err(String::new()),
     };
-    let r = direct.or_else(|_| match ytdlp_exe() {
-        None => Err(
-            "listening needs yt-dlp, which VidFetch fetches the first time you \
-                     download something."
-                .to_string(),
-        ),
-        Some(exe) => {
-            let stop = AtomicBool::new(false);
-            ytdlp::sound_address(&exe, url, &stop)
-                .and_then(|a| a.ok_or_else(|| "it was stopped.".to_string()))
-        }
+    let r = direct.or_else(|_| {
+        let stop = AtomicBool::new(false);
+        let exe = ytdlp_exe(&stop)?;
+        ytdlp::sound_address(&exe, url, &stop)
+            .and_then(|a| a.ok_or_else(|| "it was stopped.".to_string()))
     });
     let mut all = sounds.lock().unwrap();
     match &r {
@@ -1465,35 +1558,54 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
     r
 }
 
-/// What the Play window needs for the row at `i`: a video's sound comes
-/// from YouTube, a download's from its file. The next video's sound is
+/// Where a row is remembered (places.rs), if it can be played.
+fn play_key(row: &Row) -> Option<String> {
+    match (row.video(), row) {
+        (Some(v), _) => Some(places::of_video(&v.id)),
+        (None, Row::Played(p)) => Some(p.key.clone()),
+        _ => None,
+    }
+}
+
+/// Whether the Play window can go on to a row: not a download whose file has
+/// gone.
+fn can_step(row: &Row) -> bool {
+    row.playable()
+        && match (row.video(), row) {
+            (None, Row::Played(p)) => std::path::Path::new(&p.key).exists(),
+            _ => true,
+        }
+}
+
+/// What the Play window needs for the row at `i` in `rows`: a video's sound
+/// comes from YouTube, a download's from its file. The next video's sound is
 /// found meanwhile.
-fn track_at(hwnd: HWND, app: &mut App, i: usize) -> Option<listen::Track> {
-    let o = app.online.last()?;
-    let row = o.rows.get(i)?.clone();
-    let has_next = o.rows[i + 1..].iter().any(Row::playable);
-    let has_previous = o.rows[..i].iter().any(Row::playable);
-    let next = o.rows[i + 1..]
+fn track_at(main: HWND, sounds: &Sounds, rows: &[Row], i: usize) -> Option<listen::Track> {
+    let row = rows.get(i)?;
+    let has_next = rows[i + 1..].iter().any(can_step);
+    let has_previous = rows[..i].iter().any(can_step);
+    let next = rows[i + 1..]
         .iter()
-        .find(|r| r.playable())
+        .find(|r| can_step(r))
         .and_then(Row::video);
     if let Some(n) = next {
-        prefetch(app, &n.url());
+        prefetch(sounds, &n.url());
     }
+    let key = play_key(row)?;
     if let Some(v) = row.video() {
-        history::record(&places::of_video(&v.id), &v.title);
-        let source = listen::Source::Coming(sound_of(app, &v.url()));
-        let key = places::of_video(&v.id);
-        let (name, video) = (v.title.clone(), Some(v.id.clone()));
+        history::record(&key, &v.title);
+        let url = v.url();
         return Some(listen::Track {
-            source,
-            name,
+            source: listen::Source::Coming(sound_of(sounds, &url)),
+            name: v.title.clone(),
             key,
-            video,
-            page: Some(v.url()),
+            video: Some(v.id.clone()),
+            page: Some(url),
+            file: None,
+
             has_next,
             has_previous,
-            download: Some(Box::new(move || download_video(hwnd, &v))),
+            download: Some(Box::new(move || download_video(main, &v))),
         });
     }
     let Row::Played(p) = row else {
@@ -1504,9 +1616,11 @@ fn track_at(hwnd: HWND, app: &mut App, i: usize) -> Option<listen::Track> {
     Some(listen::Track {
         source: listen::Source::Ready(p.key.clone()),
         name: p.name.clone(),
-        key: p.key.clone(),
+        key,
         video: library::video_of(Config::past_path().as_deref(), &path),
         page: None,
+        file: Some(path),
+
         has_next,
         has_previous,
         download: None,
@@ -1514,59 +1628,105 @@ fn track_at(hwnd: HWND, app: &mut App, i: usize) -> Option<listen::Track> {
 }
 
 /// Enter on a video, or on something played lately: the Play window, which
-/// goes on through the list with Page Down and Page Up.
+/// goes on through the list with Page Down and Page Up. It keeps its own copy
+/// of the list, as this window may show another, or close, once the Play
+/// window is left.
 fn play_row(hwnd: HWND, app: &mut App, i: usize) {
     if let Some(Row::Played(p)) = top_row(app, Some(i)) {
         if p.video().is_none() && !std::path::Path::new(&p.key).exists() {
             let p = p.clone();
-            download_gone_file(hwnd, &PathBuf::from(&p.key), &p.name);
+            match page_of(&p) {
+                Some(url) => download_gone(hwnd, &PathBuf::from(&p.key), &p.name, url),
+                None => search_for_gone(hwnd, app, &p.name),
+            }
             return;
         }
     }
-    let Some(track) = track_at(hwnd, app, i) else {
+    let Some(o) = app.online.last() else { return };
+    play_from(hwnd, app, o.rows.clone(), i, false);
+}
+
+/// The same, among `rows`; `chosen`: the user chose just those, which play one
+/// after another whether or not continuous play is on.
+fn play_from(hwnd: HWND, app: &mut App, rows: Vec<Row>, i: usize, chosen: bool) {
+    let Some(key) = rows.get(i).and_then(play_key) else {
         return;
     };
-    let (speed, play_next, cut) = (app.cfg.speed, app.cfg.play_next, app.cfg.cut_silence);
-    let mut step = move |next: bool| -> Option<listen::Track> {
-        let app = unsafe { super::app(hwnd) }?;
-        let lb = list(hwnd);
-        let at = downloads::chosen(lb)?;
-        let o = app.online.last()?;
-        let to = if next {
-            (at + 1..o.rows.len()).find(|&i| o.rows[i].playable())
-        } else {
-            (0..at).rev().find(|&i| o.rows[i].playable())
-        }?;
-        unsafe {
-            SendMessageW(lb, LB_SETCURSEL, Some(WPARAM(to)), None);
-        }
-        name_enter(hwnd, app);
-        track_at(hwnd, app, to)
-    };
-    let mut l = listen::Listen {
-        track,
-        speed,
-        play_next,
-        cut_silence: cut,
-        step: Some(&mut step),
-    };
-    let r = listen::show(hwnd, &mut l);
-    let (speed, name) = (l.speed, l.track.name.clone());
-    drop(l);
-    let Some(app) = (unsafe { super::app(hwnd) }) else {
+    if !chosen && listen::playing_now(&key) {
+        listen::back_to();
         return;
-    };
-    keep_speed(app, speed);
-    match r {
-        Err(why) => problem(hwnd, &format!("{name} could not be played: {why}")),
-        // Shown, not said: the Play window said it all.
-        Ok(()) => set_text(
-            hwnd,
-            IDC_STATUS,
-            &format!("Stopped playing {name}. Enter carries on from there."),
-        ),
     }
-    focus(hwnd, IDC_LIST);
+    listen::stop();
+    let (main, sounds) = (main_of(hwnd, app), app.sounds.clone());
+    let Some(track) = track_at(main, &sounds, &rows, i) else {
+        return;
+    };
+    let mut at = i;
+    let step = move |next: bool| -> Option<listen::Track> {
+        let to = if next {
+            (at + 1..rows.len()).find(|&i| can_step(&rows[i]))
+        } else {
+            (0..at).rev().find(|&i| can_step(&rows[i]))
+        }?;
+        at = to;
+        follow_row(main, play_key(&rows[to]));
+        track_at(main, &sounds, &rows, to)
+    };
+    listen::show(
+        main,
+        listen::Listen {
+            track,
+            speed: app.cfg.speed,
+            play_next: app.cfg.play_next || chosen,
+            cut_silence: app.cfg.cut_silence,
+            step: Some(Box::new(step)),
+        },
+    );
+}
+
+/// Chooses the row that plays now in the list shown, until the Play window
+/// is left.
+fn follow_row(main: HWND, key: Option<String>) {
+    if !listen::follows() {
+        return;
+    }
+    let Some(app) = (unsafe { super::app(main) }) else {
+        return;
+    };
+    let (Some(b), Some(o)) = (app.browse, app.online.last()) else {
+        return;
+    };
+    if let Some(i) = o.rows.iter().position(|r| play_key(r) == key) {
+        choose::go_to(list(b), i);
+        name_enter(b, app);
+    }
+}
+
+/// Enter on something played whose file has gone, and its address with it:
+/// offers to look for it on YouTube.
+fn search_for_gone(hwnd: HWND, app: &mut App, name: &str) {
+    if message::ask(
+        hwnd,
+        &format!(
+            "{name} is no longer on this computer, and its original web address is not known. \
+             Search YouTube for it?"
+        ),
+        "&Search YouTube",
+        "&Cancel",
+        true,
+    ) {
+        start_search(
+            hwnd,
+            app,
+            Query {
+                text: name.to_string(),
+                ..Query::default()
+            },
+        );
+    } else {
+        say(hwnd, "Search cancelled.");
+        focus(hwnd, IDC_LIST);
+    }
 }
 
 /// Enter on a download whose file has gone: offers to download it again,
@@ -1577,12 +1737,16 @@ pub fn download_gone_file(hwnd: HWND, path: &std::path::Path, name: &str) {
         say(
             hwnd,
             &format!(
-                "{name} is no longer on this computer, and VidFetch does not know where it came \
-                 from. Delete takes it off this list."
+                "{name} is no longer on this computer, and its original web address is not known. \
+                 Press Delete to remove it from this list."
             ),
         );
         return;
     };
+    download_gone(hwnd, path, name, url);
+}
+
+fn download_gone(hwnd: HWND, path: &std::path::Path, name: &str, url: String) {
     if !message::ask(
         hwnd,
         &format!("{name} is no longer on this computer. Download it again?"),
@@ -1590,7 +1754,7 @@ pub fn download_gone_file(hwnd: HWND, path: &std::path::Path, name: &str) {
         "&Cancel",
         true,
     ) {
-        say(hwnd, "Not downloaded.");
+        say(hwnd, "Download cancelled.");
         focus(hwnd, IDC_LIST);
         return;
     }
@@ -1604,7 +1768,7 @@ pub fn download_gone_file(hwnd: HWND, path: &std::path::Path, name: &str) {
         .map(PathBuf::from)
         .unwrap_or_else(|| app.cfg.download_folder());
     HUSH.with(|h| h.set(true));
-    submit(main, app, url, false, None, folder);
+    submit(main, app, url, false, None, folder, Some(name.to_string()));
     HUSH.with(|h| h.set(false));
     say(hwnd, &get_text(main, IDC_STATUS));
     focus(hwnd, IDC_LIST);
@@ -1623,17 +1787,19 @@ pub fn listen_address(hwnd: HWND, app: &mut App, url: String) {
     };
     // A YouTube video needs no yt-dlp: its sound and name come from YouTube.
     let video = youtube_id(&url);
-    if video.is_none() && !may_use_ytdlp(hwnd) {
-        return;
-    }
-    say(hwnd, "Please wait.");
-    prefetch(app, &url);
+    let first = if video.is_none() { first_ytdlp() } else { "" };
+    say(hwnd, &format!("Please wait.{first}"));
+    prefetch(&app.sounds, &url);
     look(hwnd, app, move |stop| {
         let name = video
             .and_then(|id| youtube::details(&id, stop).ok())
             .map(|d| d.title)
             .filter(|t| !t.is_empty())
-            .or_else(|| ytdlp_exe().and_then(|exe| ytdlp::title(&exe, &url, false, stop)))
+            .or_else(|| {
+                ytdlp_exe(stop)
+                    .ok()
+                    .and_then(|exe| ytdlp::title(&exe, &url, false, stop))
+            })
             .unwrap_or_else(|| url.clone());
         if stop.load(Ordering::Relaxed) {
             return None;
@@ -1658,7 +1824,7 @@ fn open_address(hwnd: HWND, app: &mut App, url: String) {
             b,
             app,
             Shows::Channel(Channel::named("", "the channel")),
-            "Finding the channel.",
+            "Looking up the channel.",
         );
         look(b, app, move |stop| {
             let r = youtube::channel_of(&url, stop);
@@ -1672,44 +1838,41 @@ fn open_address(hwnd: HWND, app: &mut App, url: String) {
 
 /// Plays one web address, on its own.
 fn play_address(hwnd: HWND, app: &mut App, url: String, name: String) {
-    let video = ytdlp::video_id(&url).filter(|_| ytdlp::is_youtube(&url));
+    let video = youtube_id(&url);
     let key = match &video {
-        Some(id) => {
-            let key = places::of_video(id);
-            history::record(&key, &name);
-            key
-        }
+        Some(id) => places::of_video(id),
         None => url.clone(),
     };
+    if listen::playing_now(&key) {
+        listen::back_to();
+        return;
+    }
+    if video.is_some() {
+        history::record(&key, &name);
+    }
+    let main = main_of(hwnd, app);
     let address = url.clone();
     let track = listen::Track {
-        source: listen::Source::Coming(sound_of(app, &url)),
-        name: name.clone(),
+        source: listen::Source::Coming(sound_of(&app.sounds, &url)),
+        name,
         key,
         video,
         page: Some(url),
+        file: None,
         has_next: false,
         has_previous: false,
-        download: Some(Box::new(move || download_address(hwnd, &address))),
+        download: Some(Box::new(move || download_address(main, &address))),
     };
-    let mut l = listen::Listen {
-        track,
-        speed: app.cfg.speed,
-        play_next: false,
-        cut_silence: app.cfg.cut_silence,
-        step: None,
-    };
-    let r = listen::show(hwnd, &mut l);
-    let speed = l.speed;
-    let Some(app) = (unsafe { super::app(hwnd) }) else {
-        return;
-    };
-    keep_speed(app, speed);
-    match r {
-        Err(why) => problem(hwnd, &format!("{name} could not be played: {why}")),
-        Ok(()) => set_text(hwnd, IDC_STATUS, &format!("Stopped playing {name}.")),
-    }
-    focus(hwnd, IDC_LIST);
+    listen::show(
+        main,
+        listen::Listen {
+            track,
+            speed: app.cfg.speed,
+            play_next: app.cfg.play_next,
+            cut_silence: app.cfg.cut_silence,
+            step: None,
+        },
+    );
 }
 
 /// Ctrl+D while listening to a web address; what to say.
@@ -1719,23 +1882,24 @@ fn download_address(hwnd: HWND, url: &str) -> String {
     };
     let main = main_of(hwnd, app);
     if !download_again(main, app, url) {
-        return "Not downloaded again.".into();
+        return "Download cancelled.".into();
     }
     let folder = app.cfg.download_folder();
     HUSH.with(|h| h.set(true));
-    submit(main, app, url.to_string(), false, None, folder);
+    submit(main, app, url.to_string(), false, None, folder, None);
     HUSH.with(|h| h.set(false));
     get_text(main, IDC_STATUS)
 }
 
 /// Ctrl+H: what was played lately.
 fn recently_played(hwnd: HWND, app: &mut App) {
-    let all = history::load();
+    learn_sources();
+    let all = history::settled(youtube_id);
     if all.is_empty() {
         say(
             hwnd,
-            "Nothing played yet. What you play, downloaded or from YouTube, is listed in Recently \
-             played, with where you stopped.",
+            "You have not played anything yet. Everything you play is listed here, along with the \
+             point where you stopped.",
         );
         return;
     }
@@ -1753,8 +1917,8 @@ fn recently_played(hwnd: HWND, app: &mut App) {
             },
             replace,
             &format!(
-                "{}, newest first. Enter carries on where you stopped; Delete takes one off the \
-                 list.",
+                "{}, newest first. Press Enter to resume where you stopped, or Delete to remove \
+                 an item from the list.",
                 count_of(n, "recently played item", "recently played items")
             ),
         );
@@ -1781,34 +1945,131 @@ pub fn download_video(hwnd: HWND, v: &Video) -> String {
             .into_owned();
         if !message::ask(
             owner,
-            &format!("Already downloaded as {name}, at this quality. Download it again?"),
+            &format!(
+                "You have already downloaded this at the same quality, as {name}. Download \
+                it again?"
+            ),
             "&Download again",
             "&Cancel",
             false,
         ) {
-            return "Not downloaded again.".into();
+            return "Download cancelled.".into();
         }
     }
     let main = main_of(hwnd, app);
     let folder = app.cfg.download_folder();
     HUSH.with(|h| h.set(true));
-    submit(main, app, v.url(), false, None, folder);
+    let title = Some(v.title.clone());
+    submit(main, app, v.url(), false, None, folder, title);
     HUSH.with(|h| h.set(false));
     get_text(main, IDC_STATUS)
+}
+
+/// Ctrl+D with several chosen: every video among them, and every playlist
+/// and channel whole, one after another. Asks once about those already here,
+/// and once about whole playlists.
+fn download_several(hwnd: HWND, app: &mut App, rows: &[Row]) {
+    let (mut videos, mut whole, mut live) = (Vec::new(), Vec::new(), 0);
+    for row in rows {
+        match row {
+            Row::Video { v, .. } if is_live(v) => live += 1,
+            Row::Channel(c) | Row::Playlists(c) => whole.push((c.videos_url(), c.name.clone())),
+            Row::Playlist(p) => whole.push((p.url(), p.title.clone())),
+            row => videos.extend(row.video().map(|v| (v.id.clone(), v.url(), v.title))),
+        }
+    }
+    let lines = job::past_lines(app.cfg.format, app.cfg.lines);
+    let format = app.cfg.format.word();
+    let here = |id: &str| {
+        Config::past_path().is_some_and(|r| library::already(&r, id, format, lines).is_some())
+    };
+    let old = videos.iter().filter(|v| here(&v.0)).count();
+    if old > 0 {
+        let again = if old == videos.len() {
+            format!("You have already downloaded all {old} selected videos at this quality.")
+        } else {
+            format!(
+                "You have already downloaded {old} of the {} selected videos at this quality.",
+                videos.len()
+            )
+        };
+        if !message::ask(
+            hwnd,
+            &format!("{again} Download them again, or skip them?"),
+            "&Download them again",
+            "&Skip them",
+            false,
+        ) {
+            videos.retain(|v| !here(&v.0));
+        }
+    }
+    if !whole.is_empty()
+        && !message::ask(
+            hwnd,
+            &format!(
+                "Download every video from each of the following? Each will have its own folder. \
+                 A channel can contain hundreds of videos.\n\n{}",
+                whole
+                    .iter()
+                    .map(|w| w.1.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ),
+            "&Download all",
+            "&Skip them",
+            false,
+        )
+    {
+        whole.clear();
+    }
+    let asked = videos.len() + whole.len();
+    let main = main_of(hwnd, app);
+    let waiting = |app: &App| app.queue.len() + usize::from(app.current.is_some());
+    let before = waiting(app);
+    HUSH.with(|h| h.set(true));
+    let all = videos
+        .into_iter()
+        .map(|(_, url, title)| (url, title, false))
+        .chain(whole.into_iter().map(|(url, title)| (url, title, true)));
+    for (url, title, whole) in all {
+        let folder = app.cfg.download_folder();
+        submit(main, app, url, whole, None, folder, Some(title));
+    }
+    HUSH.with(|h| h.set(false));
+    let added = waiting(app).saturating_sub(before);
+    let mut said = if added == 0 {
+        "There is nothing to download.".to_string()
+    } else {
+        format!(
+            "{} added to the queue. To view the queue, press Ctrl+Q in the main window.",
+            count(added)
+        )
+    };
+    if asked > added {
+        said += &format!(" {} already in the queue.", asked - added);
+    }
+    if live > 0 {
+        said += &format!(
+            " {} skipped, as live streams cannot be downloaded.",
+            count_of(live, "live stream", "live streams")
+        );
+    }
+    say(hwnd, &said);
+    focus(hwnd, IDC_LIST);
 }
 
 /// Asks, then downloads every video of `url`, a channel's or a playlist's,
 /// into a folder of its own.
 fn download_all(hwnd: HWND, app: &mut App, url: String, question: &str) {
-    if !message::ask(hwnd, question, "&Download them all", "&Cancel", false) {
-        say(hwnd, "Nothing downloaded.");
+    if !message::ask(hwnd, question, "&Download all", "&Cancel", false) {
+        say(hwnd, "Download cancelled.");
         focus(hwnd, IDC_LIST);
         return;
     }
     let main = main_of(hwnd, app);
     let folder = app.cfg.download_folder();
     HUSH.with(|h| h.set(true));
-    submit(main, app, url, true, None, folder);
+    submit(main, app, url, true, None, folder, None);
     HUSH.with(|h| h.set(false));
     say(hwnd, &get_text(main, IDC_STATUS));
     focus(hwnd, IDC_LIST);
@@ -1816,9 +2077,9 @@ fn download_all(hwnd: HWND, app: &mut App, url: String, question: &str) {
 
 // ---------------------------------------------------------------- channels
 
-const NO_CHANNELS: &str = "You follow no channels yet. Follow one from the context menu of a \
-                           video YouTube found, or of one of your downloads, or with its address \
-                           in New download, Ctrl+N.";
+const NO_CHANNELS: &str = "You are not following any channels yet. To follow one, open the \
+    context menu of a video or a download, or paste the channel's address into New download, \
+    Ctrl+N.";
 
 /// Ctrl+L: what is new from the channels followed.
 fn new_videos(hwnd: HWND, app: &mut App) {
@@ -1833,7 +2094,7 @@ fn new_videos(hwnd: HWND, app: &mut App) {
             app,
             Shows::New,
             &format!(
-                "Looking for new videos from your {}.",
+                "Checking your {} for new videos.",
                 count_of(list.len(), "channel", "channels")
             ),
         );
@@ -1905,16 +2166,17 @@ fn new_found(
     channels::save(&app.channels);
     let mut said = match fresh {
         0 => format!(
-            "Nothing new since you last looked. The latest {} from your {channels}, newest first.",
+            "There is nothing new since you last checked. Showing the latest {} from your \
+             {channels}, newest first.",
             count_of(total, "video", "videos")
         ),
         n => format!(
-            "{} since you last looked, from your {channels}, newest first; {total} in all.",
+            "{} since you last checked your {channels}. Showing {total} in all, newest first.",
             count_of(n, "new video", "new videos")
         ),
     };
     if !failed.is_empty() {
-        said += &format!(" Not reached: {}.", failed.join("; "));
+        said += &format!(" These could not be checked: {}.", failed.join("; "));
     }
     let rows = videos
         .into_iter()
@@ -1943,7 +2205,8 @@ fn your_channels(hwnd: HWND, app: &mut App) {
         let rows = app.channels.iter().cloned().map(Row::Channel).collect();
         let replace = matches!(app.online.last().map(|o| &o.shows), Some(Shows::Channels));
         let said = format!(
-            "You follow {}. Enter shows one's latest videos; Delete stops following it.",
+            "You follow {}. Press Enter to view a channel's latest videos, or Delete to unfollow \
+             it.",
             count_of(app.channels.len(), "channel", "channels")
         );
         push(
@@ -1967,7 +2230,7 @@ fn show_channel(hwnd: HWND, app: &mut App, channel: Channel) {
         hwnd,
         app,
         Shows::Channel(channel.clone()),
-        &format!("Getting the latest videos from {}.", channel.name),
+        &format!("Loading the latest videos by {}.", channel.name),
     );
     look(hwnd, app, move |stop| {
         let result = youtube::channel_page(&channel.id, stop).map(|(_, r)| r);
@@ -1985,18 +2248,18 @@ fn show_channel(hwnd: HWND, app: &mut App, channel: Channel) {
 fn channel_found(hwnd: HWND, app: &mut App, channel: Channel, r: youtube::Results) {
     let followed = app.channels.iter().any(|c| c.id == channel.id);
     let said = format!(
-        "The latest {} from {}, newest first. {}The last line lists its playlists.{}",
+        "The latest {} by {}, newest first. {}The last line opens the channel's playlists.{}",
         count_of(r.videos.len(), "video", "videos"),
         channel.name,
         if r.more.is_some() {
-            "More, near the end, fetches older ones. "
+            "Choose More, near the end, to load older videos. "
         } else {
             ""
         },
         if followed {
             ""
         } else {
-            " You do not follow this channel; the context menu can."
+            " You are not following this channel. To follow it, use the context menu."
         }
     );
     let mut rows = rows_of(r);
@@ -2020,7 +2283,7 @@ fn show_playlists(hwnd: HWND, app: &mut App, channel: Channel) {
         hwnd,
         app,
         Shows::Playlists(channel.clone()),
-        &format!("Getting the playlists of {}.", channel.name),
+        &format!("Loading the playlists by {}.", channel.name),
     );
     look(hwnd, app, move |stop| {
         let result = youtube::channel_playlists(&channel.id, stop);
@@ -2038,12 +2301,16 @@ fn playlists_found(hwnd: HWND, app: &mut App, channel: Channel, list: Vec<Playli
         }
         say(
             hwnd,
-            &format!("{} has no playlists. Backspace goes back.", channel.name),
+            &format!(
+                "{} has no playlists. Press Backspace to go back.",
+                channel.name
+            ),
         );
         return;
     }
     let said = format!(
-        "{} of {}. Enter shows one's videos; Ctrl+D downloads a whole playlist.",
+        "{} by {}. Press Enter to view a playlist's videos, or Ctrl+D to download the whole \
+         playlist.",
         count_of(list.len(), "playlist", "playlists"),
         channel.name
     );
@@ -2067,9 +2334,9 @@ fn show_playlist(hwnd: HWND, app: &mut App, playlist: Playlist) {
         app,
         Shows::Playlist(playlist.clone()),
         &if playlist.title.is_empty() {
-            "Getting the playlist's videos.".to_string()
+            "Loading the playlist.".to_string()
         } else {
-            format!("Getting the videos of {}.", playlist.title)
+            format!("Loading the videos in {}.", playlist.title)
         },
     );
     look(hwnd, app, move |stop| {
@@ -2095,12 +2362,13 @@ fn playlist_found(hwnd: HWND, app: &mut App, mut playlist: Playlist, mut r: yout
         r.more = None;
     }
     let more = if r.more.is_some() {
-        " More, at the end, fetches the rest."
+        " Choose More, at the end, to load the rest."
     } else {
         ""
     };
     let said = format!(
-        "{} in the playlist {}, in its order. Enter plays one; Ctrl+D downloads it.{more}",
+        "{} in the playlist {}, in playlist order. Press Enter to play one, or Ctrl+D to download \
+         it.{more}",
         count_of(n, "video", "videos"),
         playlist.title
     );
@@ -2120,7 +2388,7 @@ fn playlist_found(hwnd: HWND, app: &mut App, mut playlist: Playlist, mut r: yout
 /// Follows the channel `id`, called `name`.
 fn follow(hwnd: HWND, app: &mut App, id: String, name: String) {
     if let Some(c) = app.channels.iter().find(|c| c.id == id) {
-        say(hwnd, &format!("You already follow {}.", c.name));
+        say(hwnd, &format!("You are already following {}.", c.name));
         return;
     }
     let mut c = Channel::named(&id, &name);
@@ -2131,15 +2399,15 @@ fn follow(hwnd: HWND, app: &mut App, id: String, name: String) {
     say(
         hwnd,
         &format!(
-            "Now following {name}. Ctrl+L shows what is new from your channels; Ctrl+Shift+L \
-             lists them."
+            "You are now following {name}. Press Ctrl+L for new videos from your channels, or \
+             Ctrl+Shift+L for the list of channels."
         ),
     );
 }
 
 /// Follows the channel of an address typed in New download.
 pub fn follow_address(hwnd: HWND, app: &mut App, url: String) {
-    say(hwnd, "Finding the channel.");
+    say(hwnd, "Looking up the channel.");
     look(hwnd, app, move |stop| {
         let r = youtube::channel_of(&url, stop);
         if stop.load(Ordering::Relaxed) {
@@ -2151,7 +2419,7 @@ pub fn follow_address(hwnd: HWND, app: &mut App, url: String) {
 
 /// Follows the channel of a video, found by its id.
 fn follow_video(hwnd: HWND, app: &mut App, id: String, name: &str) {
-    say(hwnd, &format!("Finding the channel of {name}."));
+    say(hwnd, &format!("Looking up the channel for {name}."));
     look(hwnd, app, move |stop| {
         let r = youtube::details(&id, stop).map(|d| (d.channel_id, d.channel));
         if stop.load(Ordering::Relaxed) {
@@ -2161,23 +2429,55 @@ fn follow_video(hwnd: HWND, app: &mut App, id: String, name: &str) {
     });
 }
 
+/// Asks, then stops following all of `cs`.
+fn unfollow_several(hwnd: HWND, app: &mut App, cs: &[Channel]) {
+    let names: Vec<&str> = cs.iter().map(|c| c.name.as_str()).collect();
+    if !message::ask(
+        hwnd,
+        &format!(
+            "Unfollow these {} channels? Your downloads from them will be kept.\n\n{}",
+            cs.len(),
+            names.join("\n")
+        ),
+        "&Unfollow them",
+        "&Keep following",
+        false,
+    ) {
+        say(hwnd, "You are still following these channels.");
+        focus(hwnd, IDC_LIST);
+        return;
+    }
+    app.channels.retain(|x| !cs.iter().any(|c| c.id == x.id));
+    channels::save(&app.channels);
+    refill_channels(hwnd, app);
+    say(
+        hwnd,
+        &format!(
+            "You have unfollowed {} channels. You now follow {}.",
+            cs.len(),
+            count_of(app.channels.len(), "channel", "channels")
+        ),
+    );
+    focus(hwnd, IDC_LIST);
+}
+
 /// Asks, then stops following `c`.
 fn unfollow(hwnd: HWND, app: &mut App, c: &Channel) {
     if !app.channels.iter().any(|x| x.id == c.id) {
-        say(hwnd, &format!("You do not follow {}.", c.name));
+        say(hwnd, &format!("You are not following {}.", c.name));
         return;
     }
     if !message::ask(
         hwnd,
         &format!(
-            "Stop following {}? Whatever you downloaded from it stays where it is.",
+            "Unfollow {}? Your downloads from this channel will be kept.",
             c.name
         ),
-        "&Stop following",
+        "&Unfollow",
         "&Keep following",
         false,
     ) {
-        say(hwnd, &format!("Still following {}.", c.name));
+        say(hwnd, &format!("You are still following {}.", c.name));
         focus(hwnd, IDC_LIST);
         return;
     }
@@ -2187,7 +2487,7 @@ fn unfollow(hwnd: HWND, app: &mut App, c: &Channel) {
     let left = count_of(app.channels.len(), "channel", "channels");
     say(
         hwnd,
-        &format!("No longer following {}. You follow {left}.", c.name),
+        &format!("You have unfollowed {}. You now follow {left}.", c.name),
     );
     focus(hwnd, IDC_LIST);
 }
@@ -2201,7 +2501,10 @@ fn refill_channels(hwnd: HWND, app: &mut App) {
         return;
     }
     o.rows = app.channels.iter().cloned().map(Row::Channel).collect();
-    o.at = downloads::chosen(list(hwnd))
+    // Where the first of those gone was.
+    o.at = choose::rows(list(hwnd))
+        .first()
+        .copied()
         .unwrap_or(0)
         .min(o.rows.len().saturating_sub(1));
     show_top(hwnd, app);
@@ -2215,7 +2518,7 @@ fn video_of(e: &library::Entry) -> Option<String> {
 }
 
 fn describe_id(hwnd: HWND, app: &mut App, id: String, name: String) {
-    say(hwnd, &format!("Fetching the description of {name}."));
+    say(hwnd, &format!("Loading the description of {name}."));
     look(hwnd, app, move |stop| {
         let result = youtube::details(&id, stop).map(|d| {
             let mut head = vec![d.channel.clone()];
@@ -2226,7 +2529,7 @@ fn describe_id(hwnd: HWND, app: &mut App, id: String, name: String) {
                 head.push(listen::clock(d.seconds as f64));
             }
             let body = if d.description.trim().is_empty() {
-                "It has no description.".to_string()
+                "This video has no description.".to_string()
             } else {
                 d.description
             };
@@ -2237,6 +2540,25 @@ fn describe_id(hwnd: HWND, app: &mut App, id: String, name: String) {
         }
         Some(Found::Describe { name, result })
     });
+}
+
+/// Reads about the video in the Play window `play`.
+pub fn read_playing(play: HWND, app: &mut App, what: super::Read, id: String, name: String) {
+    match what {
+        super::Read::Description => describe_id(play, app, id, name),
+        super::Read::Comments => show_comments(play, app, id, name),
+        super::Read::Transcript => show_transcript(play, app, id, name),
+    }
+}
+
+/// Stops what the Play window was looking up, as it has closed.
+pub fn stop_play_lookup(app: &mut App) {
+    let id = app.play_lookup.take();
+    if app.lookup.as_ref().is_some_and(|(n, _)| Some(*n) == id) {
+        if let Some((_, stop)) = app.lookup.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
 }
 
 /// The main window's commands that open the YouTube window, and those of
@@ -2255,7 +2577,8 @@ pub fn download_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             if e.is_playlist() && id != IDM_COPY && id != IDM_BROWSER {
                 say(
                     hwnd,
-                    "That works on one video: Enter shows the playlist's videos, then choose one.",
+                    "This applies to a single video. Press Enter to open the playlist, then \
+                     select a video.",
                 );
                 return true;
             }
@@ -2267,10 +2590,7 @@ pub fn download_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                     None,
                 ) => say(
                     hwnd,
-                    &format!(
-                        "VidFetch does not know which YouTube video {} came from.",
-                        e.name
-                    ),
+                    &format!("The YouTube address of {} is not known.", e.name),
                 ),
                 (IDM_DESCRIBE, Some(v)) => describe_id(hwnd, app, v, e.name.clone()),
                 (IDM_RELATED, Some(v)) => {
@@ -2281,7 +2601,7 @@ pub fn download_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 (IDM_TRANSCRIPT, Some(v)) => show_transcript(hwnd, app, v, e.name.clone()),
                 (IDM_FOLLOW, Some(v)) => follow_video(hwnd, app, v, &e.name),
                 (IDM_UNFOLLOW, Some(v)) => {
-                    say(hwnd, &format!("Finding the channel of {}.", e.name));
+                    say(hwnd, &format!("Looking up the channel for {}.", e.name));
                     look(hwnd, app, move |stop| {
                         let r = youtube::details(&v, stop).map(|d| (d.channel_id, d.channel));
                         if stop.load(Ordering::Relaxed) {
@@ -2290,15 +2610,11 @@ pub fn download_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                         Some(Found::Unfollow(r))
                     });
                 }
-                (_, known) => {
-                    let url = match &e.kind {
-                        Kind::Playlist { url, .. } if !url.is_empty() => Some(url.clone()),
-                        _ => known.map(|v| format!("https://www.youtube.com/watch?v={v}")),
-                    };
-                    let Some(url) = url else {
+                _ => {
+                    let Some(url) = address_of(&e) else {
                         say(
                             hwnd,
-                            &format!("VidFetch does not know where {} came from.", e.name),
+                            &format!("The web address of {} is not known.", e.name),
                         );
                         return true;
                     };
@@ -2309,6 +2625,33 @@ pub fn download_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         _ => return false,
     }
     true
+}
+
+/// The web address a download came from, if VidFetch knows it.
+pub fn address_of(e: &library::Entry) -> Option<String> {
+    match &e.kind {
+        Kind::Playlist { url, .. } if !url.is_empty() => Some(url.clone()),
+        _ => library::source_of(&Config::past_path()?, &e.path),
+    }
+}
+
+/// Copies the addresses `urls` of the `asked` items chosen, one on each line.
+pub fn copy_several(hwnd: HWND, urls: &[String], asked: usize) {
+    let said = if urls.is_empty() {
+        "No web address is known for the selected items.".to_string()
+    } else if !downloads::copy(hwnd, &urls.join("\r\n")) {
+        "The clipboard is in use by another program. Please try again.".to_string()
+    } else {
+        let without = match asked - urls.len() {
+            0 => String::new(),
+            n => format!(" {n} had no known address."),
+        };
+        format!(
+            "Copied {}, one per line.{without}",
+            count_of(urls.len(), "web address", "web addresses")
+        )
+    };
+    say(hwnd, &said);
 }
 
 /// Whether a download is known to have come from YouTube, for the menus.
@@ -2324,13 +2667,13 @@ fn address(hwnd: HWND, url: &str, name: &str, copy: bool) {
         } else {
             say(
                 hwnd,
-                "Windows would not let VidFetch use the clipboard. Try again.",
+                "The clipboard is in use by another program. Please try again.",
             );
         }
     } else if downloads::browse(url) {
-        say(hwnd, &format!("Opening {name} in the browser."));
+        say(hwnd, &format!("Opening {name} in your browser."));
     } else {
-        say(hwnd, "Windows could not open the browser.");
+        say(hwnd, "Your browser could not be opened.");
     }
 }
 
@@ -2354,6 +2697,93 @@ fn follows(app: &App, c: &Channel) -> bool {
     app.channels.iter().any(|x| x.id == c.id)
 }
 
+/// The web address and name of a row, if it has one.
+fn row_address(row: &Row) -> Option<(String, String)> {
+    match row {
+        Row::Channel(c) | Row::Playlists(c) => Some((c.url(), c.name.clone())),
+        Row::Playlist(p) => Some((p.url(), p.title.clone())),
+        Row::Played(p) if p.video().is_none() => page_of(p).map(|url| (url, p.name.clone())),
+        row => row.about().map(|v| (v.url(), v.title)),
+    }
+}
+
+/// What acts on every row chosen, when several are; false for anything else,
+/// which acts on the one with the focus.
+fn on_several(hwnd: HWND, app: &mut App, id: i32) -> bool {
+    if !choose::several(list(hwnd)) {
+        return false;
+    }
+    let rows = chosen_rows(hwnd, app);
+    match id {
+        IDM_OPEN => match rows.iter().position(can_step) {
+            Some(at) => play_from(hwnd, app, rows, at, true),
+            None => return false,
+        },
+        IDM_DOWNLOAD => download_several(hwnd, app, &rows),
+        IDM_COPY => {
+            let urls: Vec<String> = rows
+                .iter()
+                .filter_map(row_address)
+                .map(|(url, _)| url)
+                .collect();
+            copy_several(hwnd, &urls, rows.len());
+        }
+        IDM_DELETE | IDM_UNFOLLOW => {
+            let followed: Vec<Channel> = rows
+                .iter()
+                .filter_map(|r| match r {
+                    Row::Channel(c) if follows(app, c) => Some(c.clone()),
+                    _ => None,
+                })
+                .collect();
+            let played: Vec<String> = rows
+                .iter()
+                .filter_map(|r| match r {
+                    Row::Played(p) => Some(p.key.clone()),
+                    _ => None,
+                })
+                .collect();
+            if followed.len() > 1 {
+                unfollow_several(hwnd, app, &followed);
+            } else if id == IDM_DELETE && !played.is_empty() {
+                forget_played(hwnd, app, &played);
+            } else {
+                return false;
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// Takes those remembered as `keys` off Recently played.
+fn forget_played(hwnd: HWND, app: &mut App, keys: &[String]) {
+    let Some(o) = app.online.last_mut() else {
+        return;
+    };
+    let taken = |r: &Row| matches!(r, Row::Played(p) if keys.contains(&p.key));
+    let first = o.rows.iter().position(taken).unwrap_or(0);
+    let name = match o.rows.get(first) {
+        Some(Row::Played(p)) if keys.len() == 1 => p.name.clone(),
+        _ => count_of(keys.len(), "item", "items"),
+    };
+    for key in keys {
+        history::remove(key);
+    }
+    o.rows.retain(|r| !taken(r));
+    o.at = first.min(o.rows.len().saturating_sub(1));
+    let left = if o.rows.is_empty() {
+        "The list is now empty. Press Backspace to go back.".to_string()
+    } else {
+        format!("{} left.", count_of(o.rows.len(), "item", "items"))
+    };
+    show_top(hwnd, app);
+    say(
+        hwnd,
+        &format!("Removed {name} from the list. No files were deleted. {left}"),
+    );
+}
+
 /// A command in the YouTube window. False for what it does not know.
 fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
     if super::is_option(id) {
@@ -2365,9 +2795,23 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         say(hwnd, &get_text(main, IDC_STATUS));
         return true;
     }
+    if super::is_shared(id) {
+        super::command(hwnd, app, id);
+        if let Some(app) = unsafe { super::app(hwnd) } {
+            refresh_home(app);
+        }
+        return true;
+    }
+    if on_several(hwnd, app, id) {
+        return true;
+    }
     let row = chosen_row(hwnd, app);
     let r = row.as_ref().map(|(_, r)| r);
     match id {
+        IDM_CHOOSE_ALL => {
+            focus(hwnd, IDC_LIST);
+            choose::all(list(hwnd));
+        }
         IDM_SEARCH => search(hwnd, app),
         IDM_NEW_VIDEOS => new_videos(hwnd, app),
         IDM_CHANNELS => your_channels(hwnd, app),
@@ -2376,21 +2820,21 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         IDM_HOME => go_home(hwnd, app),
         IDM_CLOSE => close(hwnd, app),
         IDM_HELP => help(hwnd),
-        IDM_RELATED => match r.and_then(Row::video) {
+        IDM_RELATED => match r.and_then(Row::about) {
             Some(v) => show_related(hwnd, app, v.id, v.title),
-            None => say(hwnd, "Choose a video in the list first."),
+            None => say(hwnd, "Please select a video first."),
         },
-        IDM_COMMENTS => match r.and_then(Row::video) {
+        IDM_COMMENTS => match r.and_then(Row::about) {
             Some(v) => show_comments(hwnd, app, v.id, v.title),
-            None => say(hwnd, "Choose a video in the list first."),
+            None => say(hwnd, "Please select a video first."),
         },
-        IDM_TRANSCRIPT => match r.and_then(Row::video) {
+        IDM_TRANSCRIPT => match r.and_then(Row::about) {
             Some(v) => show_transcript(hwnd, app, v.id, v.title),
-            None => say(hwnd, "Choose a video in the list first."),
+            None => say(hwnd, "Please select a video first."),
         },
         IDM_SEARCH_CHANNEL => match channel_in(app, r) {
             Some(c) => search_channel(hwnd, app, c),
-            None => say(hwnd, "Choose a channel, or a video from one, first."),
+            None => say(hwnd, "Please select a channel or a video first."),
         },
         IDM_OPEN => match row {
             Some((_, Row::Video { v, .. })) if is_live(&v) => say(hwnd, LIVE),
@@ -2400,7 +2844,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             Some((_, Row::Playlist(p))) => show_playlist(hwnd, app, p),
             Some((_, Row::More(t))) => more(hwnd, app, t),
             Some((_, Row::Home(place, _))) => go_to(hwnd, app, place),
-            None => say(hwnd, "The list is empty. Backspace goes back."),
+            None => say(hwnd, "The list is empty. Press Backspace to go back."),
         },
         IDM_DOWNLOAD => match row {
             Some((_, Row::Channel(c))) | Some((_, Row::Playlists(c))) => download_all(
@@ -2408,8 +2852,9 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 app,
                 c.videos_url(),
                 &format!(
-                    "Download every video of {}, into a folder of its own? A channel can have \
-                     hundreds. Ctrl+U fetches only its new ones later.",
+                    "Download every video by {} into a separate folder? A channel can contain \
+                     hundreds of videos. Later, press Ctrl+U in your downloads to add only the \
+                     new ones.",
                     c.name
                 ),
             ),
@@ -2418,8 +2863,8 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 app,
                 p.url(),
                 &format!(
-                    "Download the whole playlist {}{}, into a folder of its own? Ctrl+U fetches \
-                     only its new videos later.",
+                    "Download the whole playlist {}{} into a separate folder? Later, press Ctrl+U \
+                     in your downloads to add only the new videos.",
                     p.title,
                     if p.count.is_empty() {
                         String::new()
@@ -2435,11 +2880,11 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                     say(hwnd, &said);
                     focus(hwnd, IDC_LIST);
                 }
-                None => say(hwnd, "That is a download already."),
+                None => say(hwnd, "This is already downloaded."),
             },
-            None => say(hwnd, "Choose a video in the list first."),
+            None => say(hwnd, "Please select a video first."),
         },
-        IDM_DESCRIBE => match r.and_then(Row::video) {
+        IDM_DESCRIBE => match r.and_then(Row::about) {
             Some(v) if !v.description.trim().is_empty() => {
                 message::description(
                     hwnd,
@@ -2451,13 +2896,13 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 focus(hwnd, IDC_LIST);
             }
             Some(v) => describe_id(hwnd, app, v.id.clone(), v.title.clone()),
-            None => say(hwnd, "Choose a video in the list first."),
+            None => say(hwnd, "Please select a video first."),
         },
-        IDM_CHANNEL => match (channel_in(app, r), r.and_then(Row::video)) {
+        IDM_CHANNEL => match (channel_in(app, r), r.and_then(Row::about)) {
             (Some(c), _) => show_channel(hwnd, app, c),
             // Related videos do not say their channel's id.
             (None, Some(v)) => {
-                say(hwnd, "Finding the channel.");
+                say(hwnd, "Looking up the channel.");
                 look(hwnd, app, move |stop| {
                     let r = youtube::details(&v.id, stop).map(|d| (d.channel_id, d.channel));
                     if stop.load(Ordering::Relaxed) {
@@ -2466,38 +2911,23 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                     Some(Found::OpenChannel(r))
                 });
             }
-            (None, None) => say(hwnd, "VidFetch does not know this one's channel."),
+            (None, None) => say(hwnd, "The channel for this item is not known."),
         },
         IDM_PLAYLISTS => match channel_in(app, r) {
             Some(c) => show_playlists(hwnd, app, c),
-            None => say(hwnd, "VidFetch does not know this one's channel."),
+            None => say(hwnd, "The channel for this item is not known."),
         },
         IDM_FOLLOW => match (r, channel_in(app, r)) {
             (_, Some(c)) => follow(hwnd, app, c.id, c.name),
-            (Some(row), None) => match row.video() {
+            (Some(row), None) => match row.about() {
                 Some(v) => follow_video(hwnd, app, v.id.clone(), &v.title),
-                None => say(hwnd, "Choose a video in the list first."),
+                None => say(hwnd, "Please select a video first."),
             },
-            (None, None) => say(hwnd, "Choose a video in the list first."),
+            (None, None) => say(hwnd, "Please select a video first."),
         },
         IDM_DELETE if matches!(r, Some(Row::Played(_))) => {
-            if let Some((at, Row::Played(p))) = row {
-                history::remove(&p.key);
-                if let Some(o) = app.online.last_mut() {
-                    o.rows.remove(at);
-                    o.at = at.min(o.rows.len().saturating_sub(1));
-                }
-                show_top(hwnd, app);
-                let left = app.online.last().map_or(0, |o| o.rows.len());
-                let left = if left == 0 {
-                    "The list is empty now; Backspace goes back.".to_string()
-                } else {
-                    format!("{} left.", count_of(left, "item", "items"))
-                };
-                say(
-                    hwnd,
-                    &format!("Took {} off the list; nothing was deleted. {left}", p.name),
-                );
+            if let Some((_, Row::Played(p))) = row {
+                forget_played(hwnd, app, &[p.key]);
             }
         }
         IDM_UNFOLLOW | IDM_DELETE => match channel_in(app, r) {
@@ -2506,26 +2936,19 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             }
             _ if id == IDM_DELETE => say(
                 hwnd,
-                "Delete takes something off Recently played, or stops following a channel in \
-                 Your channels. Downloads are deleted in the main window.",
+                "Delete removes items from Recently played, or unfollows a channel in Your \
+                 channels. To delete a download, go to the main window.",
             ),
-            _ => say(hwnd, "Choose a channel, or a video from one, first."),
+            _ => say(hwnd, "Please select a channel or a video first."),
         },
-        IDM_COPY | IDM_BROWSER => {
-            let url_name = match r {
-                Some(Row::Channel(c)) | Some(Row::Playlists(c)) => Some((c.url(), c.name.clone())),
-                Some(Row::Playlist(p)) => Some((p.url(), p.title.clone())),
-                Some(row) => row.video().map(|v| (v.url(), v.title)),
-                None => None,
-            };
-            match url_name {
-                Some((url, name)) => address(hwnd, &url, &name, id == IDM_COPY),
-                None => say(
-                    hwnd,
-                    "That is a download, with no web address VidFetch knows.",
-                ),
-            }
-        }
+        IDM_COPY | IDM_BROWSER => match r.and_then(row_address) {
+            Some((url, name)) => address(hwnd, &url, &name, id == IDM_COPY),
+            None if !matches!(r, Some(Row::Played(_))) => say(hwnd, "Please select a video first."),
+            None => say(
+                hwnd,
+                "That is a download, with no web address VidFetch knows.",
+            ),
+        },
         _ => return false,
     }
     true
@@ -2534,11 +2957,15 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 /// Greys out what cannot apply to the row chosen, as the user asked
 /// (milestone 4 test, section 1); the buttons stay as they are.
 fn init_menu(hwnd: HWND, app: &App, menu: HMENU) {
-    // The Options menu is the third, after Video and Go.
-    super::fill_options(super::submenu(unsafe { GetMenu(hwnd) }, 2), &app.cfg, menu);
+    super::fill_options(
+        super::submenu(unsafe { GetMenu(hwnd) }, OPTIONS_MENU),
+        &app.cfg,
+        menu,
+    );
+    super::fill_playing(menu);
     let row = chosen_row(hwnd, app).map(|(_, r)| r);
     let r = row.as_ref();
-    let video = r.and_then(Row::video);
+    let video = r.and_then(Row::about);
     let channel = channel_in(app, r);
     let followed = channel.as_ref().is_some_and(|c| follows(app, c));
     let whole = matches!(
@@ -2552,8 +2979,11 @@ fn init_menu(hwnd: HWND, app: &App, menu: HMENU) {
             MF_BYCOMMAND | if on { MF_ENABLED } else { MF_GRAYED },
         );
     };
+    enable(IDM_UPDATE_YTDLP, app.job.is_none());
+    enable(IDM_DENO, app.job.is_none());
+    enable(IDM_BACKUP, !app.channels.is_empty());
     enable(IDM_OPEN, r.is_some());
-    enable(IDM_DOWNLOAD, video.is_some() || whole);
+    enable(IDM_DOWNLOAD, r.and_then(Row::video).is_some() || whole);
     enable(IDM_DESCRIBE, video.is_some());
     enable(
         IDM_CHANNEL,
@@ -2577,95 +3007,148 @@ fn init_menu(hwnd: HWND, app: &App, menu: HMENU) {
         matches!(r, Some(Row::Played(_) | Row::Channel(_))),
     );
     enable(IDM_BACK, app.online.len() > 1);
+    enable(IDM_CHOOSE_ALL, r.is_some());
+    if choose::several(list(hwnd)) {
+        let rows = chosen_rows(hwnd, app);
+        let any = rows.iter().any(|r| row_address(r).is_some());
+        enable(IDM_DOWNLOAD, any);
+        enable(IDM_COPY, any);
+    }
 }
 
-/// The context menu for the row chosen.
+/// The context menu for the row chosen, or for all of those chosen.
 fn context_menu(hwnd: HWND, app: &mut App, at: LPARAM) {
     let lb = list(hwnd);
-    let (x, y) = (
-        (at.0 & 0xFFFF) as i16 as i32,
-        ((at.0 >> 16) & 0xFFFF) as i16 as i32,
-    );
-    let mouse = (x, y) != (-1, -1);
-    if mouse {
-        choose_under(lb, x, y);
+    let mouse = at_mouse(at);
+    if let Some((x, y)) = mouse {
+        choose::under(lb, x, y);
     }
-    let Some((_, row)) = chosen_row(hwnd, app) else {
-        say(hwnd, "The list is empty. Backspace goes back.");
-        return;
-    };
-    let shown_channel = matches!(app.online.last().map(|o| &o.shows), Some(Shows::Channel(_)));
-    let channel = channel_in(app, Some(&row));
-    let followed = channel.as_ref().is_some_and(|c| follows(app, c));
-    let mut items: Vec<(i32, &str)> = match &row {
-        Row::Video { .. } => {
-            let mut items = vec![
-                (IDM_OPEN, "&Play\tEnter"),
-                (IDM_DOWNLOAD, "&Download\tCtrl+D"),
-                (IDM_DESCRIBE, "Show d&escription\tCtrl+I"),
-                (IDM_RELATED, "Related &videos\tCtrl+R"),
-                (IDM_COMMENTS, "Co&mments\tCtrl+K"),
-                (IDM_TRANSCRIPT, "&Transcript\tCtrl+T"),
-            ];
-            if !shown_channel {
-                items.push((IDM_CHANNEL, "Show &channel"));
-            }
-            if channel.is_some() {
-                items.push((IDM_PLAYLISTS, "Show channel's p&laylists"));
-                items.push((IDM_SEARCH_CHANNEL, "Search t&his channel...\tCtrl+Shift+F"));
-            }
-            if followed {
-                items.push((IDM_UNFOLLOW, "&Unfollow channel..."));
-            } else {
-                items.push((IDM_FOLLOW, "&Follow channel"));
-            }
-            items.extend([
-                (IDM_COPY, "Cop&y web address"),
-                (IDM_BROWSER, "Open in &browser"),
-            ]);
-            items
+    let rows = chosen_rows(hwnd, app);
+    let mut items = match rows.as_slice() {
+        [] => vec![
+            (IDM_SEARCH, "&Search YouTube...\tCtrl+F"),
+            (IDM_HOME, "YouTube &home\tCtrl+Y"),
+        ],
+        [row] => {
+            let shown = matches!(app.online.last().map(|o| &o.shows), Some(Shows::Channel(_)));
+            let channel = channel_in(app, Some(row));
+            let followed = channel.as_ref().is_some_and(|c| follows(app, c));
+            menu_for(row, shown, channel.is_some(), followed)
         }
+        rows => several_menu(rows),
+    };
+    if app.online.len() > 1 {
+        items.extend([(0, ""), BACK]);
+    }
+    if let Some(id) = downloads::context_menu(hwnd, lb, mouse, &items) {
+        command(hwnd, app, id);
+    }
+}
+
+const BACK: (i32, &str) = (IDM_BACK, "Bac&k\tBackspace");
+
+/// With several rows chosen: what can be done to them all.
+fn several_menu(rows: &[Row]) -> Items {
+    let mut items = Vec::new();
+    if rows.iter().any(can_step) {
+        items.push((IDM_OPEN, "&Play them, one after another\tEnter"));
+    }
+    if rows.iter().any(|r| row_address(r).is_some()) {
+        items.extend([
+            (IDM_DOWNLOAD, "&Download them\tCtrl+D"),
+            (IDM_COPY, "Cop&y their web addresses\tCtrl+C"),
+        ]);
+    }
+    if rows.iter().all(|r| matches!(r, Row::Played(_))) {
+        items.push((IDM_DELETE, "&Remove them from the list\tDelete"));
+    }
+    if rows.iter().all(|r| matches!(r, Row::Channel(_))) {
+        items.push((IDM_UNFOLLOW, "&Unfollow them...\tDelete"));
+    }
+    items.push(CHOOSE_ALL);
+    items
+}
+
+/// What can be done to `row`; `shown`: in its own channel's list; `channel`:
+/// whether its channel is known, and `followed`.
+fn menu_for(row: &Row, shown: bool, channel: bool, followed: bool) -> Items {
+    let follow = if followed {
+        (IDM_UNFOLLOW, "&Unfollow channel...")
+    } else {
+        (IDM_FOLLOW, "&Follow channel")
+    };
+    let web = [
+        (IDM_COPY, "Cop&y web address\tCtrl+C"),
+        (IDM_BROWSER, "Open in &browser\tCtrl+O"),
+    ];
+    let video = |play| {
+        let mut items = vec![
+            (IDM_OPEN, play),
+            (IDM_DOWNLOAD, "&Download\tCtrl+D"),
+            (IDM_DESCRIBE, "Show d&escription\tCtrl+I"),
+            (IDM_RELATED, "Related &videos\tCtrl+R"),
+            (IDM_COMMENTS, "Co&mments\tCtrl+K"),
+            (IDM_TRANSCRIPT, "&Transcript\tCtrl+T"),
+        ];
+        if !shown {
+            items.push((IDM_CHANNEL, "Show &channel"));
+        }
+        if channel {
+            items.push((IDM_PLAYLISTS, "Show channel's p&laylists"));
+            items.push((IDM_SEARCH_CHANNEL, "Search t&his channel...\tCtrl+Shift+F"));
+        }
+        items.push(follow);
+        items.extend(web);
+        items
+    };
+    let mut items = match row {
+        Row::Video { .. } => video("&Play\tEnter"),
         Row::Channel(_) => vec![
             (IDM_OPEN, "&Open channel\tEnter"),
             (IDM_PLAYLISTS, "Show p&laylists"),
-            (IDM_DOWNLOAD, "&Download all its videos..."),
-            (IDM_COPY, "Cop&y web address"),
-            (IDM_BROWSER, "Open in &browser"),
             (IDM_SEARCH_CHANNEL, "Search t&his channel...\tCtrl+Shift+F"),
+            (IDM_DOWNLOAD, "&Download all its videos...\tCtrl+D"),
+            web[0],
+            web[1],
             if followed {
                 (IDM_UNFOLLOW, "&Unfollow channel...\tDelete")
             } else {
-                (IDM_FOLLOW, "&Follow channel")
+                follow
             },
         ],
-        Row::Playlists(_) => vec![(IDM_OPEN, "Show p&laylists\tEnter")],
+        Row::Playlists(_) => vec![
+            (IDM_OPEN, "Show p&laylists\tEnter"),
+            (
+                IDM_DOWNLOAD,
+                "&Download all the channel's videos...\tCtrl+D",
+            ),
+            (IDM_COPY, "Cop&y the channel's web address\tCtrl+C"),
+            (IDM_BROWSER, "Open the channel in the &browser\tCtrl+O"),
+        ],
         Row::Playlist(_) => vec![
             (IDM_OPEN, "&Open playlist\tEnter"),
             (IDM_DOWNLOAD, "&Download whole playlist...\tCtrl+D"),
-            (IDM_COPY, "Cop&y web address"),
-            (IDM_BROWSER, "Open in &browser"),
+            web[0],
+            web[1],
         ],
-        Row::More(_) => vec![(IDM_OPEN, "Fetch &more\tEnter")],
-        Row::Home(..) => vec![(IDM_OPEN, "&Open\tEnter")],
+        Row::More(_) => vec![(IDM_OPEN, "Load &more\tEnter")],
+        Row::Home(..) => return vec![(IDM_OPEN, "&Open\tEnter")],
         Row::Played(p) => {
-            let mut items = vec![(IDM_OPEN, "&Play, from where you stopped\tEnter")];
-            if p.video().is_some() {
-                items.extend([
-                    (IDM_DOWNLOAD, "&Download\tCtrl+D"),
-                    (IDM_DESCRIBE, "Show d&escription\tCtrl+I"),
-                    (IDM_COPY, "Cop&y web address"),
-                ]);
+            let mut items = if row.about().is_some() {
+                video("&Resume playing\tEnter")
+            } else {
+                vec![(IDM_OPEN, "&Resume playing\tEnter")]
+            };
+            // Downloaded already.
+            if p.video().is_none() {
+                items.retain(|i| i.0 != IDM_DOWNLOAD);
             }
-            items.push((IDM_DELETE, "&Remove from list\tDelete"));
+            items.push((IDM_DELETE, "Remove from l&ist\tDelete"));
             items
         }
     };
-    if app.online.len() > 1 {
-        items.extend([(0, ""), (IDM_BACK, "&Back\tBackspace")]);
-    }
-    if let Some(id) = downloads::context_menu(hwnd, lb, mouse.then_some((x, y)), &items) {
-        command(hwnd, app, id);
-    }
+    items.extend([(0, ""), CHOOSE_ALL]);
+    items
 }
 
 #[cfg(test)]
@@ -2683,8 +3166,8 @@ mod tests {
             at: 0,
             loading: false,
         };
-        assert_eq!(label(&o), "&What YouTube found for M&&S:");
-        assert_eq!(spoken(&label(&o)), "What YouTube found for M&S");
+        assert_eq!(label(&o), "Results sho&wn for M&&S:");
+        assert_eq!(spoken(&label(&o)), "Results shown for M&S");
         assert_eq!(title(&o), "YouTube results for M&S - VidFetch");
     }
 
@@ -2700,7 +3183,42 @@ mod tests {
         assert_eq!(enter_words(None), "&Play  Enter");
         assert_eq!(
             enter_words(Some(&Row::More("x".into()))),
-            "Fetch &more  Enter"
+            "Load &more  Enter"
         );
+    }
+
+    #[test]
+    fn context_menu_letters_are_unique() {
+        let channel = Channel::named("UC1", "One");
+        let played = |key: &str| {
+            Row::Played(Played {
+                key: key.into(),
+                name: String::new(),
+                when: 0,
+                page: String::new(),
+            })
+        };
+        let rows = [
+            Row::Video {
+                v: Video::default(),
+                new: false,
+            },
+            Row::Channel(channel.clone()),
+            Row::Playlists(channel),
+            Row::Playlist(Playlist::default()),
+            Row::More(String::new()),
+            played(&places::of_video("abcdefghijk")),
+            played("C:\\a.m4a"),
+        ];
+        for row in &rows {
+            for followed in [false, true] {
+                let mut items = menu_for(row, false, true, followed);
+                items.push(BACK);
+                crate::ui::tests::unique_letters(&items);
+            }
+            let mut items = several_menu(&[row.clone(), row.clone()]);
+            items.push(BACK);
+            crate::ui::tests::unique_letters(&items);
+        }
     }
 }

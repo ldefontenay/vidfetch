@@ -56,7 +56,11 @@ pub fn when(t: SystemTime) -> String {
 /// unless that is Uncategorised.
 pub fn item_text(e: &Entry, category: bool) -> String {
     if e.is_gone() {
-        return format!("{}: {}. Enter downloads it again.", e.name, e.holds());
+        return format!(
+            "{}: {}. Press Enter to download it again",
+            e.name,
+            e.holds()
+        );
     }
     if category && !library::means_uncategorised(&e.category) {
         format!(
@@ -91,12 +95,7 @@ pub fn fill_lines(lb: HWND, lines: &[String], at: usize) {
         if lines.is_empty() {
             return;
         }
-        SendMessageW(
-            lb,
-            LB_SETCURSEL,
-            Some(WPARAM(at.min(lines.len() - 1))),
-            None,
-        );
+        crate::choose::only(lb, at.min(lines.len() - 1));
     }
 }
 
@@ -146,9 +145,10 @@ pub fn browse(url: &str) -> bool {
     r.0 as isize > 32
 }
 
-/// Which item of the list box is chosen.
+/// Which item of the list box is chosen: with several, the one with the
+/// focus.
 pub fn chosen(lb: HWND) -> Option<usize> {
-    usize::try_from(unsafe { SendMessageW(lb, LB_GETCURSEL, None, None) }.0).ok()
+    crate::choose::focused(lb)
 }
 
 /// Opens a file in the program Windows plays it with, or a playlist's
@@ -168,8 +168,8 @@ pub fn open(owner: HWND, e: &Entry) -> String {
         message::problem(
             owner,
             &format!(
-                "Windows could not open {}. If no program plays {} files on this computer, \
-                 choose one in Windows Settings, Apps, Default apps.",
+                "{} could not be opened. If no program is set to open {} files on this computer, \
+                 choose one in Windows Settings, under Apps, Default apps.",
                 e.name,
                 e.path
                     .extension()
@@ -227,7 +227,7 @@ pub fn rename(owner: HWND, e: &Entry) -> Option<(std::path::PathBuf, String)> {
     } else {
         (
             "Rename the download - VidFetch",
-            "&New name for the file, without its ending such as .mp4:",
+            "&New name for the file, without its extension, such as .mp4:",
         )
     };
     let typed = crate::namebox::ask(owner, title, label, &e.name, library::bad_name)?;
@@ -240,29 +240,44 @@ pub fn rename(owner: HWND, e: &Entry) -> Option<(std::path::PathBuf, String)> {
     }
 }
 
-/// Asks, then moves the download to the Recycle Bin. What to say.
-pub fn delete(owner: HWND, e: &Entry) -> String {
-    let what = if e.is_playlist() {
-        format!(
-            "Move the folder of the playlist {}, with everything in it, to the Recycle Bin? It \
-             can be restored from there.",
-            e.name
-        )
-    } else {
-        format!(
-            "Move {} to the Recycle Bin? It can be restored from there.",
-            e.path.file_name().unwrap_or_default().to_string_lossy()
-        )
+/// Asks, then moves the downloads to the Recycle Bin; what to say. Those
+/// whose files have gone only come off the list, which the caller does. False
+/// if the user kept them.
+pub fn delete(owner: HWND, all: &[Entry]) -> (bool, String) {
+    let here: Vec<&Entry> = all.iter().filter(|e| !e.is_gone()).collect();
+    let named = |e: &Entry| {
+        if e.is_playlist() {
+            format!("the playlist {} and all its videos", e.name)
+        } else {
+            let file = e.path.file_name().unwrap_or_default();
+            file.to_string_lossy().into_owned()
+        }
     };
-    if !message::ask(owner, &what, "&Delete", "&Keep it", false) {
-        return "Nothing was deleted.".into();
+    let what = match here.as_slice() {
+        [] => return (true, String::new()),
+        [e] if e.is_playlist() => format!("Move {} to the Recycle Bin?", named(e)),
+        [e] => format!("Move {} to the Recycle Bin?", named(e)),
+        es => format!(
+            "Move these {} downloads to the Recycle Bin?\n\n{}",
+            es.len(),
+            es.iter()
+                .map(|e| named(e))
+                .collect::<Vec<String>>()
+                .join("\n")
+        ),
+    };
+    if !message::ask(owner, &what, "&Delete", "&Keep", false) {
+        return (false, "Nothing was deleted.".into());
     }
-    // Each path ends with a null, and the list with another. Its captions go
-    // with it.
-    let mut from = wide(&e.path.display().to_string());
-    if !e.is_playlist() {
-        for c in library::captions_of(&e.path) {
-            from.extend(wide(&c.display().to_string()));
+    // Each path ends with a null, and the list with another. A file's
+    // captions go with it.
+    let mut from = Vec::new();
+    for e in &here {
+        from.extend(wide(&e.path.display().to_string()));
+        if !e.is_playlist() {
+            for c in library::captions_of(&e.path) {
+                from.extend(wide(&c.display().to_string()));
+            }
         }
     }
     from.push(0);
@@ -273,19 +288,32 @@ pub fn delete(owner: HWND, e: &Entry) -> String {
         fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI).0 as u16,
         ..Default::default()
     };
-    let result = unsafe { SHFileOperationW(&mut op) };
-    if result != 0 || op.fAnyOperationsAborted.as_bool() || e.path.exists() {
+    unsafe {
+        SHFileOperationW(&mut op);
+    }
+    // What is still there says what went wrong, whatever Windows answered.
+    let left: Vec<&str> = here
+        .iter()
+        .filter(|e| e.path.exists())
+        .map(|e| e.name.as_str())
+        .collect();
+    if !left.is_empty() {
         message::problem(
             owner,
             &format!(
-                "{} could not be moved to the Recycle Bin. It may be open in another program, \
-                 such as a media player: close it and try again.",
-                e.name
+                "Could not be moved to the Recycle Bin: {}. If it is open in another program, \
+                 such as a media player, close that program and try again.",
+                left.join("; ")
             ),
         );
-        return "Nothing was deleted.".into();
     }
-    format!("{} was moved to the Recycle Bin.", e.name)
+    let said = match (here.len() - left.len(), here.as_slice()) {
+        (0, _) => "Nothing was deleted.".into(),
+        (1, [e]) => format!("{} was moved to the Recycle Bin.", e.name),
+        (1, _) => "1 download was moved to the Recycle Bin.".into(),
+        (n, _) => format!("{n} downloads were moved to the Recycle Bin."),
+    };
+    (true, said)
 }
 
 /// A context menu of `items` (a command and its words; 0 for a line), the
