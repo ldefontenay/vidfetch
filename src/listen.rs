@@ -169,9 +169,6 @@ pub enum Source {
     Coming(Receiver<Result<String, String>>),
 }
 
-/// Finds a sound's address again.
-pub type Again = Box<dyn FnMut() -> Receiver<Result<String, String>>>;
-
 /// One thing to play.
 pub struct Track {
     pub source: Source,
@@ -185,8 +182,7 @@ pub struct Track {
     pub page: Option<String>,
     /// The file it is, if it is one of the downloads.
     pub file: Option<PathBuf>,
-    /// Finds its address again, once yt-dlp has been fetched for it.
-    pub again: Option<Again>,
+
     pub has_next: bool,
     pub has_previous: bool,
     /// Ctrl+D: downloads it, if it is online; what to say.
@@ -245,6 +241,9 @@ thread_local! {
     static PLAY_NEXT: Cell<bool> = const { Cell::new(false) };
     /// A play key was pressed in another program: nothing is said.
     static QUIET: Cell<bool> = const { Cell::new(false) };
+    /// The description, comments or transcript is being read over the Play
+    /// window: the sound is lowered as when that is left.
+    static READING: Cell<bool> = const { Cell::new(false) };
     /// What sound is lowered to outside the Play window, in percent, if it is.
     static LEVEL: Cell<Option<u32>> = const { Cell::new(None) };
     /// The list still follows what plays: until the window is left, when the
@@ -504,11 +503,28 @@ pub fn lower_to(level: Option<u32>) {
     }
 }
 
-/// How loud sound may be now: as the user has it in the Play window, and
-/// lowered once that is left. The user's own volume stays as it is.
+/// Does `read`, which shows something to read, with the sound lowered
+/// meanwhile, as it is once the Play window is left: a screen reader is hard
+/// to follow over it (milestone 13 test, section 2).
+pub fn while_reading(read: impl FnOnce()) {
+    READING.with(|r| r.set(true));
+    settle_ceiling();
+    read();
+    READING.with(|r| r.set(false));
+    settle_ceiling();
+}
+
+/// What the sound is lowered to now, if it is: once the Play window is left,
+/// or while something is read over it.
+fn lowered() -> Option<u32> {
+    let away = is_open() && (window().is_none() || READING.with(|r| r.get()));
+    LEVEL.with(|l| l.get()).filter(|_| away)
+}
+
+/// How loud sound may be now: as the user has it in the Play window, or
+/// lowered. The user's own volume stays as it is.
 fn settle_ceiling() {
-    let left = is_open() && window().is_none();
-    let now = LEVEL.with(|l| l.get()).filter(|_| left).unwrap_or(100);
+    let now = lowered().unwrap_or(100);
     let was = crate::player::CEILING.swap(now, std::sync::atomic::Ordering::Relaxed);
     if was != now {
         if let Some(p) = open_window().and_then(|h| unsafe { state(h) }.player.as_ref()) {
@@ -923,28 +939,6 @@ fn open_ready(hwnd: HWND, s: &mut State) {
 /// is box to read again.
 fn failed(hwnd: HWND, s: &mut State, why: &str) {
     s.player = None;
-    if why == ui::NEEDS_YTDLP
-        && window().is_some()
-        && !asking(hwnd)
-        && s.listen.track.again.is_some()
-    {
-        // Nothing of the state is held while the question is up.
-        let key = s.listen.track.key.clone();
-        s.listen.track.source = Source::Ready(String::new());
-        let yes = ui::may_use_ytdlp(hwnd);
-        if open_window() != Some(hwnd) {
-            return;
-        }
-        let s = unsafe { state(hwnd) };
-        if yes && s.listen.track.key == key {
-            if let Some(again) = s.listen.track.again.as_mut() {
-                s.listen.track.source = Source::Coming(again());
-                say(hwnd, "Fetching yt-dlp. Please wait.");
-                show_where(hwnd, s);
-                return;
-            }
-        }
-    }
     let text = format!("{} could not be played: {why}", s.listen.track.name);
     if window().is_none() {
         // Left playing: that must be said, as nothing else would show it.
@@ -1140,13 +1134,13 @@ fn close(hwnd: HWND, s: &mut State) {
     }
 }
 
-/// Up and Down, or F12 and F11: the volume, by `by` percent. Outside the
-/// Play window, where sound is lowered, what it is lowered to.
+/// Up and Down, or F12 and F11: the volume, by `by` percent. While the sound
+/// is lowered, what it is lowered to.
 fn louder(hwnd: HWND, s: &State, by: i32) {
     let Some(p) = &s.player else {
         return say(hwnd, &waiting(s));
     };
-    let ceiling = LEVEL.with(|l| l.get()).filter(|_| window().is_none());
+    let ceiling = lowered();
     let (own, level) = moved(p.volume(), ceiling, by);
     if own != p.volume() || level.is_none() {
         p.set_volume(own as i32);

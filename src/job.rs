@@ -60,8 +60,6 @@ pub struct Settings {
     /// The address names a video in a playlist, and the user asked for the
     /// whole playlist.
     pub whole_list: bool,
-    /// The user agreed to fetch yt-dlp, which is not on this computer yet.
-    pub fetch_ytdlp: bool,
 }
 
 type Post<'a> = &'a (dyn Fn(Event) + Sync);
@@ -98,6 +96,7 @@ pub fn update_ytdlp(hwnd: HWND) -> Arc<AtomicBool> {
             return Ok(own_fetched(
                 stop,
                 post,
+                &mut ytdlp::get,
                 "yt-dlp is here now, and VidFetch keeps it up to date. You can download.",
             ));
         };
@@ -110,30 +109,53 @@ pub fn update_ytdlp(hwnd: HWND) -> Arc<AtomicBool> {
     })
 }
 
+/// Fetches yt-dlp as VidFetch starts, there being none: what goes on is shown,
+/// not said, and only its end is.
+pub fn fetch_first(hwnd: HWND) -> Arc<AtomicBool> {
+    spawn(hwnd, |stop, post| {
+        Ok(Event::Said(
+            match fetch_ytdlp(stop, post, &mut ytdlp::get) {
+                Ok(Some(_)) => "yt-dlp is here now, so VidFetch is ready to download.".into(),
+                Ok(None) => "Stopped: yt-dlp was not fetched.".into(),
+                Err(why) => format!(
+                    "yt-dlp, which downloading needs, could not be fetched: {}. VidFetch tries \
+                     again when you download, and when it next starts.",
+                    why.trim_end_matches('.')
+                ),
+            },
+        ))
+    })
+}
+
 /// Fetches VidFetch's own yt-dlp, to use instead of the one installed.
 pub fn fetch_own(hwnd: HWND) -> Arc<AtomicBool> {
     spawn(hwnd, |stop, post| {
         Ok(own_fetched(
             stop,
             post,
+            &mut ytdlp::fetch,
             "VidFetch now uses its own yt-dlp, and keeps it up to date. Yours is as it was.",
         ))
     })
 }
 
-fn own_fetched(stop: &AtomicBool, post: Post, done: &str) -> Event {
-    Event::Said(match fetch_ytdlp(stop, post) {
+fn own_fetched(stop: &AtomicBool, post: Post, get: Get, done: &str) -> Event {
+    Event::Said(match fetch_ytdlp(stop, post, get) {
         Ok(Some(_)) => done.into(),
         Ok(None) => "Stopped: yt-dlp was not fetched.".into(),
         Err(why) => format!("yt-dlp could not be fetched: {why}"),
     })
 }
 
+/// How yt-dlp is had: `ytdlp::get`, if there is none, or `ytdlp::fetch`.
+type Get<'a> =
+    &'a mut dyn FnMut(&AtomicBool, &mut dyn FnMut(u64, u64)) -> Result<Option<PathBuf>, String>;
+
 /// yt-dlp from its own page on GitHub, saying how far it has got.
-fn fetch_ytdlp(stop: &AtomicBool, post: Post) -> Result<Option<PathBuf>, String> {
+fn fetch_ytdlp(stop: &AtomicBool, post: Post, get: Get) -> Result<Option<PathBuf>, String> {
     post(Event::Step("Downloading yt-dlp from GitHub.".into()));
     let mut every = Every::new();
-    ytdlp::fetch(stop, &mut |done, total| {
+    get(stop, &mut |done, total| {
         if total > 0 && every.due() {
             post(Event::Progress(format!(
                 "Downloading yt-dlp: {:.0}%.",
@@ -206,18 +228,13 @@ impl Every {
 }
 
 /// yt-dlp, fetched first if the user agreed, and kept up to date.
-fn ytdlp_exe(s: &Settings, stop: &AtomicBool, post: Post) -> Result<Option<PathBuf>, String> {
+fn ytdlp_exe(stop: &AtomicBool, post: Post) -> Result<Option<PathBuf>, String> {
     let exe = match ytdlp::find() {
         Some(exe) => exe,
-        None if s.fetch_ytdlp => match fetch_ytdlp(stop, post)? {
+        None => match fetch_ytdlp(stop, post, &mut ytdlp::get)? {
             Some(exe) => exe,
             None => return Ok(None),
         },
-        None => {
-            return Err(
-                "VidFetch needs yt-dlp to download videos, and it is not on this computer.".into(),
-            )
-        }
     };
     if ytdlp::stale(&exe) {
         post(Event::Step("Updating yt-dlp.".into()));
@@ -229,7 +246,7 @@ fn ytdlp_exe(s: &Settings, stop: &AtomicBool, post: Post) -> Result<Option<PathB
 
 fn run(s: &Settings, stop: &AtomicBool, post: Post) -> Result<Event, String> {
     let stopped = || Event::Stopped("Stopped. Nothing was saved.".into());
-    let Some(exe) = ytdlp_exe(s, stop, post)? else {
+    let Some(exe) = ytdlp_exe(stop, post)? else {
         return Ok(stopped());
     };
     let _media = media::Session::start()?;
@@ -890,7 +907,6 @@ mod tests {
             lines: var("VF_LINES").and_then(|l| l.parse().ok()).unwrap_or(720),
             number: true,
             whole_list: var("VF_WHOLE").is_some(),
-            fetch_ytdlp: true,
         };
         let stop = AtomicBool::new(false);
         // VF_STOP_AT=3 presses Escape as the third video of a playlist starts.

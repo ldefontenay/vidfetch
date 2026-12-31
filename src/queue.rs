@@ -187,7 +187,6 @@ fn read(path: &Path) -> Vec<Queued> {
                 number: yes("number"),
                 captions: yes("captions"),
                 whole_list: yes("whole playlist"),
-                fetch_ytdlp: false,
             };
             let mut item = Queued::new(settings, text("into").map(PathBuf::from));
             item.title = text("title");
@@ -209,7 +208,6 @@ mod tests {
             number: true,
             captions: true,
             whole_list: whole,
-            fetch_ytdlp: false,
         }
     }
 

@@ -26,6 +26,7 @@ mod newer;
 mod places;
 mod player;
 mod queue;
+mod report;
 mod searchbox;
 mod stream;
 mod stretch;

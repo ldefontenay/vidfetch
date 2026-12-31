@@ -81,6 +81,63 @@ pub fn report(owner: HWND, text: &str) {
     show(owner, text, MB_ICONINFORMATION, REPORT_HEADING);
 }
 
+const IDD_REPORT: u16 = 115;
+const IDC_REPORT_COPY: i32 = 1022;
+
+/// How to report a problem.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ReportBy {
+    Email,
+    Copy,
+    GitHub,
+}
+
+/// Help, Report a problem: `text` explains the ways. None: cancelled. Enter
+/// writes an email, which sends nothing by itself.
+pub fn report_how(owner: HWND, text: &str) -> Option<ReportBy> {
+    let body = wide(&text.replace("\r\n", "\n").replace('\n', "\r\n"));
+    unsafe {
+        let instance = GetModuleHandleW(None).ok()?;
+        match DialogBoxParamW(
+            Some(instance.into()),
+            PCWSTR(IDD_REPORT as usize as *const u16),
+            Some(owner),
+            Some(report_proc),
+            LPARAM(body.as_ptr() as isize),
+        ) as i32
+        {
+            i if i == IDOK.0 => Some(ReportBy::Email),
+            IDC_REPORT_COPY => Some(ReportBy::Copy),
+            IDC_ASK_OTHER => Some(ReportBy::GitHub),
+            _ => None,
+        }
+    }
+}
+
+unsafe extern "system" fn report_proc(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> isize {
+    match message {
+        WM_INITDIALOG => {
+            let _ = SetDlgItemTextW(hwnd, IDC_ASK_TEXT, PCWSTR(lparam.0 as *const u16));
+            focus_text_at_start(hwnd, IDC_ASK_TEXT);
+            0
+        }
+        WM_COMMAND => {
+            let id = (wparam.0 & 0xFFFF) as i32;
+            if [IDOK.0, IDCANCEL.0, IDC_REPORT_COPY, IDC_ASK_OTHER].contains(&id) {
+                let _ = EndDialog(hwnd, id as isize);
+                return 1;
+            }
+            0
+        }
+        _ => 0,
+    }
+}
+
 struct Shown {
     heading: Vec<u16>,
     body: Vec<u16>,

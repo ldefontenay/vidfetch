@@ -129,7 +129,8 @@ fn home_rows(app: &App) -> Vec<Row> {
             },
         ),
     ];
-    if ytdlp::find().is_none() {
+    // Only if it could not be fetched as VidFetch started.
+    if ytdlp::find().is_none() && app.job.is_none() {
         rows.push(Row::Home(
             Place::SetUp,
             "Set up downloading: yt-dlp is not here yet".into(),
@@ -628,9 +629,17 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam:
             help(hwnd);
             1
         }
+        // Alt+F4 and the close button end VidFetch, as in the main window:
+        // pressing it twice was confusing (milestone 13 test, section 8).
+        // Escape goes back to the downloads.
         WM_CLOSE => {
             if let Some(app) = super::app(hwnd) {
-                close(hwnd, app);
+                if GetKeyState(VK_ESCAPE.0 as i32) < 0 {
+                    escape(hwnd, app);
+                } else {
+                    let main = main_of(hwnd, app);
+                    let _ = PostMessageW(Some(main), WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
             }
             1
         }
@@ -881,7 +890,9 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
         } => new_found(hwnd, app, videos, listed, failed),
         Found::Comments { name, result } => match result {
             Ok(text) => {
-                message::comments(hwnd, &format!("Comments on {name}.\n{text}"));
+                listen::while_reading(|| {
+                    message::comments(hwnd, &format!("Comments on {name}.\n{text}"))
+                });
                 focus(hwnd, IDC_LIST);
             }
             Err(why) => problem(
@@ -891,7 +902,7 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
         },
         Found::Transcript { name, result } => match result {
             Ok(text) => {
-                message::transcript(hwnd, &format!("{name}\n\n{text}"));
+                listen::while_reading(|| message::transcript(hwnd, &format!("{name}\n\n{text}")));
                 focus(hwnd, IDC_LIST);
             }
             Err(why) => problem(hwnd, &format!("No transcript of {name}: {why}")),
@@ -987,7 +998,7 @@ pub fn found(hwnd: HWND, app: &mut App, lparam: LPARAM) {
         },
         Found::Describe { name, result } => match result {
             Ok(text) => {
-                message::description(hwnd, &text);
+                listen::while_reading(|| message::description(hwnd, &text));
                 focus(hwnd, IDC_LIST);
             }
             Err(why) => problem(
@@ -1364,12 +1375,21 @@ fn show_comments(hwnd: HWND, app: &mut App, id: String, name: String) {
 
 /// Fetches a video's captions as text, without downloading the video.
 fn show_transcript(hwnd: HWND, app: &mut App, id: String, name: String) {
-    if !may_use_ytdlp(hwnd) {
-        return;
-    }
-    say(hwnd, &format!("Fetching the transcript of {name}."));
+    say(
+        hwnd,
+        &format!("Fetching the transcript of {name}.{}", first_ytdlp()),
+    );
     look(hwnd, app, move |stop| {
-        let exe = ytdlp_exe()?;
+        let exe = match ytdlp_exe(stop) {
+            Ok(exe) => exe,
+            Err(_) if stop.load(Ordering::Relaxed) => return None,
+            Err(why) => {
+                return Some(Found::Transcript {
+                    name,
+                    result: Err(why),
+                })
+            }
+        };
         let url = format!("https://www.youtube.com/watch?v={id}");
         let dir = std::env::temp_dir().join(format!("vidfetch-transcript-{id}"));
         let _ = std::fs::create_dir_all(&dir);
@@ -1421,55 +1441,24 @@ fn prefetch(sounds: &Sounds, url: &str) {
     }
 }
 
-/// Why a sound was not found: YouTube would not give it, and yt-dlp, which
-/// might, is not here. The Play window then offers to fetch it (log entry
-/// 20, point 3).
-pub const NEEDS_YTDLP: &str = "YouTube would not give its sound directly, and yt-dlp, which may \
-                               get it another way, is not here yet. Get or update yt-dlp, in the \
-                               File menu, fetches it.";
-
-/// The user has agreed to fetching yt-dlp, for listening.
-static AGREED: AtomicBool = AtomicBool::new(false);
-/// One thread fetches it; the others wait for that one.
-static FETCHING: Mutex<()> = Mutex::new(());
-
-/// Whether yt-dlp is here or may be fetched, asking if need be. A first-time
-/// user's first act is likely to be listening, not downloading.
-pub fn may_use_ytdlp(hwnd: HWND) -> bool {
-    if ytdlp::find().is_some() || AGREED.load(Ordering::Relaxed) {
-        return true;
+/// yt-dlp, fetched first if there is none; for a thread to call.
+fn ytdlp_exe(stop: &AtomicBool) -> Result<PathBuf, String> {
+    match ytdlp::get(stop, &mut |_, _| {}) {
+        Ok(Some(exe)) => Ok(exe),
+        Ok(None) => Err("it was stopped.".into()),
+        Err(why) => Err(format!(
+            "this needs yt-dlp, which could not be fetched: {why}"
+        )),
     }
-    if message::ask(
-        hwnd,
-        "VidFetch plays and downloads videos with yt-dlp, a free program that is not on this \
-         computer yet. Fetch it now from its own page on GitHub? The first time takes about a \
-         minute.",
-        "&Fetch it",
-        "&Cancel",
-        true,
-    ) {
-        AGREED.store(true, Ordering::Relaxed);
-        return true;
-    }
-    say(hwnd, "Listening needs yt-dlp, so nothing was played.");
-    focus(hwnd, IDC_LIST);
-    false
 }
 
-/// yt-dlp, fetched first if the user has agreed; for a thread to call.
-fn ytdlp_exe() -> Option<PathBuf> {
-    if let Some(exe) = ytdlp::find() {
-        return Some(exe);
+/// Said when yt-dlp has to be fetched before what was asked for.
+fn first_ytdlp() -> &'static str {
+    if ytdlp::find().is_some() {
+        ""
+    } else {
+        " yt-dlp is being fetched for it first, which can take a minute."
     }
-    if !AGREED.load(Ordering::Relaxed) {
-        return None;
-    }
-    let _one = FETCHING.lock().unwrap();
-    ytdlp::find().or_else(|| {
-        ytdlp::fetch(&AtomicBool::new(false), &mut |_, _| {})
-            .ok()
-            .flatten()
-    })
 }
 
 /// The video id of a YouTube address; None for other sites.
@@ -1500,13 +1489,11 @@ fn find_sound(sounds: &Sounds, url: &str) -> Result<String, String> {
         Some(id) => youtube::sound(id, &AtomicBool::new(false)),
         None => Err(String::new()),
     };
-    let r = direct.or_else(|_| match ytdlp_exe() {
-        None => Err(NEEDS_YTDLP.to_string()),
-        Some(exe) => {
-            let stop = AtomicBool::new(false);
-            ytdlp::sound_address(&exe, url, &stop)
-                .and_then(|a| a.ok_or_else(|| "it was stopped.".to_string()))
-        }
+    let r = direct.or_else(|_| {
+        let stop = AtomicBool::new(false);
+        let exe = ytdlp_exe(&stop)?;
+        ytdlp::sound_address(&exe, url, &stop)
+            .and_then(|a| a.ok_or_else(|| "it was stopped.".to_string()))
     });
     let mut all = sounds.lock().unwrap();
     match &r {
@@ -1565,9 +1552,9 @@ fn track_at(main: HWND, sounds: &Sounds, rows: &[Row], i: usize) -> Option<liste
             name: v.title.clone(),
             key,
             video: Some(v.id.clone()),
-            page: Some(url.clone()),
+            page: Some(url),
             file: None,
-            again: Some(again(sounds, url)),
+
             has_next,
             has_previous,
             download: Some(Box::new(move || download_video(main, &v))),
@@ -1585,17 +1572,11 @@ fn track_at(main: HWND, sounds: &Sounds, rows: &[Row], i: usize) -> Option<liste
         video: library::video_of(Config::past_path().as_deref(), &path),
         page: None,
         file: Some(path),
-        again: None,
+
         has_next,
         has_previous,
         download: None,
     })
-}
-
-/// Finds the sound of `url` again, once yt-dlp may be fetched for it.
-fn again(sounds: &Sounds, url: String) -> listen::Again {
-    let sounds = sounds.clone();
-    Box::new(move || sound_of(&sounds, &url))
 }
 
 /// Enter on a video, or on something played lately: the Play window, which
@@ -1721,17 +1702,19 @@ pub fn listen_address(hwnd: HWND, app: &mut App, url: String) {
     };
     // A YouTube video needs no yt-dlp: its sound and name come from YouTube.
     let video = youtube_id(&url);
-    if video.is_none() && !may_use_ytdlp(hwnd) {
-        return;
-    }
-    say(hwnd, "Please wait.");
+    let first = if video.is_none() { first_ytdlp() } else { "" };
+    say(hwnd, &format!("Please wait.{first}"));
     prefetch(&app.sounds, &url);
     look(hwnd, app, move |stop| {
         let name = video
             .and_then(|id| youtube::details(&id, stop).ok())
             .map(|d| d.title)
             .filter(|t| !t.is_empty())
-            .or_else(|| ytdlp_exe().and_then(|exe| ytdlp::title(&exe, &url, false, stop)))
+            .or_else(|| {
+                ytdlp_exe(stop)
+                    .ok()
+                    .and_then(|exe| ytdlp::title(&exe, &url, false, stop))
+            })
             .unwrap_or_else(|| url.clone());
         if stop.load(Ordering::Relaxed) {
             return None;
@@ -1789,9 +1772,8 @@ fn play_address(hwnd: HWND, app: &mut App, url: String, name: String) {
         name,
         key,
         video,
-        page: Some(url.clone()),
+        page: Some(url),
         file: None,
-        again: Some(again(&app.sounds, url)),
         has_next: false,
         has_previous: false,
         download: Some(Box::new(move || download_address(main, &address))),

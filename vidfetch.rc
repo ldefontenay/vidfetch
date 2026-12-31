@@ -103,6 +103,9 @@ END
 #define IDD_HOTKEY          113
 #define IDD_ASK_THREE       114
 #define IDC_ASK_OTHER       1021
+#define IDD_REPORT          115
+#define IDC_REPORT_COPY     1022
+#define IDM_REPORT          2074
 #define IDC_K_USE           1140
 #define IDC_K_KEY           1141
 #define IDC_K_HOW           1142
@@ -321,6 +324,7 @@ BEGIN
     BEGIN
         MENUITEM "&Help\tF1", IDM_HELP
         MENUITEM "Check for a &newer version", IDM_NEWER
+        MENUITEM "&Report a problem...", IDM_REPORT
         MENUITEM "&About VidFetch", IDM_ABOUT
     END
 END
@@ -341,7 +345,7 @@ BEGIN
         MENUITEM "&Import channels from a file...", IDM_IMPORT
         MENUITEM "Save a &backup of your channels...", IDM_BACKUP
         MENUITEM SEPARATOR
-        MENUITEM "E&xit VidFetch", IDM_EXIT
+        MENUITEM "E&xit\tAlt+F4", IDM_EXIT
     END
 
     POPUP "&Video"
@@ -416,6 +420,7 @@ BEGIN
     BEGIN
         MENUITEM "&Help\tF1", IDM_HELP
         MENUITEM "Check for a &newer version", IDM_NEWER
+        MENUITEM "&Report a problem...", IDM_REPORT
         MENUITEM "&About VidFetch", IDM_ABOUT
     END
 END
@@ -505,6 +510,21 @@ BEGIN
     PUSHBUTTON "Yes", IDOK, 7, 159, 100, 14, WS_GROUP | WS_TABSTOP
     PUSHBUTTON "Other", IDC_ASK_OTHER, 111, 159, 110, 14, WS_TABSTOP
     PUSHBUTTON "No", IDCANCEL, 225, 159, 72, 14, WS_TABSTOP
+END
+
+// Help, Report a problem (report.rs). Letters: h, e, c, g.
+IDD_REPORT DIALOGEX 0, 0, 304, 180
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Report a problem - VidFetch"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT      "&How reports work:", -1, 7, 7, 290, 8
+    EDITTEXT   IDC_ASK_TEXT, 7, 19, 290, 134,
+               ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_GROUP | WS_TABSTOP
+    DEFPUSHBUTTON "Write an &email", IDOK, 7, 159, 66, 14, WS_GROUP | WS_TABSTOP
+    PUSHBUTTON "&Copy for an email", IDC_REPORT_COPY, 77, 159, 74, 14, WS_TABSTOP
+    PUSHBUTTON "Use &GitHub", IDC_ASK_OTHER, 155, 159, 66, 14, WS_TABSTOP
+    PUSHBUTTON "Cancel", IDCANCEL, 231, 159, 66, 14, WS_TABSTOP
 END
 
 IDD_NAME DIALOGEX 0, 0, 260, 62

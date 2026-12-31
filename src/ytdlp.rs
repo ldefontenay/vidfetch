@@ -193,7 +193,7 @@ pub fn uses_installed() -> bool {
 /// without starting it, whose it is, and where.
 pub fn in_use() -> String {
     let Some(exe) = find() else {
-        return "yt-dlp: not here yet. VidFetch offers to fetch it when it is needed.".into();
+        return "yt-dlp: not here yet. VidFetch fetches it by itself.".into();
     };
     let version = version_of(&exe).map_or(String::new(), |v| format!(" {v}"));
     let whose = if is_ours(&exe) {
@@ -337,6 +337,34 @@ pub fn fetch(
         return Ok(None);
     };
     fetch_build(&want, stop, progress)
+}
+
+/// yt-dlp, fetched first if there is none, for whatever needs it: nobody is
+/// asked (milestone 13 test, 7.5). One thread fetches it; the others wait for
+/// that one. None if stopped.
+pub fn get(
+    stop: &AtomicBool,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<Option<PathBuf>, String> {
+    static FETCHING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = loop {
+        if let Some(exe) = find() {
+            return Ok(Some(exe));
+        }
+        match FETCHING.try_lock() {
+            Ok(one) => break one,
+            Err(std::sync::TryLockError::Poisoned(e)) => break e.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => {}
+        }
+        if stop.load(Ordering::Relaxed) {
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
+    match find() {
+        Some(exe) => Ok(Some(exe)),
+        None => fetch(stop, progress),
+    }
 }
 
 fn fetch_build(

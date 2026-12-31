@@ -36,6 +36,9 @@ pub struct Config {
     /// The yt-dlp installed on this computer is used even once VidFetch has
     /// its own (log entry 20, point 2).
     pub installed_ytdlp: bool,
+    /// VidFetch's own copy was offered in place of the installed yt-dlp as
+    /// VidFetch started, which happens once.
+    pub offered_own: bool,
     /// What plays is lowered once the Play window is left, and to how much,
     /// in percent (log entry 20, Q1: off to begin with).
     pub lower: bool,
@@ -117,6 +120,7 @@ impl Default for Config {
             looked_for_newer: 0,
             category: None,
             installed_ytdlp: false,
+            offered_own: false,
             lower: false,
             lower_to: 30,
         }
@@ -213,6 +217,7 @@ impl Config {
                     }
                 }
                 "use the yt-dlp installed on this computer" => cfg.installed_ytdlp = yes,
+                "offered vidfetch's own yt-dlp" => cfg.offered_own = yes,
                 "lower the sound outside the play window" => cfg.lower = yes,
                 "lower it to" => {
                     if let Ok(n) = value.trim_end_matches('%').trim().parse::<u32>() {
@@ -245,6 +250,7 @@ impl Config {
              use the hotkey to play a copied link = {}\r\n\
              hotkey to play a copied link = {}\r\n\
              use the yt-dlp installed on this computer = {}\r\n\
+             offered vidfetch's own yt-dlp = {}\r\n\
              lower the sound outside the play window = {}\r\n\
              lower it to = {}\r\n\
              category shown = {}\r\n\
@@ -266,6 +272,7 @@ impl Config {
             yn(self.use_play_hotkey),
             self.play_hotkey,
             yn(self.installed_ytdlp),
+            yn(self.offered_own),
             yn(self.lower),
             self.lower_to,
             self.category.as_deref().unwrap_or_default(),
@@ -330,6 +337,7 @@ mod tests {
             looked_for_newer: 0,
             category: Some("Talks".into()),
             installed_ytdlp: true,
+            offered_own: true,
             lower: true,
             lower_to: 45,
         };

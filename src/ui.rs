@@ -8,7 +8,6 @@
 
 mod category;
 mod online;
-pub use online::{may_use_ytdlp, NEEDS_YTDLP};
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -166,6 +165,7 @@ const IDM_IMPORT: i32 = 2063;
 const IDM_BACKUP: i32 = 2064;
 const IDM_DENO: i32 = 2065;
 const IDM_NEWER: i32 = 2066;
+const IDM_REPORT: i32 = 2074;
 /// Where VidFetch's releases are.
 const RELEASES: &str = "https://github.com/ldefontenay/vidfetch/releases";
 
@@ -179,8 +179,9 @@ download from many other video sites.\n\n\
 When you close this, VidFetch opens on YouTube home: a short list of where to go. Search YouTube, \
 the new videos from channels you follow, your channels, what you played lately, a web address, \
 and your downloads. Move with the arrow keys and press Enter.\n\n\
-There is nothing else to install: when VidFetch needs something, such as yt-dlp for downloading, \
-it offers to fetch it for you. The File and Help menus are the same in every window.\n\n\
+There is nothing else to install. If yt-dlp, the free program VidFetch downloads with, is not on this \
+computer, VidFetch fetches it by itself now, about 24 megabytes, and says when it is ready. You \
+can look around meanwhile. The File and Help menus are the same in every window.\n\n\
 In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes \
 back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.\n\n\
 Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) chooses video instead, \
@@ -462,6 +463,9 @@ unsafe extern "system" fn dialog_proc(
             1
         }
         WM_HOME => {
+            if let Some(app) = app(hwnd) {
+                set_up(hwnd, app);
+            }
             if let Some(app) = app(hwnd) {
                 if app.cfg.start_home && app.browse.is_none() && IsWindowEnabled(hwnd).as_bool() {
                     online::home(hwnd, app);
@@ -995,8 +999,9 @@ fn probe_step(hwnd: HWND) {
             }
         }
         None => unsafe {
+            // As Alt+F4 does, in the YouTube window if that is open.
             let _ = KillTimer(Some(hwnd), PROBE_TIMER);
-            let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+            let _ = PostMessageW(Some(behind(hwnd)), WM_CLOSE, WPARAM(0), LPARAM(0));
         },
     }
 }
@@ -1327,7 +1332,7 @@ fn file_track(entries: &[library::Entry], i: usize) -> listen::Track {
         video: library::video_of(Config::past_path().as_deref(), &e.path),
         page: None,
         file: Some(e.path.clone()),
-        again: None,
+
         has_next: entries[i + 1..].iter().any(playable),
         has_previous: entries[..i].iter().any(playable),
         download: None,
@@ -2056,7 +2061,6 @@ fn submit(
         number: app.cfg.number,
         captions: app.cfg.captions,
         whole_list: whole,
-        fetch_ytdlp: false,
     };
     let q = Queued::new(settings, into);
     queue::fetch_title(hwnd, &q);
@@ -2090,28 +2094,8 @@ fn submit(
 }
 
 /// Starts a download. `quiet`: it came from the queue, so nothing is said and
-/// focus stays where it is. False if it could not start.
-fn begin(hwnd: HWND, app: &mut App, mut q: Queued, quiet: bool) -> bool {
-    if ytdlp::find().is_none() {
-        q.settings.fetch_ytdlp = message::ask(
-            front(hwnd, app),
-            "VidFetch downloads videos with yt-dlp, a free program that is not on this computer \
-             yet. Download it now from its official page on GitHub? It is about 24 MB, is checked \
-             against its published checksum, and is kept in VidFetch's own folder.",
-            "&Download",
-            "&Not now",
-            true,
-        );
-        if !q.settings.fetch_ytdlp {
-            // Everything waiting needs it too.
-            app.queue.clear();
-            refill_queue(app);
-            save_queue(app);
-            say(hwnd, "Not started: downloading needs yt-dlp.");
-            focus(hwnd, IDC_LIST);
-            return false;
-        }
-    }
+/// focus stays where it is.
+fn begin(hwnd: HWND, app: &mut App, q: Queued, quiet: bool) {
     // The job takes its own copy; the queue's window and the checks above
     // want this one kept.
     app.job = Some(job::start(hwnd, q.settings()));
@@ -2135,7 +2119,6 @@ fn begin(hwnd: HWND, app: &mut App, mut q: Queued, quiet: bool) -> bool {
             focus(hwnd, IDC_STATUS);
         }
     }
-    true
 }
 
 /// A job has ended, or a window in front has closed: start what is waiting,
@@ -2145,11 +2128,6 @@ fn settle(hwnd: HWND, app: &mut App) {
         return;
     }
     if !app.queue.is_empty() {
-        // Asking for yt-dlp needs the window; everything else carries on
-        // behind whatever is in front.
-        if ytdlp::find().is_none() && !in_front(hwnd) {
-            return;
-        }
         if let Some(q) = app.queue.pop_front() {
             begin(hwnd, app, q, true);
         }
@@ -2196,6 +2174,35 @@ fn offer_own(hwnd: HWND, app: &mut App, why: &str) {
         use_own(hwnd, app);
     }
     focus(owner, IDC_LIST);
+}
+
+/// As VidFetch starts: with no yt-dlp on this computer it is fetched, in the
+/// background; with one installed that VidFetch does not look after, a copy
+/// of its own is offered, once (milestone 13 test, 7.5).
+fn set_up(hwnd: HWND, app: &mut App) {
+    if ytdlp::find().is_none() {
+        if app.job.is_none() {
+            app.job = Some(job::fetch_first(hwnd));
+            app.quiet = true;
+        }
+        return;
+    }
+    if ytdlp::own().is_some()
+        || app.cfg.installed_ytdlp
+        || app.cfg.offered_own
+        || !in_front(front(hwnd, app))
+    {
+        return;
+    }
+    app.cfg.offered_own = true;
+    app.cfg.save();
+    offer_own(
+        hwnd,
+        app,
+        "VidFetch downloads with yt-dlp, and there is one on this computer already, which it can \
+         use. But keeping that one up to date is up to you, and an old yt-dlp is the usual reason \
+         a download fails.",
+    );
 }
 
 /// From now on VidFetch's own yt-dlp is used, fetched if it is not here.
@@ -2347,8 +2354,8 @@ fn job_event(hwnd: HWND, app: &mut App, event: Event) {
         }
         Event::Said(text) => {
             say(hwnd, &format!("{text}{}", more_waiting(app)));
-            online::refresh_home(app);
             ended(hwnd, app, false);
+            online::refresh_home(app);
         }
         Event::Refused(refusal) => {
             ended(hwnd, app, false);
@@ -2586,6 +2593,7 @@ fn is_shared(id: i32) -> bool {
         IDM_BACKUP,
         IDM_EXIT,
         IDM_NEWER,
+        IDM_REPORT,
         IDM_ABOUT,
     ]
     .contains(&id)
@@ -3099,6 +3107,10 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             help(hwnd);
             return true;
         }
+        IDM_REPORT => {
+            crate::report::report(hwnd);
+            return true;
+        }
         IDM_ABOUT => {
             message::about(hwnd, &about());
             return true;
@@ -3411,6 +3423,7 @@ mod tests {
             ("IDD_BROWSE DIALOGEX", Some("IDR_BROWSE MENU")),
             ("IDD_PLAY DIALOGEX", None),
             ("IDD_ASK_THREE DIALOGEX", None),
+            ("IDD_REPORT DIALOGEX", None),
         ] {
             let mut letters: Vec<char> = Vec::new();
             for start in std::iter::once(dialog).chain(bar) {
