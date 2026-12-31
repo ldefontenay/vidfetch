@@ -62,20 +62,17 @@ const IDC_L_KEYS: i32 = 1064;
 const IDC_L_LEAVE: i32 = 1065;
 
 /// What the keys do, in a box to read, not said as the window opens.
-const KEYS: &str = "Left and Right arrows: move 2 seconds back or forward.\r\n\
-                    Home: start of video. End: move to 10 seconds before the end.\r\n\
-                    T: time elapsed.\r\n\
-                    Up and Down arrows: adjust volume.\r\n\
-                    Shift with Up and Down arrows: adjust speed.\r\n\
-                    Page Down and Page Up: skip to next or previous video in the list.\r\n\
-                    Ctrl Page Down and Page Up: jump to next or previous chapter.\r\n\
-                    Ctrl+D: download video, when listening online.\r\n\
-                    Ctrl+I: description. Ctrl+K: comments. Ctrl+T: transcript.\r\n\
-                    Shift+F10, or the Applications key: all of these in a menu.\r\n\
-                    Tab out of this help box to make sure these keys work reliably.\r\n\
-                    F6: leave it playing, and go back to the list. F6 there comes back here.\r\n\
-                    These work here and in the rest of VidFetch: F7: pause/resume. F8: what is playing. F9 and Shift+F9: next or previous. F11 and F12: quieter or louder. Shift+F7: stop.\r\n\
-                    Escape: stop, and close player.";
+const KEYS: &str = "Left and Right arrows: move 2 seconds back or forward.\r\nHome: start of \
+    video. End: move to 10 seconds before the end.\r\nT: time elapsed.\r\nUp and Down arrows: \
+    adjust volume.\r\nShift with Up and Down arrows: adjust speed.\r\nPage Down and Page Up: skip \
+    to next or previous video in the list.\r\nCtrl Page Down and Page Up: jump to next or \
+    previous chapter.\r\nCtrl+D: download video, when listening online.\r\nCtrl+I: description. \
+    Ctrl+K: comments. Ctrl+T: transcript.\r\nShift+F10, or the Applications key: all of these in \
+    a menu.\r\nTab out of this help box to make sure these keys work reliably.\r\nF6: return to \
+    the list, with playback continuing in the background. Press F6 again to come back \
+    here.\r\nThese keys work throughout VidFetch: F7: pause/resume. F8: what is playing. F9 and \
+    Shift+F9: next or previous. F11 and F12: quieter or louder. Shift+F7: stop.\r\nEscape: stop, \
+    and close player.";
 
 /// Posted to the main window when the Play window is over, or left with its
 /// sound playing: LPARAM is a boxed `Over`.
@@ -373,7 +370,7 @@ pub fn dialog_message(msg: &MSG) -> bool {
 pub fn nothing(hwnd: HWND) {
     ui::say(
         hwnd,
-        "Nothing is playing. Enter on a download or a video plays it.",
+        "Nothing is playing. To play a video or a download, press Enter on it.",
     );
 }
 
@@ -386,7 +383,7 @@ pub fn ask(what: Do) -> bool {
     let s = unsafe { state(hwnd) };
     // A window of its own is open, such as the comments: it comes first.
     if asking(hwnd) && matches!(what, Do::Window | Do::Stop) {
-        say(hwnd, "Close this window first.");
+        say(hwnd, "Please close this window first.");
         return true;
     }
     match what {
@@ -595,7 +592,7 @@ fn come_back(hwnd: HWND, s: &mut State) {
     if !unsafe { IsWindowEnabled(cover) }.as_bool() {
         return say(
             hwnd,
-            "Close this window first. F6 then goes back to what is playing.",
+            "Please close this window first, then press F6 to return to the player.",
         );
     }
     s.cover = cover;
@@ -714,10 +711,7 @@ fn how(p: &Player) -> String {
 
 /// What the Where playing is box says while the sound is still coming.
 fn waiting(s: &State) -> String {
-    format!(
-        "Waiting for the sound of {} from YouTube.",
-        s.listen.track.name
-    )
+    format!("Loading {} from YouTube.", s.listen.track.name)
 }
 
 /// Keeps the Where playing is box current, even while it has focus: a
@@ -775,7 +769,7 @@ fn hush_opening(hwnd: HWND, s: &mut State) {
 
 fn toggle(hwnd: HWND, s: &mut State) {
     let Some(p) = &s.player else {
-        say(hwnd, "Please wait: it has not started yet.");
+        say(hwnd, "Still loading. Please wait.");
         return;
     };
     let at = where_text(p.at(), p.secs());
@@ -793,7 +787,7 @@ fn toggle(hwnd: HWND, s: &mut State) {
 /// nothing, as the sound says where it is.
 fn skip(hwnd: HWND, s: &mut State, by: f64) {
     let Some(p) = &s.player else {
-        say(hwnd, "Please wait: it has not started yet.");
+        say(hwnd, "Still loading. Please wait.");
         return;
     };
     let to = p.seek(p.at() + by);
@@ -821,14 +815,14 @@ fn chapter_words(s: &State) -> Option<String> {
 /// the one before.
 fn chapter(hwnd: HWND, s: &mut State, next: bool) {
     let Some(now) = s.player.as_ref().map(|p| p.at()) else {
-        say(hwnd, "Please wait: it has not started yet.");
+        say(hwnd, "Still loading. Please wait.");
         return;
     };
     let list = s.chapters.lock().unwrap().clone();
     let Some(list) = list else {
         say(
             hwnd,
-            "The chapters are still being fetched. Try again in a moment.",
+            "The chapters are still loading. Please try again in a moment.",
         );
         return;
     };
@@ -838,7 +832,7 @@ fn chapter(hwnd: HWND, s: &mut State, next: bool) {
             if s.listen.track.video.is_some() {
                 "This video has no chapters."
             } else {
-                "VidFetch does not know which YouTube video this is, so it has no chapters."
+                "Chapters are only available for YouTube videos."
             },
         );
         return;
@@ -889,9 +883,9 @@ fn go(hwnd: HWND, s: &mut State, next: bool, asked: bool) {
         say(
             hwnd,
             if next {
-                "This is the last one in the list."
+                "This is the last item in the list."
             } else {
-                "This is the first one in the list."
+                "This is the first item in the list."
             },
         );
         return;
@@ -949,7 +943,7 @@ fn failed(hwnd: HWND, s: &mut State, why: &str) {
         // Left playing: that must be said, as nothing else would show it.
         s.failures += 1;
         if PLAY_NEXT.with(|p| p.get()) && s.listen.track.has_next && s.failures < FAILURES {
-            say(hwnd, &format!("{text} Going on to the next one."));
+            say(hwnd, &format!("{text} Playing the next item."));
             go(hwnd, s, true, false);
             return;
         }
@@ -961,9 +955,9 @@ fn failed(hwnd: HWND, s: &mut State, why: &str) {
     set_text(hwnd, IDC_L_WHERE, &text);
     s.shown = text.clone();
     let next = if s.listen.track.has_next {
-        " Page Down goes to the next; Escape closes."
+        " Press Page Down for the next item, or Escape to close."
     } else {
-        " Escape closes."
+        " Press Escape to close."
     };
     say(hwnd, &format!("{text}{next}"));
 }
@@ -1039,10 +1033,10 @@ fn tick(hwnd: HWND, s: &mut State) {
         say(
             hwnd,
             if s.listen.track.has_next {
-                "Reached the end. Page Down plays the next one; Play or pause starts again; \
-                 Escape closes."
+                "Playback finished. Press Page Down for the next item, Play or pause to start \
+                 again, or Escape to close."
             } else {
-                "Reached the end. Play or pause starts again from the beginning; Escape closes."
+                "Playback finished. Press Play or pause to start again, or Escape to close."
             },
         );
     }
@@ -1060,8 +1054,8 @@ fn fetch_whole(hwnd: HWND, s: &mut State) {
     let page = s.listen.track.page.clone();
     s.player = None;
     s.whole = true;
-    let text = "This one would not stream, so its sound is being fetched first. That can take a \
-                little while for a long video. Please wait.";
+    let text = "This video cannot be streamed, so VidFetch is downloading its sound first. A long \
+        video may take a while. Please wait.";
     if window().is_some() {
         say(hwnd, text);
     } else {
@@ -1096,7 +1090,7 @@ fn whole_copy(source: &str, page: Option<&str>, name: &str) -> Result<String, St
     }
     let part = to.with_extension("part.m4a");
     if let Some(page) = page {
-        let exe = crate::ytdlp::find().ok_or("yt-dlp is not on this computer.")?;
+        let exe = crate::ytdlp::find().ok_or("yt-dlp is not installed.")?;
         let stop = std::sync::atomic::AtomicBool::new(false);
         crate::ytdlp::fetch_sound(&exe, page, &part, &stop)?;
         crate::ytdlp::drop_edit_list(&part)?;
@@ -1189,11 +1183,11 @@ const MENU: [(u16, bool, &str); 15] = [
     (VK_F7, false, "&Pause/resume\tF7"),
     (VK_NEXT.0, false, "&Next in the list\tPage Down"),
     (VK_PRIOR.0, false, "P&revious in the list\tPage Up"),
-    (VK_F6, false, "&Leave it playing, and go to the list\tF6"),
+    (VK_F6, false, "P&lay in the background\tF6"),
     (0, false, ""),
     (VK_NEXT.0, true, "Next &chapter\tCtrl+Page Down"),
     (VK_PRIOR.0, true, "Previous c&hapter\tCtrl+Page Up"),
-    (VK_T, false, "Say &where playing is\tT"),
+    (VK_T, false, "Time &elapsed\tT"),
     (0, false, ""),
     (VK_D, true, "&Download\tCtrl+D"),
     (VK_I, true, "Descr&iption\tCtrl+I"),
@@ -1392,7 +1386,7 @@ fn act_on_key(dialog: HWND, key: u16, shift: bool, ctrl: bool) -> bool {
             s.listen.speed = new;
             let said = if (new - now).abs() < 0.01 {
                 format!(
-                    "Already at {}, as {} as it goes.",
+                    "Already at {}, the {}est available.",
                     speed_words(new),
                     if by > 0.0 { "fast" } else { "slow" }
                 )
@@ -1412,7 +1406,7 @@ fn act_on_key(dialog: HWND, key: u16, shift: bool, ctrl: bool) -> bool {
         k if k == VK_D && ctrl && !shift => {
             // Taken out while it asks: what plays may have ended by then.
             let Some(mut download) = s.listen.track.download.take() else {
-                say(dialog, "This is a download already.");
+                say(dialog, "This is already downloaded.");
                 return true;
             };
             let key = s.listen.track.key.clone();
@@ -1437,10 +1431,7 @@ fn act_on_key(dialog: HWND, key: u16, shift: bool, ctrl: bool) -> bool {
                     let name = t.name.clone();
                     ui::read_playing(dialog, main, what, id, name);
                 }
-                None => say(
-                    dialog,
-                    "VidFetch does not know which YouTube video this is.",
-                ),
+                None => say(dialog, "This is only available for YouTube videos."),
             }
         }
         _ => return false,

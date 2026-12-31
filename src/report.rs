@@ -10,7 +10,7 @@ use crate::ui::say;
 
 /// Where reports go by email: the address BlisStudio gives for its own.
 const EMAIL: &str = "laurentd@gmail.com";
-const SUBJECT: &str = "VidFetch: a problem or an idea";
+const SUBJECT: &str = "VidFetch: problem or suggestion";
 const NEW_ISSUE: &str = "https://github.com/ldefontenay/vidfetch/issues/new";
 
 /// What a report starts with: headings to write under, and the versions.
@@ -85,16 +85,15 @@ fn windows_build() -> String {
 pub fn report(hwnd: HWND) {
     let windows = windows_build();
     let text = format!(
-        "Tell the person who makes VidFetch about a problem, or an idea. There are three ways:\n\n\
-         Write an email opens a new email in your email program, with the address and some \
-         headings to write under. Your email address is seen only by the person who makes \
-         VidFetch, who can write back to you.\n\n\
-         Copy for an email is for when you read your email on a website. It copies the address, \
-         {EMAIL}, and the headings, for you to paste into a new email there.\n\n\
-         Use GitHub opens a page in your web browser. It needs a GitHub account, which is free, \
-         and anyone can read what you write.\n\n\
-         VidFetch fills in only its own version, {}, and your version of Windows, {windows}. \
-         Nothing is sent until you send it.",
+        "There are three ways to report a problem or make a suggestion to the developer.\n\nWrite \
+         an email opens a new message in your email program, already addressed, with a few \
+         headings to guide you. Only the developer will see your message and your address, and \
+         can reply to you.\n\nCopy for an email is for webmail, such as Gmail in your browser. It \
+         copies the address, {EMAIL}, and the headings, ready to paste into a new message.\n\nUse \
+         GitHub opens the report page in your browser. This requires a free GitHub account, and \
+         your report will be public.\n\nThe only details filled in for you are the VidFetch \
+         version, {}, and the Windows version, {windows}. Nothing is sent until you choose to \
+         send it.",
         env!("CARGO_PKG_VERSION")
     );
     let copied = |said: &str| {
@@ -103,24 +102,27 @@ pub fn report(hwnd: HWND) {
         } else {
             say(
                 hwnd,
-                "Windows would not let VidFetch use the clipboard. Try again.",
+                "The clipboard is in use by another program. Please try again.",
             );
         }
     };
     match message::report_how(hwnd, &text) {
-        None => say(hwnd, "No report made."),
+        None => say(hwnd, "Report cancelled."),
         Some(ReportBy::Email) if browse(&mailto(&windows)) => {
-            say(hwnd, "A new email is opening in your email program.")
+            say(hwnd, "Opening a new message in your email program.")
         }
         Some(ReportBy::Email) => copied(&format!(
-            "Windows has no email program set up, so the address, {EMAIL}, and the headings are \
-             copied instead. Paste them into a new email."
+            "No email program is set up on this computer. The address, {EMAIL}, and the headings \
+             have been copied instead, ready to paste into a new message."
         )),
-        Some(ReportBy::Copy) => copied(&format!("Copied. Paste it into a new email to {EMAIL}.")),
+        Some(ReportBy::Copy) => copied(&format!(
+            "Copied. Paste the text into a new message to \
+            {EMAIL}."
+        )),
         Some(ReportBy::GitHub) if browse(&page(&windows)) => {
-            say(hwnd, "The report page is open in your web browser.")
+            say(hwnd, "Opening the report page in your browser.")
         }
-        Some(ReportBy::GitHub) => say(hwnd, "Windows could not open the browser."),
+        Some(ReportBy::GitHub) => say(hwnd, "Your browser could not be opened."),
     }
 }
 
@@ -131,7 +133,7 @@ mod tests {
     #[test]
     fn a_report_is_encoded_whole() {
         let m = mailto("build 1");
-        assert!(m.starts_with(&format!("mailto:{EMAIL}?subject=VidFetch%3A%20a%20problem")));
+        assert!(m.starts_with(&format!("mailto:{EMAIL}?subject=VidFetch%3A%20problem")));
         assert!(m.contains("What%20happened%3A%0D%0A"));
         assert!(!m.contains(' ') && !m.contains('+'));
         assert!(page("build 1").contains("body=What%20I%20was%20doing%2C"));

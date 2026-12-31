@@ -72,19 +72,19 @@ pub fn start(hwnd: HWND, settings: Settings) -> Arc<AtomicBool> {
 /// Fetches Deno, on request from the File menu.
 pub fn fetch_deno(hwnd: HWND) -> Arc<AtomicBool> {
     spawn(hwnd, |stop, post| {
-        post(Event::Step("Fetching Deno.".into()));
+        post(Event::Step("Downloading Deno.".into()));
         let mut last = 0;
         let mut progress = |got: u64, all: u64| {
             let percent = (got * 100).checked_div(all).unwrap_or(0);
             if percent >= last + 10 {
                 last = percent;
-                post(Event::Step(format!("Fetching Deno: {percent} percent.")));
+                post(Event::Step(format!("Downloading Deno: {percent} percent.")));
             }
         };
         Ok(Event::Said(match ytdlp::fetch_deno(stop, &mut progress) {
-            Ok(Some(())) => "Deno is fetched, and yt-dlp will use it for YouTube.".into(),
-            Ok(None) => "Stopped: Deno was not fetched.".into(),
-            Err(why) => format!("Deno could not be fetched: {why}"),
+            Ok(Some(())) => "Deno is installed, and yt-dlp will now use it for YouTube.".into(),
+            Ok(None) => "Cancelled. Deno was not installed.".into(),
+            Err(why) => format!("Deno could not be downloaded: {why}"),
         }))
     })
 }
@@ -97,7 +97,8 @@ pub fn update_ytdlp(hwnd: HWND) -> Arc<AtomicBool> {
                 stop,
                 post,
                 &mut ytdlp::get,
-                "yt-dlp is here now, and VidFetch keeps it up to date. You can download.",
+                "yt-dlp is installed, and VidFetch will keep it up to date. You can now download \
+                 videos.",
             ));
         };
         post(Event::Step("Updating yt-dlp.".into()));
@@ -115,11 +116,14 @@ pub fn fetch_first(hwnd: HWND) -> Arc<AtomicBool> {
     spawn(hwnd, |stop, post| {
         Ok(Event::Said(
             match fetch_ytdlp(stop, post, &mut ytdlp::get) {
-                Ok(Some(_)) => "yt-dlp is here now, so VidFetch is ready to download.".into(),
-                Ok(None) => "Stopped: yt-dlp was not fetched.".into(),
+                Ok(Some(_)) => {
+                    "yt-dlp is installed. VidFetch is now ready to download videos.".into()
+                }
+                Ok(None) => "Cancelled. yt-dlp was not installed.".into(),
                 Err(why) => format!(
-                    "yt-dlp, which downloading needs, could not be fetched: {}. VidFetch tries \
-                     again when you download, and when it next starts.",
+                    "yt-dlp, which is needed for downloading, could not be installed: {}. \
+                     VidFetch will try again when you next download something, or when it next \
+                     starts.",
                     why.trim_end_matches('.')
                 ),
             },
@@ -134,7 +138,8 @@ pub fn fetch_own(hwnd: HWND) -> Arc<AtomicBool> {
             stop,
             post,
             &mut ytdlp::fetch,
-            "VidFetch now uses its own yt-dlp, and keeps it up to date. Yours is as it was.",
+            "VidFetch now uses its own copy of yt-dlp, and will keep it up to date. Your own \
+             installation has not been changed.",
         ))
     })
 }
@@ -142,8 +147,8 @@ pub fn fetch_own(hwnd: HWND) -> Arc<AtomicBool> {
 fn own_fetched(stop: &AtomicBool, post: Post, get: Get, done: &str) -> Event {
     Event::Said(match fetch_ytdlp(stop, post, get) {
         Ok(Some(_)) => done.into(),
-        Ok(None) => "Stopped: yt-dlp was not fetched.".into(),
-        Err(why) => format!("yt-dlp could not be fetched: {why}"),
+        Ok(None) => "Cancelled. yt-dlp was not installed.".into(),
+        Err(why) => format!("yt-dlp could not be downloaded: {why}"),
     })
 }
 
@@ -245,7 +250,7 @@ fn ytdlp_exe(stop: &AtomicBool, post: Post) -> Result<Option<PathBuf>, String> {
 }
 
 fn run(s: &Settings, stop: &AtomicBool, post: Post) -> Result<Event, String> {
-    let stopped = || Event::Stopped("Stopped. Nothing was saved.".into());
+    let stopped = || Event::Stopped("Download stopped. Nothing was saved.".into());
     let Some(exe) = ytdlp_exe(stop, post)? else {
         return Ok(stopped());
     };
@@ -255,7 +260,8 @@ fn run(s: &Settings, stop: &AtomicBool, post: Post) -> Result<Event, String> {
     ytdlp::tidy(&work);
     std::fs::create_dir_all(&s.output_folder).map_err(|e| {
         format!(
-            "The output folder {} could not be made: {e}. Choose another in the File menu.",
+            "The output folder {} could not be created: {e}. Please choose another in the File \
+             menu.",
             s.output_folder.display()
         )
     })?;
@@ -266,9 +272,7 @@ fn run(s: &Settings, stop: &AtomicBool, post: Post) -> Result<Event, String> {
     let list = if one_video && !s.whole_list {
         None
     } else {
-        post(Event::Step(format!(
-            "Asking {site} what is at the address."
-        )));
+        post(Event::Step(format!("Contacting {site}.")));
         match ytdlp::probe(&exe, &s.url, stop)? {
             Some(list) => list,
             None => return Ok(stopped()),
@@ -277,7 +281,7 @@ fn run(s: &Settings, stop: &AtomicBool, post: Post) -> Result<Event, String> {
     match list {
         Some(list) if !list.videos.is_empty() => playlist(s, &exe, &work, list, stop, post),
         Some(list) => Err(format!(
-            "The playlist {} has no videos that can be downloaded: they may all be private or \
+            "The playlist {} has no videos that can be downloaded. They may all be private or \
              removed.",
             list.title
         )),
@@ -391,7 +395,7 @@ fn finish(
                     &snd.path,
                     &out,
                     stop,
-                    &mut step("Putting the picture and sound together"),
+                    &mut step("Combining picture and sound"),
                 )? {
                     return Ok(None);
                 }
@@ -399,7 +403,9 @@ fn finish(
             }
             (_, _, Some(f)) => f.path.clone(),
             (_, Some(snd), None) => {
-                note = Some(format!("{site} offered only the sound, so that was saved."));
+                note = Some(format!(
+                    "Only the sound was available from {site}, so that was saved."
+                ));
                 snd.path.clone()
             }
             _ => first.path.clone(),
@@ -416,16 +422,15 @@ fn finish(
                     &src.path,
                     &out,
                     stop,
-                    &mut step("Taking out the sound"),
+                    &mut step("Extracting the sound"),
                 )? {
                     return Ok(None);
                 }
                 out
             } else {
                 note = Some(format!(
-                    "{site} offered the sound only in a form Windows cannot copy into a new M4A, \
-                     so it was saved as it came. Choose MP3 in Download as for a file any player \
-                     takes."
+                    "The sound from {site} could not be converted to M4A, so it was saved in its \
+                     original format. For a file that plays anywhere, set Download as to MP3."
                 ));
                 src.path.clone()
             }
@@ -433,7 +438,7 @@ fn finish(
         Format::Mp3 => {
             let src = sound.or(both).unwrap_or(first);
             let out = work.join(format!("{key}.sound.mp3"));
-            if !media::mp3(&src.path, &out, stop, &mut step("Making the MP3"))? {
+            if !media::mp3(&src.path, &out, stop, &mut step("Converting to MP3"))? {
                 return Ok(None);
             }
             out
@@ -504,13 +509,12 @@ fn save_captions(
         return None;
     }
     let result = match saved {
-        Ok(None) => Some(format!("{title} has no captions, so none were saved.")),
+        Ok(None) => Some(format!("No captions are available for {title}.")),
         Ok(Some((file, lang))) => write_srt(&file, to, &lang)
             .err()
-            .map(|why| format!("The captions of {title} could not be saved: {why}")),
+            .map(|why| format!("The captions for {title} could not be saved: {why}")),
         Err(why) => Some(format!(
-            "The captions of {title} could not be fetched, though the download itself is saved. \
-             yt-dlp said: {why}"
+            "{title} was downloaded, but its captions were not available. yt-dlp reported: {why}"
         )),
     };
     if let Some(key) = ytdlp::key(url) {
@@ -525,7 +529,7 @@ fn write_srt(from: &Path, to: &Path, lang: &str) -> Result<(), String> {
     let text = std::fs::read(from).map_err(|e| e.to_string())?;
     let cues = captions::parse(&String::from_utf8_lossy(&text));
     if cues.is_empty() {
-        return Err("they came in a form VidFetch cannot read.".into());
+        return Err("their format is not supported.".into());
     }
     let stem = to.file_stem().unwrap_or_default().to_string_lossy();
     let srt = to.with_file_name(format!("{stem}.{lang}.srt"));
@@ -557,8 +561,8 @@ fn single(
     )));
     let Some(f) = fetch(s, exe, work, &s.url, "", stop, post)? else {
         return Ok(Event::Stopped(
-            "Stopped. Nothing was saved; downloading the same address again today carries on \
-             where it was."
+            "Download stopped. If you download the same address again today, it will resume from \
+             this point."
                 .into(),
         ));
     };
@@ -595,7 +599,9 @@ fn single(
         said = format!("{n} {said}");
     }
     if s.captions {
-        post(Event::Progress(format!("Fetching the captions of {name}.")));
+        post(Event::Progress(format!(
+            "Downloading the captions for {name}."
+        )));
         if let Some(n) = save_captions(exe, work, &s.url, &to, &f.title, stop) {
             said += &format!(" {n}");
         }
@@ -658,7 +664,7 @@ fn playlist(
     if todo.is_empty() {
         return Ok(Event::Done {
             said: format!(
-                "The playlist {title} has nothing new: all its {of} videos are already in the \
+                "There is nothing new in the playlist {title}. All {of} videos are already in the \
                  folder {folder_name}."
             ),
             path: folder,
@@ -674,13 +680,14 @@ fn playlist(
     };
     post(Event::Step(if already == 0 {
         format!(
-            "Downloading the playlist {title}: {}. Press Escape to stop; what is done is kept.",
+            "Downloading the playlist {title}: {}. Press Escape to stop. Videos already \
+             downloaded are kept.",
             videos(of)
         )
     } else {
         format!(
-            "Downloading the playlist {title}: {} new of {of}, {already} already there. Press \
-             Escape to stop; what is done is kept.",
+            "Downloading the playlist {title}: {} new out of {of}, as you already have {already}. \
+             Press Escape to stop. Videos already downloaded are kept.",
             videos(todo.len())
         )
     }));
@@ -733,7 +740,7 @@ fn playlist(
                 }
                 if s.captions {
                     if shown {
-                        post(Event::Progress(format!("{before}Fetching the captions.")));
+                        post(Event::Progress(format!("{before}Downloading captions.")));
                     }
                     notes.extend(save_captions(exe, work, &item.url, &to, title, stop));
                 }
@@ -747,8 +754,8 @@ fn playlist(
                 in_a_row += 1;
                 if in_a_row >= FAILURES_IN_A_ROW && saved == 0 {
                     return Err(format!(
-                        "The first {in_a_row} videos of the playlist {title} could not be \
-                         downloaded, so VidFetch stopped. The last said:\n\n{why}"
+                        "VidFetch stopped, because the first {in_a_row} videos in the playlist \
+                         {title} could not be downloaded. The last problem was:\n\n{why}"
                     ));
                 }
                 Ok(true)
@@ -756,8 +763,11 @@ fn playlist(
         }
     };
     let wait = |h: std::thread::ScopedJoinHandle<'_, Result<Option<Fetched>, String>>| {
-        h.join()
-            .unwrap_or_else(|_| Err("Making this video's file failed unexpectedly.".to_string()))
+        h.join().unwrap_or_else(|_| {
+            Err("An unexpected error occurred while this video was being \
+                saved."
+                .to_string())
+        })
     };
     // The picture and sound of one video are put together on a second thread
     // while the next one downloads, which saves the wait on a long playlist.
@@ -797,7 +807,7 @@ fn playlist(
             };
             if let Some((a, i, b, h)) = pending.take() {
                 post(Event::Progress(format!(
-                    "{before}Downloaded; finishing the video before it."
+                    "{before}Downloaded. Finishing the previous video."
                 )));
                 if !settle(a, i, &b, wait(h), false)? {
                     break;
@@ -837,12 +847,12 @@ fn playlist(
     );
     if stop.load(Ordering::Relaxed) {
         return Ok(Event::Stopped(format!(
-            "Stopped. {kept}. Update the playlist, Ctrl+U, carries on with the rest."
+            "Download stopped. {kept}. To download the rest, press Ctrl+U on the playlist."
         )));
     }
     let mut said = format!("Finished the playlist {title}. {kept}.");
     if already > 0 {
-        said += &format!(" {already} were already there.");
+        said += &format!(" You already had {already}.");
     }
     let report = if failed.is_empty() && notes.is_empty() {
         None
@@ -850,7 +860,7 @@ fn playlist(
         let mut r = said.clone();
         if !failed.is_empty() {
             said += &format!(
-                " {} could not be downloaded; the report says why.",
+                " {} could not be downloaded. The report gives the reasons.",
                 if failed.len() == 1 {
                     "1 video".to_string()
                 } else {
@@ -858,8 +868,8 @@ fn playlist(
                 }
             );
             r += &format!(
-                "\n\nThese could not be downloaded. Update the playlist, Ctrl+U, tries them \
-                 again:\n\n{}",
+                "\n\nThe following could not be downloaded. To try again, press Ctrl+U on the \
+                 playlist.\n\n{}",
                 failed.join("\n\n")
             );
         }

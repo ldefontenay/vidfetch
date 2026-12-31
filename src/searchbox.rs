@@ -125,7 +125,11 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam:
             }
             let text = get_text(hwnd, IDC_S_TEXT).trim().to_string();
             if text.is_empty() {
-                message::problem(hwnd, "Type what to search for, such as Blender open movie.");
+                message::problem(
+                    hwnd,
+                    "Please type something to search for, such as Blender open \
+                    movie.",
+                );
                 focus(hwnd, IDC_S_TEXT);
                 return 1;
             }

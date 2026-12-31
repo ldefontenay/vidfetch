@@ -169,18 +169,18 @@ thread_local! {
 }
 
 const WELCOME: &str = "Welcome to VidFetch, an accessible interface for YouTube, which can also \
-download from many other video sites.\n\n\
-When you close this, VidFetch opens on YouTube home: a short list of where to go. Search YouTube, \
-the new videos from channels you follow, your channels, what you played lately, a web address, \
-and your downloads. Move with the arrow keys and press Enter.\n\n\
-There is nothing else to install. If yt-dlp, the free program VidFetch downloads with, is not on this \
-computer, VidFetch fetches it by itself now, about 24 megabytes, and says when it is ready. You \
-can look around meanwhile. The File and Help menus are the same in every window.\n\n\
-In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes \
-back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.\n\n\
-Downloads are sound only to begin with, as an M4A. Options, Ctrl+comma, chooses video instead, \
-and whether VidFetch starts on home or on your downloads.\n\n\
-F1 opens the guide, which takes you through it all step by step.";
+    download from many other video sites.\n\nWhen you close this message, VidFetch opens on \
+    YouTube home, a short list of places to go: search, new videos from the channels you follow, \
+    your channels, recently played, a web address, and your downloads. Use the arrow keys to move \
+    through the list, and press Enter to open an item.\n\nThere is nothing else to install. \
+    VidFetch uses a free program, yt-dlp, for downloading. If it is not already on your computer, \
+    VidFetch will now download it in the background, about 24 megabytes, and tell you when it is \
+    ready. You can explore in the meantime.\n\nIn any list of videos, press Enter to play one, or \
+    Ctrl+D to download it. Backspace takes you back one step, as far as YouTube home. Escape \
+    takes you to your downloads, and Backspace returns you to YouTube home.\n\nVidFetch downloads \
+    only the sound unless you choose otherwise. To download video, or to change other settings, \
+    press Ctrl+comma for Options.\n\nPress F1 at any time for the guide, which explains \
+    everything step by step.";
 
 thread_local! {
     /// The main window and the YouTube window, while that is open over it.
@@ -377,13 +377,15 @@ unsafe extern "system" fn dialog_proc(
                 name_list(hwnd, app);
                 refresh(hwnd, app);
                 let mut ready = match app.entries.len() {
-                    0 => "Ready. Nothing downloaded yet: press Ctrl+N to download a video or a \
-                          playlist."
+                    0 => "Ready. You have no downloads yet. Press Ctrl+N to download a video or a \
+                        playlist."
                         .to_string(),
-                    1 => "Ready. 1 download. Enter plays it; Ctrl+N downloads another.".to_string(),
+                    1 => "Ready. 1 download. Press Enter to play it, or Ctrl+N for a new \
+                        download."
+                        .to_string(),
                     n => format!(
-                        "Ready. {n} downloads. Enter plays the chosen one, or shows a playlist's \
-                         videos; Ctrl+N downloads another."
+                        "Ready. {n} downloads. Press Enter to play a download or open a playlist, \
+                         or Ctrl+N for a new download."
                     ),
                 };
                 if app.cfg.category.is_some() {
@@ -391,15 +393,15 @@ unsafe extern "system" fn dialog_proc(
                 }
                 if app.tidied > 0 {
                     ready = format!(
-                        "{ready} Your {} were moved into the category Uncategorised, as the \
-                         output folder now holds categories.",
+                        "{ready} VidFetch now organises downloads in categories, so your {} were \
+                         moved to Uncategorised.",
                         count(app.tidied)
                     );
                 }
                 let _ = windows::Win32::System::DataExchange::AddClipboardFormatListener(hwnd);
                 if app.updated {
                     app.start_note.push(format!(
-                        "VidFetch is updated to version {}.",
+                        "VidFetch has been updated to version {}.",
                         env!("CARGO_PKG_VERSION")
                     ));
                 }
@@ -710,19 +712,19 @@ unsafe extern "system" fn dialog_proc(
                 let running = app.job.is_some() && app.current.is_some();
                 let what = match (running, app.queue.len()) {
                     (false, 0) => None,
-                    (true, 0) => Some("A download is running.".to_string()),
+                    (true, 0) => Some("A download is in progress.".to_string()),
                     (true, n) => Some(format!(
-                        "A download is running, and {} more waiting in the queue.",
+                        "A download is in progress, with {} in the queue.",
                         count(n)
                     )),
-                    (false, n) => Some(format!("{} waiting in the queue.", count(n))),
+                    (false, n) => Some(format!("{} in the queue.", count(n))),
                 };
                 if let Some(what) = what {
                     if !message::ask(
                         front(hwnd, app),
                         &format!(
-                            "{what} Exit now? What has not finished is kept, and VidFetch offers \
-                             to carry on with it when it starts again."
+                            "{what} Exit anyway? VidFetch will offer to resume when it next \
+                             starts."
                         ),
                         "E&xit",
                         "&Keep downloading",
@@ -770,16 +772,13 @@ fn list(hwnd: HWND) -> HWND {
 fn refresh(hwnd: HWND, app: &mut App) {
     let lb = list(hwnd);
     let at = downloads::chosen(lb);
-    let several: Vec<PathBuf> = if choose::several(lb) {
+    let mut several: Vec<PathBuf> = if choose::several(lb) {
         all_chosen(hwnd, app).into_iter().map(|e| e.path).collect()
     } else {
         Vec::new()
     };
-    let path = app
-        .select
-        .take()
-        .filter(|_| several.is_empty())
-        .or_else(|| at.and_then(|i| app.entries.get(i)).map(|e| e.path.clone()));
+    let here = at.and_then(|i| app.entries.get(i)).map(|e| e.path.clone());
+    let select = app.select.take();
     // A playlist's folder gone from under it: back to all downloads.
     if app.inside.as_deref().is_some_and(|f| !f.is_dir()) {
         app.inside = None;
@@ -797,6 +796,12 @@ fn refresh(hwnd: HWND, app: &mut App) {
             all
         }
     };
+    // Those deleted are no longer chosen, nor is the one left alone.
+    several.retain(|p| app.entries.iter().any(|e| e.path == *p));
+    if several.len() < 2 {
+        several.clear();
+    }
+    let path = select.filter(|_| several.is_empty()).or(here);
     let all = app.cfg.category.is_none() && app.inside.is_none();
     downloads::fill(lb, &app.entries, path.as_deref(), at.unwrap_or(0), all);
     for (i, e) in app.entries.iter().enumerate() {
@@ -807,12 +812,26 @@ fn refresh(hwnd: HWND, app: &mut App) {
     name_enter(hwnd, app);
 }
 
+/// Those in `gone` are about to leave the list: the focus goes to what takes
+/// the place of the first of them, or, at the end, to the one before it.
+fn stay_near(app: &mut App, gone: &[library::Entry]) {
+    let paths: Vec<&PathBuf> = gone.iter().map(|e| &e.path).collect();
+    app.select = neighbour(&app.entries, &paths).map(|e| e.path.clone());
+}
+
+fn neighbour<'a>(all: &'a [library::Entry], gone: &[&PathBuf]) -> Option<&'a library::Entry> {
+    let stays = |e: &&library::Entry| !gone.contains(&&e.path);
+    let first = all.iter().position(|e| !stays(&e))?;
+    let after = all[first..].iter().find(stays);
+    after.or_else(|| all[..first].last())
+}
+
 /// The list's label says which list it is: a screen reader reads it as the
 /// list's name.
 fn name_list(hwnd: HWND, app: &App) {
     let label = match &app.inside {
         Some(folder) => format!(
-            "Do&wnloads in the playlist {}, in its order:",
+            "Do&wnloads in the playlist {}, in playlist order:",
             folder.file_name().unwrap_or_default().to_string_lossy()
         ),
         None => match &app.cfg.category {
@@ -829,7 +848,7 @@ fn name_enter(hwnd: HWND, app: &App) {
         .and_then(|i| app.entries.get(i))
         .is_some_and(|e| e.is_playlist());
     let text = if choose::several(list(hwnd)) {
-        "&Play those chosen  Enter"
+        "&Play selected  Enter"
     } else if playlist {
         "O&pen playlist  Enter"
     } else if downloads::chosen(list(hwnd))
@@ -854,10 +873,9 @@ fn chosen(hwnd: HWND, app: &App) -> Option<library::Entry> {
         say(
             hwnd,
             if app.inside.is_some() {
-                "There are no videos in this playlist's folder. Backspace goes back to all downloads."
+                "This playlist's folder is empty. Press Backspace to return to all downloads."
             } else {
-                "There is nothing in the list of downloads. Press Ctrl+N to download a video or a \
-                 playlist."
+                "You have no downloads. Press Ctrl+N to download a video or a playlist."
             },
         );
     }
@@ -881,7 +899,7 @@ fn open_playlist(hwnd: HWND, app: &mut App, e: &library::Entry) {
     say(
         hwnd,
         &format!(
-            "The playlist {}: {videos}. Enter plays the chosen one; Backspace goes back to all \
+            "Playlist {}, {videos}. Press Enter to play one, or Backspace to return to all \
              downloads.",
             e.name
         ),
@@ -901,7 +919,7 @@ fn back(hwnd: HWND, app: &mut App) -> bool {
     say(
         hwnd,
         &format!(
-            "All downloads, on the playlist {}.",
+            "All downloads. You are on the playlist {}.",
             folder.file_name().unwrap_or_default().to_string_lossy()
         ),
     );
@@ -944,8 +962,8 @@ fn claim_hotkey(hwnd: HWND, app: &mut App) -> Option<String> {
             None
         }
         Err(_) => Some(format!(
-            "The hotkey {} could not be claimed, as another program has it, so it plays \
-             nothing. Choose another in Options, Ctrl+comma.",
+            "The hotkey {} is not available, because another program is using it. You can choose \
+             a different one in Options, Ctrl+comma.",
             app.cfg.play_hotkey
         )),
     }
@@ -1095,7 +1113,7 @@ fn play_over(hwnd: HWND, app: &mut App, over: listen::Over) {
         note_behind(
             hwnd,
             &format!(
-                "Stopped playing {}. It carries on from there next time.",
+                "Stopped playing {}. Next time, it will resume from this point.",
                 over.name
             ),
         );
@@ -1191,7 +1209,7 @@ fn hotkey_pressed(hwnd: HWND, app: &mut App) {
         None => say(
             front,
             &format!(
-                "The clipboard holds no YouTube link. Copy a video's link, then press {}.",
+                "There is no YouTube link on the clipboard. Copy a video's link, then press {}.",
                 app.cfg.play_hotkey
             ),
         ),
@@ -1220,8 +1238,8 @@ fn play_waiting_link(hwnd: HWND, app: &mut App) {
     if !in_front(owner) {
         say(
             owner,
-            "The copied link was not played, as a window is open in VidFetch. Close it, then \
-             copy the link again.",
+            "The copied link could not be played, because a VidFetch window needs your attention. \
+             Close it, then copy the link again.",
         );
         return;
     }
@@ -1240,7 +1258,7 @@ fn options(hwnd: HWND, app: &mut App) {
     let mut at = crate::options::Start::Folder;
     let new = loop {
         let Some(new) = crate::options::ask(hwnd, &start, at) else {
-            say(hwnd, "The options are as they were.");
+            say(hwnd, "No options were changed.");
             focus(hwnd, IDC_LIST);
             return;
         };
@@ -1256,8 +1274,8 @@ fn options(hwnd: HWND, app: &mut App) {
         message::problem(
             hwnd,
             &format!(
-                "{} is already taken by another program, so VidFetch cannot use it. Choose \
-                 another, such as one with more modifiers.",
+                "{} is already in use by another program. Please choose another hotkey, for \
+                 example one with more modifiers.",
                 new.play_hotkey
             ),
         );
@@ -1293,21 +1311,25 @@ fn options(hwnd: HWND, app: &mut App) {
             ytdlp::own().is_some(),
         ) {
             (true, true, _) => {
-                "VidFetch now uses the yt-dlp installed on this computer. Updating it is up to you."
+                "VidFetch now uses your own installation of yt-dlp. You will need to keep it up \
+                 to date yourself."
             }
             (true, false, _) => {
-                "No yt-dlp was found installed on this computer's path, so VidFetch goes on using \
-                 its own."
+                "VidFetch could not find another installation of yt-dlp on this computer's path, \
+                 so it will continue to use its own copy."
             }
-            (false, _, true) => "VidFetch now uses its own yt-dlp, and keeps it up to date.",
+            (false, _, true) => {
+                "VidFetch now uses its own copy of yt-dlp, and will keep it up to \
+                date."
+            }
             (false, _, false) if app.job.is_none() => {
                 app.job = Some(job::fetch_own(main));
                 app.quiet = false;
-                "VidFetch is fetching its own yt-dlp."
+                "VidFetch is downloading its own copy of yt-dlp."
             }
             (false, _, false) => {
-                "VidFetch is downloading. Once it has finished, Get or update yt-dlp, in the File \
-                 menu, fetches its own yt-dlp."
+                "A download is in progress. Once it has finished, choose Get or update yt-dlp in \
+                 the File menu to install VidFetch's own copy."
             }
         };
         said = format!("{said} {words}");
@@ -1349,7 +1371,8 @@ fn read_captions(hwnd: HWND, e: &library::Entry) {
     if e.is_playlist() {
         say(
             hwnd,
-            "Captions belong to one video: Enter shows the playlist's videos, then choose one.",
+            "Captions apply to a single video. Press Enter to open the playlist, then select a \
+             video.",
         );
         return;
     }
@@ -1357,8 +1380,8 @@ fn read_captions(hwnd: HWND, e: &library::Entry) {
         say(
             hwnd,
             &format!(
-                "{} has no captions saved beside it. Save captions as a file, in Options, \
-                 Ctrl+comma, keeps them with the next downloads.",
+                "No captions were saved for {}. To save captions with future downloads, turn on \
+                 Save captions in Options, Ctrl+comma.",
                 e.name
             ),
         );
@@ -1369,7 +1392,7 @@ fn read_captions(hwnd: HWND, e: &library::Entry) {
     if cues.is_empty() {
         say(
             hwnd,
-            &format!("The captions of {} could not be read.", e.name),
+            &format!("The captions for {} could not be read.", e.name),
         );
         return;
     }
@@ -1472,7 +1495,7 @@ fn being_played(hwnd: HWND, path: &Path) -> bool {
     };
     say(
         hwnd,
-        &format!("{name} is playing. Press Shift+F7 to stop it first."),
+        &format!("{name} is playing. Please press Shift+F7 to stop it first."),
     );
     true
 }
@@ -1495,15 +1518,15 @@ fn busy_with(hwnd: HWND, app: &App, e: &library::Entry) -> bool {
     if app.current.as_ref().is_some_and(here) {
         say(
             hwnd,
-            "VidFetch is downloading into this playlist's folder now. Wait for it to finish, or \
-             press Escape to stop it first.",
+            "This playlist is being downloaded. Wait for the download to finish, or press Escape \
+             to stop it.",
         );
         return true;
     }
     if app.queue.iter().any(here) {
         say(
             hwnd,
-            "This playlist is waiting in the queue to be updated. Remove it from the queue first, \
+            "This playlist is in the queue to be updated. Please remove it from the queue first, \
              with Ctrl+Q.",
         );
         return true;
@@ -1549,18 +1572,18 @@ fn resume(hwnd: HWND, app: &mut App) {
     let empty = message::ask(
         hwnd,
         &format!(
-            "When VidFetch last closed, {} had not finished:\n\n{}\n\nCarry on downloading now, \
-             or empty the queue?",
+            "When VidFetch last closed, {} had not finished:\n\n{}\n\nResume downloading, or \
+             empty the queue?",
             count(kept.len()),
             names.join("\n")
         ),
         "&Empty the queue",
-        "&Carry on downloading",
+        "&Resume downloading",
         false,
     );
     if empty {
         queue::save(std::iter::empty());
-        say(hwnd, "The queue is empty. Nothing more will be downloaded.");
+        say(hwnd, "The queue has been emptied.");
         focus(hwnd, IDC_LIST);
         return;
     }
@@ -1608,7 +1631,7 @@ fn at_mouse(at: LPARAM) -> Option<(i32, i32)> {
 
 type Items = Vec<(i32, &'static str)>;
 
-const CHOOSE_ALL: (i32, &str) = (IDM_CHOOSE_ALL, "Choose &all\tCtrl+A");
+const CHOOSE_ALL: (i32, &str) = (IDM_CHOOSE_ALL, "Select &all\tCtrl+A");
 
 /// With nothing in the list: where to go from there.
 fn empty_menu(inside: bool) -> Items {
@@ -1650,7 +1673,7 @@ fn menu_for(e: &library::Entry, inside: bool, video: bool, captions: bool, follo
         vec![
             (IDM_OPEN, "&Open playlist\tEnter"),
             (IDM_UPDATE, "&Update playlist\tCtrl+U"),
-            (IDM_EXTERNAL, "Open folder in file &explorer"),
+            (IDM_EXTERNAL, "Open folder in File &Explorer"),
         ]
     } else {
         vec![
@@ -1690,7 +1713,7 @@ fn menu_for(e: &library::Entry, inside: bool, video: bool, captions: bool, follo
             (IDM_DELETE, "&Delete...\tDelete"),
         ]);
     } else {
-        items.push((IDM_DELETE, "&Take off the list\tDelete"));
+        items.push((IDM_DELETE, "Remo&ve from the list\tDelete"));
     }
     items.push(CHOOSE_ALL);
     if inside {
@@ -1734,7 +1757,10 @@ fn on_several(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 .collect();
             match entries.iter().position(playable) {
                 Some(at) => play_from(hwnd, app, entries, at, true),
-                None => say(hwnd, "None of those chosen is on this computer any more."),
+                None => say(
+                    hwnd,
+                    "None of the selected items is still on this computer.",
+                ),
             }
         }
         IDM_DELETE => delete(hwnd, app, all),
@@ -1762,15 +1788,18 @@ fn delete(hwnd: HWND, app: &mut App, all: Vec<library::Entry>) {
         }
         let gone = all.iter().filter(|e| e.is_gone()).count();
         if gone > 0 {
-            said = format!("{said} Took {} off the list.", count(gone));
+            said = format!("{said} Removed {} from the list.", count(gone));
         }
+    }
+    if done {
+        stay_near(app, &all);
     }
     refresh(hwnd, app);
     if app.entries.is_empty() {
         said += if app.inside.is_some() {
-            " No videos are left in this playlist's folder: Backspace goes back to all downloads."
+            " This playlist's folder is now empty. Press Backspace to return to all downloads."
         } else {
-            " The list is empty now: press Ctrl+N to download something."
+            " The list is now empty. Press Ctrl+N for a new download."
         };
     }
     say(hwnd, said.trim_start());
@@ -1827,13 +1856,13 @@ fn gone_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 library::forget_file(&record, &e.path);
             }
             refresh(hwnd, app);
-            say(hwnd, &format!("Took {} off the list.", e.name));
+            say(hwnd, &format!("Removed {} from the list.", e.name));
         }
         _ => say(
             hwnd,
             &format!(
-                "{} is no longer on this computer. Enter downloads it again; Delete takes it off \
-                 the list.",
+                "{} is no longer on this computer. Press Enter to download it again, or Delete to \
+                 remove it from the list.",
                 e.name
             ),
         ),
@@ -1844,16 +1873,16 @@ fn gone_command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 /// Asks for a file of channels, and follows those not followed yet.
 fn import_channels(hwnd: HWND, app: &mut App) {
     let Some(path) = pick_file(hwnd, "Import channels - VidFetch") else {
-        say(hwnd, "Nothing imported.");
+        say(hwnd, "Import cancelled.");
         return;
     };
     let found = crate::import::from_file(&path);
     if found.is_empty() {
         message::problem(
             hwnd,
-            "No channels were found in that file. VidFetch reads the zip file from Google Takeout, \
-             or subscriptions.csv from inside it, the export files of FreeTube and NewPipe, and \
-             an OPML list.",
+            "No channels were found in that file. VidFetch can import the zip file from Google \
+             Takeout or the subscriptions.csv file inside it, exports from FreeTube and NewPipe, \
+             and OPML files.",
         );
         focus(hwnd, IDC_LIST);
         return;
@@ -1872,7 +1901,8 @@ fn import_channels(hwnd: HWND, app: &mut App) {
     say(
         hwnd,
         &format!(
-            "{added} new, of {} channels in the file. You follow {} now; Ctrl+Shift+L lists them.",
+            "Added {added} of the {} channels in the file. You now follow {}. Press Ctrl+Shift+L \
+             to list them.",
             found.len(),
             app.channels.len()
         ),
@@ -1885,7 +1915,7 @@ fn backup_channels(hwnd: HWND, app: &mut App) {
     if app.channels.is_empty() {
         say(
             hwnd,
-            "You follow no channels yet, so there is nothing to save.",
+            "You are not following any channels yet, so there is nothing to back up.",
         );
         return;
     }
@@ -1894,15 +1924,15 @@ fn backup_channels(hwnd: HWND, app: &mut App) {
         "Save a backup of your channels - VidFetch",
         "VidFetch channels.json",
     ) else {
-        say(hwnd, "Nothing saved.");
+        say(hwnd, "Backup cancelled.");
         return;
     };
     match std::fs::write(&path, crate::import::backup(&app.channels)) {
         Ok(()) => say(
             hwnd,
             &format!(
-                "Saved {} channels. Import channels, in the File menu, reads the file back; so \
-                 do NewPipe and FreeTube.",
+                "Saved {} channels. To restore them, choose Import channels from a file in the \
+                 File menu. NewPipe and FreeTube can also read this file.",
                 app.channels.len()
             ),
         ),
@@ -1916,19 +1946,19 @@ fn fetch_deno(hwnd: HWND, app: &mut App) {
     if app.job.is_some() {
         say(
             hwnd,
-            "Already downloading. Fetch Deno once this download has finished.",
+            "A download is in progress. Please try again once it has finished.",
         );
         return;
     }
     let question = if ytdlp::has_deno() {
-        "Deno is already here. Fetch its latest version?"
+        "Deno is already installed. Download the latest version?"
     } else {
-        "Deno is a free program, about 100 megabytes once on your computer, which yt-dlp uses to answer YouTube's \
-         JavaScript. VidFetch works without it today, but YouTube may come to need it. Fetch it \
-         from its own page on GitHub?"
+        "Deno is a free program that helps yt-dlp to download from YouTube. VidFetch currently \
+         works without it, but YouTube may require it in future. It takes up about 100 megabytes. \
+         Download it from its official GitHub page?"
     };
-    if !message::ask(hwnd, question, "&Fetch", "&Cancel", true) {
-        say(hwnd, "Deno was not fetched.");
+    if !message::ask(hwnd, question, "&Download", "&Cancel", true) {
+        say(hwnd, "Deno was not installed.");
         focus(hwnd, IDC_LIST);
         return;
     }
@@ -1974,21 +2004,22 @@ fn newer_found(
             say(
                 hwnd,
                 &format!(
-                    "VidFetch {} is available. Check for a newer version, in the Help menu, \
-                     installs it.",
+                    "VidFetch {} is available. To install it, choose Check for a newer version in \
+                     the Help menu.",
                     r.tag
                 ),
             );
             return;
         }
         Ok(None) if asked => {
-            say(hwnd, "This is the latest version of VidFetch.");
+            say(hwnd, "You have the latest version of VidFetch.");
             return;
         }
         Err(_) if asked => {
             say(
                 hwnd,
-                "GitHub could not be reached to look for a newer version.",
+                "VidFetch could not check for a newer version, because GitHub could not be \
+                 reached.",
             );
             return;
         }
@@ -2000,8 +2031,8 @@ fn newer_found(
         say(
             hwnd,
             &format!(
-                "VidFetch {tag} is available. It can be installed once the downloads have \
-                 finished: then choose Check for a newer version again."
+                "VidFetch {tag} is available. To install it, wait for your downloads to finish, \
+                 then choose Check for a newer version again."
             ),
         );
         return;
@@ -2010,8 +2041,8 @@ fn newer_found(
         say(
             hwnd,
             &format!(
-                "VidFetch {tag} is available. Close the window that is open, then choose Check \
-                 for a newer version again to install it."
+                "VidFetch {tag} is available. To install it, close the open window, then choose \
+                 Check for a newer version again."
             ),
         );
         return;
@@ -2019,10 +2050,9 @@ fn newer_found(
     let yes = message::ask(
         front,
         &format!(
-            "VidFetch {tag} is available; you have {}. Install it now? It takes a few seconds, \
-             then VidFetch starts again by itself. Your settings, channels and downloads stay as \
-             they are. What is new is on its page, which Help, Check for a newer version opens \
-             if the installing fails.",
+            "VidFetch {tag} is available. You have version {}. Install it now? This takes a few \
+             seconds, and VidFetch will then restart. Your settings, channels and downloads will \
+             not be affected.",
             env!("CARGO_PKG_VERSION")
         ),
         "&Install now",
@@ -2033,7 +2063,7 @@ fn newer_found(
     if !yes {
         return;
     }
-    say(hwnd, &format!("Fetching VidFetch {tag}. Please wait."));
+    say(hwnd, &format!("Downloading VidFetch {tag}. Please wait."));
     let to = hwnd.0 as isize;
     std::thread::spawn(move || {
         let done = crate::newer::install(&release, &AtomicBool::new(false));
@@ -2072,15 +2102,15 @@ fn installed(hwnd: HWND, app: &mut App, tag: &str, done: Result<Option<PathBuf>,
     if message::ask(
         front,
         &format!(
-            "VidFetch {tag} could not be installed: {why}. This version goes on working. Open the \
-             new version's page in the browser, to download it yourself?"
+            "VidFetch {tag} could not be installed: {why}. You can continue to use this version. \
+             Open the download page in your browser, to install the new version yourself?"
         ),
         "&Open the page",
         "&Not now",
         true,
     ) && !downloads::browse(RELEASES)
     {
-        say(hwnd, "Windows could not open the browser.");
+        say(hwnd, "Your browser could not be opened.");
     }
     focus(front, IDC_LIST);
 }
@@ -2145,8 +2175,8 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
                 && ytdlp::list_id(&url).is_some_and(|l| !ytdlp::is_mix(&l))
                 && message::ask(
                     hwnd,
-                    "This video is part of a playlist. Download the whole playlist, into a folder \
-                     of its own, or just this video?",
+                    "This video is part of a playlist. Download the whole playlist into a \
+                     separate folder, or just this video?",
                     "The &whole playlist",
                     "Just this &video",
                     false,
@@ -2155,9 +2185,9 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
                 say(
                     hwnd,
                     if busy {
-                        "Nothing added to the queue."
+                        "Cancelled. Nothing was added to the queue."
                     } else {
-                        "Nothing downloaded."
+                        "Download cancelled."
                     },
                 );
                 if !busy {
@@ -2172,9 +2202,9 @@ fn add(hwnd: HWND, app: &mut App, text: &str) {
             say(
                 hwnd,
                 if busy {
-                    "Nothing added to the queue."
+                    "Cancelled. Nothing was added to the queue."
                 } else {
-                    "Nothing downloaded."
+                    "Download cancelled."
                 },
             );
             if !busy {
@@ -2218,7 +2248,10 @@ fn download_again(hwnd: HWND, app: &mut App, url: &str) -> bool {
         .into_owned();
     let again = message::ask(
         front(hwnd, app),
-        &format!("Already downloaded as {name}, at this quality. Download it again?"),
+        &format!(
+            "You have already downloaded this at the same quality, as {name}. Download it \
+            again?"
+        ),
         "&Download again",
         "&Cancel",
         false,
@@ -2260,15 +2293,9 @@ fn submit(
         return;
     }
     if app.current.as_ref().is_some_and(|c| c.same_as(&q)) {
-        say(
-            hwnd,
-            "That is the download running now, so it was not added again.",
-        );
+        say(hwnd, "This is already being downloaded.");
     } else if app.queue.iter().any(|w| w.same_as(&q)) {
-        say(
-            hwnd,
-            "That is already in the queue, so it was not added again.",
-        );
+        say(hwnd, "This is already in the queue.");
     } else {
         app.queue.push_back(q);
         let place = app.queue.len();
@@ -2276,10 +2303,7 @@ fn submit(
         save_queue(app);
         say(
             hwnd,
-            &format!(
-                "Added to the queue, number {place}. It starts when its turn comes; Ctrl+Q shows \
-                 the queue."
-            ),
+            &format!("Added to the queue at number {place}. Press Ctrl+Q to view the queue."),
         );
     }
 }
@@ -2301,11 +2325,11 @@ fn begin(hwnd: HWND, app: &mut App, q: Queued, quiet: bool) {
         // Said by the window in front, which stays there.
         say(
             hwnd,
-            "Started downloading. It carries on when you close this window; Escape in the main \
-             window stops it.",
+            "Download started. It will continue if you close this window. To stop it, press \
+             Escape in the main window.",
         );
     } else {
-        say(hwnd, "Started. Press Escape to stop.");
+        say(hwnd, "Download started. Press Escape to stop it.");
         if in_front(hwnd) {
             focus(hwnd, IDC_STATUS);
         }
@@ -2335,8 +2359,8 @@ fn settle(hwnd: HWND, app: &mut App) {
         offer_own(
             hwnd,
             app,
-            "That download used the yt-dlp installed on this computer, which VidFetch does not \
-             update, and an old yt-dlp is the usual cause.",
+            "This download used your own installation of yt-dlp, which VidFetch does not update. \
+             An outdated yt-dlp is the most common cause.",
         );
     }
     let reports = std::mem::take(&mut app.reports);
@@ -2355,10 +2379,10 @@ fn offer_own(hwnd: HWND, app: &mut App, why: &str) {
     if message::ask(
         owner,
         &format!(
-            "{why} VidFetch can fetch a copy of its own instead, about 24 MB, and keep it up to \
-             date. Yours is left as it is."
+            "{why} VidFetch can download its own copy instead, about 24 megabytes, and keep it up \
+             to date. Your own installation will not be changed."
         ),
-        "&Use VidFetch's own",
+        "&Use VidFetch's own copy",
         "&Not now",
         true,
     ) {
@@ -2390,9 +2414,9 @@ fn set_up(hwnd: HWND, app: &mut App) {
     offer_own(
         hwnd,
         app,
-        "VidFetch downloads with yt-dlp, and there is one on this computer already, which it can \
-         use. But keeping that one up to date is up to you, and an old yt-dlp is the usual reason \
-         a download fails.",
+        "VidFetch uses yt-dlp for downloading, and you already have it installed. You would need \
+         to keep it up to date yourself, as an outdated yt-dlp is the most common reason for a \
+         download to fail.",
     );
 }
 
@@ -2404,7 +2428,8 @@ fn use_own(hwnd: HWND, app: &mut App) {
     if ytdlp::own().is_some() {
         say(
             hwnd,
-            "VidFetch now uses its own yt-dlp, and keeps it up to date. Yours is as it was.",
+            "VidFetch now uses its own copy of yt-dlp, and will keep it up to date. Your own \
+             installation has not been changed.",
         );
     } else if app.job.is_none() {
         app.job = Some(job::fetch_own(app.main.unwrap_or(hwnd)));
@@ -2412,8 +2437,8 @@ fn use_own(hwnd: HWND, app: &mut App) {
     } else {
         say(
             hwnd,
-            "VidFetch is downloading. Once it has finished, choose Get or update yt-dlp, in the \
-             File menu, again.",
+            "A download is in progress. Once it has finished, choose Get or update yt-dlp in the \
+             File menu again.",
         );
     }
 }
@@ -2424,13 +2449,13 @@ fn refused(hwnd: HWND, app: &mut App, refusal: &ytdlp::Refusal) {
     let owner = front(hwnd, app);
     let how = match refusal.command {
         Some(_) => "was installed with pip, so only pip can update it.".to_string(),
-        None => format!("cannot update itself. It says: {}.", refusal.why),
+        None => format!("cannot update itself. It reported: {}.", refusal.why),
     };
     let why = format!("The yt-dlp on this computer {how}");
     if !in_front(owner) {
         say(
             hwnd,
-            &format!("{why} Choose Get or update yt-dlp again to see what you can do."),
+            &format!("{why} For your options, choose Get or update yt-dlp again."),
         );
         return;
     }
@@ -2441,11 +2466,11 @@ fn refused(hwnd: HWND, app: &mut App, refusal: &ytdlp::Refusal) {
     match message::ask_three(
         owner,
         &format!(
-            "{why} VidFetch can fetch a copy of its own instead, about 24 MB, and keep it up to \
-             date. Yours is left as it is.\n\nOr copy the command that updates yours, and run it \
-             in a terminal:\n\n{command}"
+            "{why} VidFetch can download its own copy instead, about 24 megabytes, and keep it up \
+             to date. Your own installation will not be changed.\n\nAlternatively, you can copy \
+             the update command and run it in a terminal:\n\n{command}"
         ),
-        "&Use VidFetch's own",
+        "&Use VidFetch's own copy",
         "&Copy the update command",
         "C&ancel",
     ) {
@@ -2454,11 +2479,11 @@ fn refused(hwnd: HWND, app: &mut App, refusal: &ytdlp::Refusal) {
             let said = if downloads::copy(owner, command) {
                 "Copied. Paste it into a terminal, such as PowerShell, and press Enter."
             } else {
-                "Windows would not let VidFetch use the clipboard. Try again."
+                "The clipboard is in use by another program. Please try again."
             };
             say(owner, said);
         }
-        message::Answer::No => say(owner, "yt-dlp is as it was."),
+        message::Answer::No => say(owner, "yt-dlp was not changed."),
     }
     focus(owner, IDC_LIST);
 }
@@ -2485,14 +2510,14 @@ fn stop(hwnd: HWND) {
             let said = match app.queue.len() {
                 0 => "Stopping.".to_string(),
                 n => format!(
-                    "Stopping this download. {} in the queue will carry on; Ctrl+Q shows the \
-                     queue.",
+                    "Stopping this download. {} in the queue will continue. Press Ctrl+Q to view \
+                     the queue.",
                     count(n)
                 ),
             };
             say(hwnd, &said);
         }
-        None => say(hwnd, "Nothing is downloading, so there is nothing to stop."),
+        None => say(hwnd, "There is no download to stop."),
     }
 }
 
@@ -2515,7 +2540,7 @@ fn job_event(hwnd: HWND, app: &mut App, event: Event) {
             if app.browse.is_some() {
                 said = said.replace(
                     " Press Enter to play it.",
-                    " It is in your downloads, in the main window.",
+                    " You will find it in your downloads, in the main window.",
                 );
             }
             app.select = Some(path);
@@ -2530,13 +2555,13 @@ fn job_event(hwnd: HWND, app: &mut App, event: Event) {
             app.problems.push(why);
             if app.queue.is_empty() && in_front(hwnd) {
                 // The problem's own window says it at once.
-                set_text(hwnd, IDC_STATUS, "Stopped by a problem.");
+                set_text(hwnd, IDC_STATUS, "Stopped because of a problem.");
             } else {
                 say(
                     hwnd,
                     &format!(
-                        "A download stopped with a problem; VidFetch says what it was once the \
-                         queue is done.{}",
+                        "A download failed. VidFetch will give the details once the queue has \
+                         finished.{}",
                         more_waiting(app)
                     ),
                 );
@@ -2652,9 +2677,9 @@ fn remove_queued(w: HWND, app: &mut App) {
         .collect();
     let left = count(app.queue.len());
     let said = match removed.as_slice() {
-        [] => "Nothing is waiting, so there is nothing to remove.".to_string(),
-        [q] => format!("Removed: {}. {left} waiting.", q.label()),
-        all => format!("Removed {}. {left} waiting.", count(all.len())),
+        [] => "The queue is empty.".to_string(),
+        [q] => format!("Removed {}. {left} left in the queue.", q.label()),
+        all => format!("Removed {}. {left} left in the queue.", count(all.len())),
     };
     refill_queue(app);
     save_queue(app);
@@ -2680,8 +2705,8 @@ unsafe extern "system" fn queue_proc(
             }
             refill_queue(app);
             let said = match app.queue.len() {
-                0 => "Nothing is waiting.".to_string(),
-                n => format!("{} waiting.", count(n)),
+                0 => "The queue is empty.".to_string(),
+                n => format!("{} in the queue.", count(n)),
             };
             focus(w, IDC_Q_LIST);
             crate::announce::say(w, &said);
@@ -2697,11 +2722,11 @@ unsafe extern "system" fn queue_proc(
                 choose::under(lb, x, y);
             }
             if app.queue.is_empty() {
-                crate::announce::say(w, "Nothing is waiting.");
+                crate::announce::say(w, "The queue is empty.");
                 return 1;
             }
             let remove = if choose::several(lb) {
-                "&Remove those chosen\tDelete"
+                "&Remove selected\tDelete"
             } else {
                 "&Remove\tDelete"
             };
@@ -2753,19 +2778,19 @@ unsafe extern "system" fn queue_proc(
 fn empty_queue(main: HWND, owner: HWND) -> String {
     let n = unsafe { app(main) }.map_or(0, |a| a.queue.len());
     if n == 0 {
-        return "Nothing is waiting in the queue, so there is nothing to remove.".into();
+        return "The queue is already empty.".into();
     }
     if !message::ask(
         owner,
         &format!(
-            "Remove all {} waiting from the queue? The one running now carries on.",
+            "Remove all {} from the queue? The current download will continue.",
             count(n)
         ),
-        "&Remove them",
-        "&Keep them",
+        "&Remove all",
+        "&Keep",
         false,
     ) {
-        return "The queue was kept as it was.".into();
+        return "The queue was not changed.".into();
     }
     // Taken again from the app: downloads moved on behind the question.
     if let Some(app) = unsafe { app(main) } {
@@ -3028,7 +3053,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             return true;
         }
         IDM_NEWER => {
-            say(hwnd, "Looking for a newer version.");
+            say(hwnd, "Checking for a newer version.");
             look_for_newer(app.main.unwrap_or(hwnd), true);
             return true;
         }
@@ -3047,8 +3072,9 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                 say(
                     hwnd,
                     &format!(
-                        "Made the category {name}. Choose it in the Category box, Alt+C, \
-                         to show it and download into it; Ctrl+Shift+M moves a download into it."
+                        "Created the category {name}. To view it or download to it, select it in \
+                         the Category box, Alt+C. To move a download into it, press Ctrl+Shift+M \
+                         on the download."
                     ),
                 );
             }
@@ -3067,16 +3093,18 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             app.cfg.play_next = !app.cfg.play_next;
             listen::play_next(app.cfg.play_next);
             if app.cfg.play_next {
-                "Continuous play is on: at the end of one, the next in the list plays.".to_string()
+                "Continuous play is on. The next item in the list will play automatically."
+                    .to_string()
             } else {
-                "Continuous play is off: at the end of one, playing stops.".to_string()
+                "Continuous play is off. Playback will stop at the end of each item.".to_string()
             }
         }
         id if in_list(IDM_SPEED, SPEEDS.len()) => {
             app.cfg.speed = SPEEDS[(id - IDM_SPEED) as usize];
             listen::options(app.cfg.speed, app.cfg.cut_silence);
             format!(
-                "Playing speed: {}. Shift with the Up and Down arrows changes it while playing.",
+                "Playing speed: {}. To change it while playing, press Shift with the Up or Down \
+                 arrow.",
                 listen::speed_words(app.cfg.speed)
             )
         }
@@ -3098,7 +3126,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             if app.job.is_some() {
                 say(
                     hwnd,
-                    "Already downloading. Get or update yt-dlp once this download has finished.",
+                    "A download is in progress. Please try again once it has finished.",
                 );
             } else {
                 app.job = Some(job::update_ytdlp(app.main.unwrap_or(hwnd)));
@@ -3182,16 +3210,15 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
                     Kind::Playlist { .. } => say(
                         hwnd,
                         &format!(
-                            "VidFetch does not know where the playlist {} came from. Download \
-                             it again with Ctrl+N.",
+                            "The web address of the playlist {} is not known. Please download it \
+                             again with Ctrl+N.",
                             e.name
                         ),
                     ),
                     _ => say(
                         hwnd,
                         &format!(
-                            "{} is a single download, not a playlist, so there is nothing new to \
-                             fetch. Choose a playlist in the list to update it.",
+                            "{} is not a playlist. Please select the playlist you want to update.",
                             e.name
                         ),
                     ),
@@ -3249,12 +3276,15 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         }
         id if in_list(IDM_FORMAT, FORMATS.len()) => {
             app.cfg.format = FORMATS[(id - IDM_FORMAT) as usize].0;
-            format!("Downloads are now saved as: {}.", app.cfg.format_label())
+            format!(
+                "Downloads will now be saved as: {}.",
+                app.cfg.format_label()
+            )
         }
         id if in_list(IDM_QUALITY, QUALITIES.len()) => {
             app.cfg.lines = QUALITIES[(id - IDM_QUALITY) as usize].0;
             format!(
-                "Picture quality: {}. Sound only downloads are not affected.",
+                "Picture quality: {}. This does not affect sound only downloads.",
                 app.cfg.quality_label()
             )
         }
@@ -3267,7 +3297,7 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 
 fn choose_folder(hwnd: HWND, app: &mut App) {
     let current = app.cfg.output_folder();
-    if let Some(folder) = pick_folder(hwnd, Some(&current), "Choose the folder for downloads") {
+    if let Some(folder) = pick_folder(hwnd, Some(&current), "Select the folder for downloads") {
         let said = use_folder(hwnd, app, folder);
         say(hwnd, &said);
     }
@@ -3282,14 +3312,14 @@ fn use_folder(hwnd: HWND, app: &mut App, folder: PathBuf) -> String {
         && !message::ask(
             hwnd,
             &format!(
-                "{} holds {} directly in it: sound or video files, or playlists. VidFetch keeps \
-                 downloads in category folders, so it would move them into a folder called \
-                 Uncategorised there. Move them, or keep the output folder as it was?",
+                "{} already contains {}, such as sound files, video files or playlists. VidFetch \
+                 organises downloads in category folders, so it would move them to a subfolder \
+                 named Uncategorised. Move them, or keep your current output folder?",
                 folder.display(),
                 count(loose)
             ),
             "&Move them",
-            "&Keep the output folder as it was",
+            "&Keep current folder",
             false,
         )
     {
@@ -3305,12 +3335,12 @@ fn use_folder(hwnd: HWND, app: &mut App, folder: PathBuf) -> String {
     name_list(main, app);
     refresh(main, app);
     let moved = if moved > 0 {
-        format!(" {} moved into Uncategorised.", count(moved))
+        format!(" {} moved to Uncategorised.", count(moved))
     } else {
         String::new()
     };
     format!(
-        "Downloads will be saved in {}. Your list of downloads now shows the {} there.{moved}",
+        "Downloads will now be saved in {}. The list shows the {} in that folder.{moved}",
         folder.display(),
         count(app.entries.len())
     )
@@ -3346,11 +3376,12 @@ pub fn pick_folder(owner: HWND, start: Option<&Path>, title: &str) -> Option<Pat
 
 fn about() -> String {
     format!(
-        "VidFetch, version {}.\n\nAn accessible interface for YouTube, which can also download \
-         from many other video sites, with a screen reader first. Free and open source, under the MIT licence.\n\n\
-         By Laurent Cadet de Fontenay, with assistance from Claude. Downloads by yt-dlp \
-         (Unlicense), fetched from its own page on GitHub; picture and sound put together by \
-         Windows' own Media Foundation.\n\n{}\n\nThe help (F1) has the details.",
+        "VidFetch, version {}.\n\nAn accessible interface for YouTube, designed for screen reader \
+         users, which can also download from many other video sites. Free and open source, under \
+         the MIT licence.\n\nDeveloped by Laurent Cadet de Fontenay, with assistance from Claude. \
+         Downloading is powered by yt-dlp (Unlicense), obtained from its official GitHub page. \
+         Picture and sound are combined by Windows Media Foundation.\n\n{}\n\nFor more details, \
+         press F1 for the guide.",
         env!("CARGO_PKG_VERSION"),
         ytdlp::in_use()
     )
@@ -3388,7 +3419,7 @@ fn help(hwnd: HWND) {
     let Some(path) = written else {
         message::problem(
             hwnd,
-            "The help page could not be written to the settings folder, so it cannot be opened.",
+            "The guide could not be opened, because it could not be saved to the settings folder.",
         );
         return;
     };
@@ -3409,8 +3440,8 @@ fn help(hwnd: HWND) {
         message::problem(
             hwnd,
             &format!(
-                "Windows could not open the help page in a browser. It is saved at {}; you can \
-                 open it from File Explorer.",
+                "The guide could not be opened in your browser. You can open it from File \
+                 Explorer, at {}.",
                 path.display()
             ),
         );
@@ -3666,5 +3697,27 @@ pub mod tests {
             file_url(Path::new(r"C:\Users\Ann Lee\VidFetch\help.html")),
             "file:///C:/Users/Ann%20Lee/VidFetch/help.html"
         );
+    }
+
+    #[test]
+    fn deleting_leaves_the_focus_where_the_first_was() {
+        let e = |n: &str| library::Entry {
+            path: PathBuf::from(n),
+            category: String::new(),
+            name: n.into(),
+            kind: library::Kind::Sound,
+            made: std::time::SystemTime::UNIX_EPOCH,
+        };
+        let all = ["a", "b", "c", "d"].map(e);
+        let to = |gone: &[&str]| {
+            let gone: Vec<PathBuf> = gone.iter().map(PathBuf::from).collect();
+            neighbour(&all, &gone.iter().collect::<Vec<_>>()).map(|e| e.path.clone())
+        };
+        let at = |n: &str| Some(PathBuf::from(n));
+        assert_eq!(to(&["a", "b"]), at("c"));
+        assert_eq!(to(&["b"]), at("c"));
+        assert_eq!(to(&["a", "c"]), at("b"));
+        assert_eq!(to(&["c", "d"]), at("b"));
+        assert_eq!(to(&["a", "b", "c", "d"]), None);
     }
 }

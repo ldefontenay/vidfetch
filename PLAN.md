@@ -152,9 +152,11 @@ Picture quality and Save captions in it.
    Playing menu and the keyboard's own play keys; an installed yt-dlp handled, and VidFetch's own
    preferred; the same File and Help menus in every window. After `test-milestone-13.txt`: one Options
    window, several items chosen at once, fuller context menus, Report a problem, yt-dlp fetched without
-   asking, Alt+F4 ending VidFetch from any window. Awaiting `test-milestone-14.txt`. Log entries 20, 21
-   and 24.
+   asking, Alt+F4 ending VidFetch from any window. Wording revised throughout.
+   Awaiting `test-milestone-15.txt`. Log entries 20, 21, 24 and 25.
 16. **Version 1.1**, next: searching comments, reading replies, and importing history and playlists
    from Google Takeout. Log entry 19.
     Also Write a comment, which copies it and opens the video in the user's browser. VidFetch does not
     sign in to Google or use a Google key (log entry 23).
+    Also playlists of the user's own, saved from several selected items (log entry 24, Q3), and saving a
+    list as a spreadsheet file (log entry 22, Q2).

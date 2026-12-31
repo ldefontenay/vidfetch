@@ -17,7 +17,7 @@ newest entry at the top.
 Split off from a Video Scribe session on 2 November 2026; this repository is now worked on on its own.
 
 - Everything up to `m14-links` is on `main`, tested, and released as 0.8.0-beta.1 (28 November 2026).
-- `m16-v1` is version 1.0, built and awaiting the user's test (log entries 21 and 24). It includes `m15-upkeep`.
+- `m16-v1` is version 1.0, built and awaiting the user's test (log entries 21, 24 and 25). It includes `m15-upkeep`.
   Version 1.1 is log entry 19.
 - The repository is **public** since 10 November 2026; the guide is at
   https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is published as an ordinary
@@ -86,6 +86,18 @@ modify them from a VidFetch session.
 - Do not grey out a control to express a constraint: every control stays enabled and says what it did.
   **Menu items are the exception**: the user asked for those that cannot apply to be greyed out as the
   menu opens (milestone 4 test, section 1). Do it in the `WM_INITMENUPOPUP` handler.
+
+## Wording in the app and the guide
+
+The user asked for elegant wording, not only clear wording (milestone 14 test, 5.1). Write full, natural
+sentences in plain British English, as in a well-made Windows program:
+
+- "Press Enter to play it", not "Enter plays it". "Removed X from the list", not "Took X off the list".
+- "Select", "selected" and "current item", not "choose", "chosen" and "the one you are on".
+- "Loading" for looking something up, "downloading" for files, "installed" for yt-dlp and Deno. Not "fetch",
+  "get" on its own, or "is here now".
+- "The developer", "your own installation", "in the background". Avoid "the one", "its own" and "by itself".
+- State what happened, then what the user can do. One idea to a sentence; no semicolons in speech.
 
 ## Non-negotiable constraints
 

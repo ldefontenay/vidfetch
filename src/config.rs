@@ -64,11 +64,8 @@ pub enum Format {
 
 /// The choices, as the menus and the New download window say them.
 pub const FORMATS: &[(Format, &str)] = &[
-    (
-        Format::M4a,
-        "Sound only, as the site sends it, nothing lost (M4A)",
-    ),
-    (Format::Mp3, "Sound only, for any player (MP3)"),
+    (Format::M4a, "Sound only, in its original quality (M4A)"),
+    (Format::Mp3, "Sound only, for older players (MP3)"),
     (Format::Video, "Video, with picture and sound (MP4)"),
 ];
 
@@ -94,10 +91,10 @@ impl Format {
 
 /// YouTube offers H.264, which an MP4 holds, up to 1080 lines.
 pub const QUALITIES: &[(u32, &str)] = &[
-    (360, "Low, 360 lines: small files"),
+    (360, "Low, 360 lines, small files"),
     (480, "Standard, 480 lines"),
     (720, "High, 720 lines"),
-    (1080, "Full HD, 1080 lines: large files"),
+    (1080, "Full HD, 1080 lines, large files"),
 ];
 
 impl Default for Config {

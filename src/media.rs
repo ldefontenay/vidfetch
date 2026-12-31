@@ -34,8 +34,12 @@ impl Session {
     pub fn start() -> Result<Session, String> {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            MFStartup(MF_VERSION, MFSTARTUP_FULL)
-                .map_err(|e| format!("Windows' media support would not start: {}", e.message()))?;
+            MFStartup(MF_VERSION, MFSTARTUP_FULL).map_err(|e| {
+                format!(
+                    "Windows media support could not be started: {}",
+                    e.message()
+                )
+            })?;
         }
         Ok(Session)
     }
@@ -68,7 +72,7 @@ fn into_place(
     let name = shown(out);
     let result = write(&part).map_err(|e| {
         format!(
-            "Windows could not make {name}: {}",
+            "Windows could not create {name}: {}",
             e.message().trim().trim_end_matches('.')
         )
     });
@@ -325,8 +329,8 @@ fn unreadable(e: windows::core::Error, source: &str) -> String {
     };
     match e.code().0 as u32 {
         0xC00D36C4 | 0xC00D36C3 | 0xC00D36B4 | 0xC00D36E6 => format!(
-            "Windows cannot play the sound of {name}: it is not a kind of file Windows can \
-             read, or it is damaged. Try Open in the default player, in its context menu."
+            "Windows cannot play {name}. The file may be damaged, or in a format Windows does not \
+             support. Try Open video using default media player, in its context menu."
         ),
         0x80070002 | 0x80070003 => format!("{name} could not be found."),
         _ => format!(
@@ -345,7 +349,7 @@ fn reader_of(source: &str) -> Result<IMFSourceReader, String> {
             return MFCreateSourceReaderFromURL(&HSTRING::from(source), None).map_err(fail);
         }
         let stream = crate::stream::open(source)
-            .map_err(|why| format!("The sound could not be had from YouTube: {why}."))?;
+            .map_err(|why| format!("YouTube did not provide the sound: {why}."))?;
         reader_on(&stream, source)
     }
 }
@@ -402,7 +406,7 @@ pub fn sound_from(
         let mut part = None;
         if from > 0.0 && crate::stream::is_piecewise(source) {
             part = crate::stream::open_at(source, from)
-                .map_err(|why| format!("The sound could not be had from YouTube: {why}."))?;
+                .map_err(|why| format!("YouTube did not provide the sound: {why}."))?;
         }
         let r = match (&part, opened) {
             (Some((stream, _)), _) => reader_on(stream, source)?,
@@ -413,7 +417,7 @@ pub fn sound_from(
         let mut shift = None;
         r.SetStreamSelection(ALL, false).map_err(fail)?;
         if r.SetStreamSelection(AUDIO, true).is_err() {
-            return Err("It has no sound to play.".into());
+            return Err("This file has no sound.".into());
         }
         r.SetCurrentMediaType(AUDIO, None, &pcm_at(rate, channels).map_err(fail)?)
             .map_err(fail)?;

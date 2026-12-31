@@ -63,7 +63,7 @@ impl Queued {
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned());
         match (&self.title, folder) {
-            (_, Some(name)) => format!("Update the playlist {name}, {how}"),
+            (_, Some(name)) => format!("Update of the playlist {name}, {how}"),
             (Some(t), None) if s.whole_list => format!("The playlist {t}, {how}"),
             (Some(t), None) => format!("{t}, {how}"),
             (None, None) if s.whole_list => format!(

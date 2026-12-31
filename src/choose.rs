@@ -126,7 +126,7 @@ pub fn toggle(lb: HWND) {
     send(lb, LB_SETANCHORINDEX, i, 0);
     send(lb, LB_SETCARETINDEX, i, 0);
     changed(lb);
-    let what = if on { "Not chosen" } else { "Chosen" };
+    let what = if on { "Not selected" } else { "Selected" };
     say(parent(lb), &format!("{what}. {}", count_words(lb)));
 }
 
@@ -143,9 +143,9 @@ fn step(lb: HWND, down: bool) {
     send(lb, LB_SETCARETINDEX, to, 0);
     changed(lb);
     let state = if send(lb, LB_GETSEL, to, 0) > 0 {
-        "chosen"
+        "selected"
     } else {
-        "not chosen"
+        "not selected"
     };
     let text = text(lb, to);
     say(
@@ -156,9 +156,9 @@ fn step(lb: HWND, down: bool) {
 
 fn count_words(lb: HWND) -> String {
     match send(lb, LB_GETSELCOUNT, 0, 0) {
-        n if n <= 0 => "Nothing is chosen.".into(),
-        1 => "1 item chosen.".into(),
-        n => format!("{n} items chosen."),
+        n if n <= 0 => "Nothing selected.".into(),
+        1 => "1 item selected.".into(),
+        n => format!("{n} items selected."),
     }
 }
 

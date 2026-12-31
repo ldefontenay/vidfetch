@@ -33,9 +33,8 @@ fn last_error(what: &str) -> String {
     let e = windows::core::Error::from_hresult(windows::core::HRESULT::from_win32(code));
     let plain = match code {
         12002 => "the server took too long to answer".to_string(),
-        12007 => {
-            "the server's name could not be found; is the internet connection working?".to_string()
-        }
+        12007 => "the server could not be found, possibly because there is no internet connection"
+            .to_string(),
         12029 | 12030 => "the connection to the server failed or was dropped".to_string(),
         12175 => "the secure connection could not be set up".to_string(),
         _ => e.message().trim().to_string(),

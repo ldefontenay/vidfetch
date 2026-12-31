@@ -2,6 +2,57 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 25 — Your second-round points are done (2026-12-31)
+
+Everything from `test-milestone-14.txt` is on the branch `m16-v1`, with a new release build. Nothing is pushed
+or released. **`test-milestone-15.txt`** is a short final check, in three sections.
+
+### Mended
+
+- **The focus after deleting several items.** It now goes to the item that takes the place of the first one
+  deleted. Moving to a category, and unfollowing several channels, had the same fault and are mended too.
+- **Recently played: Ctrl+C and Ctrl+O on a download.** They now find the YouTube address, as in your
+  downloads. So do the description, related videos, comments and transcript, which had the same gap.
+
+### The wording, throughout the app
+
+You were right. The words were clear, but clipped: "Took 2 off the list", "yt-dlp is here now", "Enter opens
+one". I went through every message, question, label and menu, and rewrote about 430 of them. I also reworked
+much of the guide. For example:
+
+- "Took 2 items off the list; nothing was deleted" is now "Removed 2 items from the list. No files were
+  deleted."
+- "Not downloaded again" is now "Download cancelled."
+- "The person who makes VidFetch" is now "the developer".
+- "Chosen" is now "selected", the word Windows and JAWS use.
+- "Fetching" is now "loading" or "downloading", whichever it is.
+- The numbering option is now "Start playlist file names with a number, to keep them in order".
+
+Four names changed in ways you may notice:
+
+- "Leave it playing" is now **Play in the background**, to match your edit to the release notes.
+- "Where playing is" in the Play window is now **Position**, Alt+S instead of Alt+W.
+- "Listen to or download a web address" on home is now **Play or download from a web address**.
+- "Fetch Deno" in the File menu is now **Get Deno**.
+
+`CLAUDE.md` now has a rule on wording, so that new features follow it.
+
+### What was checked
+
+- All 99 automatic tests pass. One is new, for the focus after deleting.
+- In the running app, on made-up settings: deleting the first two items leaves you on the first, and
+  Recently played shows the description of a download.
+- The accessibility probe found nothing wrong in the Options, Play and New download windows.
+- `MAINTAINING-YOUTUBE.md`: nothing needed. No request to YouTube or any other site has changed. I did not
+  repeat the monthly check-up, which passed in entry 24.
+
+**Not checked:** how the new wording sounds in JAWS. I tested Ctrl+C and Ctrl+O in Recently played only through
+the description, which finds the video the same way, so as to leave your clipboard and browser alone.
+
+### Decided for later
+
+Saving selected items as a named playlist of your own goes into version 1.1, as you agreed.
+
 ## Entry 24 — Your requests are in version 1.0, ready for a second test (2026-12-31)
 
 Everything you asked for in `test-milestone-13.txt` is built, on the branch `m16-v1`. Nothing is pushed or

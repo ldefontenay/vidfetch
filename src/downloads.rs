@@ -56,7 +56,11 @@ pub fn when(t: SystemTime) -> String {
 /// unless that is Uncategorised.
 pub fn item_text(e: &Entry, category: bool) -> String {
     if e.is_gone() {
-        return format!("{}: {}. Enter downloads it again.", e.name, e.holds());
+        return format!(
+            "{}: {}. Press Enter to download it again",
+            e.name,
+            e.holds()
+        );
     }
     if category && !library::means_uncategorised(&e.category) {
         format!(
@@ -164,8 +168,8 @@ pub fn open(owner: HWND, e: &Entry) -> String {
         message::problem(
             owner,
             &format!(
-                "Windows could not open {}. If no program plays {} files on this computer, \
-                 choose one in Windows Settings, Apps, Default apps.",
+                "{} could not be opened. If no program is set to open {} files on this computer, \
+                 choose one in Windows Settings, under Apps, Default apps.",
                 e.name,
                 e.path
                     .extension()
@@ -223,7 +227,7 @@ pub fn rename(owner: HWND, e: &Entry) -> Option<(std::path::PathBuf, String)> {
     } else {
         (
             "Rename the download - VidFetch",
-            "&New name for the file, without its ending such as .mp4:",
+            "&New name for the file, without its extension, such as .mp4:",
         )
     };
     let typed = crate::namebox::ask(owner, title, label, &e.name, library::bad_name)?;
@@ -243,7 +247,7 @@ pub fn delete(owner: HWND, all: &[Entry]) -> (bool, String) {
     let here: Vec<&Entry> = all.iter().filter(|e| !e.is_gone()).collect();
     let named = |e: &Entry| {
         if e.is_playlist() {
-            format!("the playlist {}, with everything in it", e.name)
+            format!("the playlist {} and all its videos", e.name)
         } else {
             let file = e.path.file_name().unwrap_or_default();
             file.to_string_lossy().into_owned()
@@ -251,16 +255,10 @@ pub fn delete(owner: HWND, all: &[Entry]) -> (bool, String) {
     };
     let what = match here.as_slice() {
         [] => return (true, String::new()),
-        [e] if e.is_playlist() => format!(
-            "Move the folder of {} to the Recycle Bin? It can be restored from there.",
-            named(e)
-        ),
-        [e] => format!(
-            "Move {} to the Recycle Bin? It can be restored from there.",
-            named(e)
-        ),
+        [e] if e.is_playlist() => format!("Move {} to the Recycle Bin?", named(e)),
+        [e] => format!("Move {} to the Recycle Bin?", named(e)),
         es => format!(
-            "Move these {} downloads to the Recycle Bin? They can be restored from there.\n\n{}",
+            "Move these {} downloads to the Recycle Bin?\n\n{}",
             es.len(),
             es.iter()
                 .map(|e| named(e))
@@ -303,8 +301,8 @@ pub fn delete(owner: HWND, all: &[Entry]) -> (bool, String) {
         message::problem(
             owner,
             &format!(
-                "Not moved to the Recycle Bin: {}. It may be open in another program, such as a \
-                 media player: close that and try again.",
+                "Could not be moved to the Recycle Bin: {}. If it is open in another program, \
+                 such as a media player, close that program and try again.",
                 left.join("; ")
             ),
         );

@@ -48,12 +48,7 @@ pub fn description(owner: HWND, text: &str) {
 
 /// A download's captions as text, to read with the arrow keys.
 pub fn captions(owner: HWND, text: &str) {
-    show(
-        owner,
-        text,
-        MB_OK,
-        "&Captions, with the time each part starts:",
-    );
+    show(owner, text, MB_OK, "&Captions, with times:");
 }
 
 /// A video's comments, to read with the arrow keys.
@@ -63,17 +58,12 @@ pub fn comments(owner: HWND, text: &str) {
 
 /// What is said in a video, to read with the arrow keys.
 pub fn transcript(owner: HWND, text: &str) {
-    show(
-        owner,
-        text,
-        MB_OK,
-        "&Transcript, with the time each part starts:",
-    );
+    show(owner, text, MB_OK, "&Transcript, with times:");
 }
 
 /// How to write something, such as a hotkey, to read with the arrow keys.
 pub fn how_to(owner: HWND, text: &str) {
-    show(owner, text, MB_OK, "&How to write it:");
+    show(owner, text, MB_OK, "&How to write a hotkey:");
 }
 
 /// A finished job's report, to read with the arrow keys.
@@ -204,9 +194,9 @@ unsafe fn copy_whole(edit: HWND) {
     let n = GetWindowTextW(edit, &mut buf).max(0) as usize;
     let text = String::from_utf16_lossy(&buf[..n]);
     let said = if crate::downloads::copy(edit, &text) {
-        "Copied all the text."
+        "All the text was copied."
     } else {
-        "Windows would not let VidFetch use the clipboard. Try again."
+        "The clipboard is in use by another program. Please try again."
     };
     crate::announce::say(edit, said);
 }

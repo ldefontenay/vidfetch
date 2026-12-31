@@ -48,7 +48,7 @@ enum Command {
 /// how long it was: a YouTube sound file whose edit list stops Media
 /// Foundation reading it (milestone 4 test, section 3). The Play window then
 /// fetches the file whole and plays it without the edit list.
-pub const NO_SOUND: &str = "It gave no sound at all.";
+pub const NO_SOUND: &str = "No sound was found.";
 
 /// Below this, a sample is silence: about -45 dB.
 const QUIET: i16 = 184;

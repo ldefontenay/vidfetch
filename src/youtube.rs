@@ -199,7 +199,12 @@ fn post(
     body["context"] = serde_json::from_str(CONTEXT).unwrap_or_default();
     let answer = net::post_json(HOST, path, &body.to_string(), stop)?
         .ok_or_else(|| "Stopped.".to_string())?;
-    serde_json::from_slice(&answer).map_err(|e| format!("YouTube's answer could not be read: {e}"))
+    serde_json::from_slice(&answer).map_err(|e| {
+        format!(
+            "YouTube's response could not be read: \
+        {e}"
+        )
+    })
 }
 
 /// Searches YouTube, or with `more` fetches the next page.
@@ -271,7 +276,7 @@ pub fn comments(id: &str, stop: &AtomicBool) -> Result<String, String> {
         stop,
     )?;
     let Some(mut token) = token_in(&v["contents"]["twoColumnWatchNextResults"]["results"]) else {
-        return Ok("This video has no comments, or they are turned off.".into());
+        return Ok("This video has no comments, or comments are turned off.".into());
     };
     let mut lines = Vec::new();
     let mut total = String::new();
@@ -291,13 +296,13 @@ pub fn comments(id: &str, stop: &AtomicBool) -> Result<String, String> {
         }
     }
     if lines.is_empty() {
-        return Ok("This video has no comments, or they are turned off.".into());
+        return Ok("This video has no comments, or comments are turned off.".into());
     }
     let head = if total.is_empty() {
-        format!("{} comments, as YouTube sorts them.", lines.len())
+        format!("{} comments, in YouTube's order.", lines.len())
     } else {
         format!(
-            "{total}; the first {} are here, as YouTube sorts them.",
+            "{total}. The first {} are shown, in YouTube's order.",
             lines.len()
         )
     };
@@ -494,7 +499,7 @@ pub fn details(id: &str, stop: &AtomicBool) -> Result<Details, String> {
     )?;
     details_of(&v).ok_or_else(|| {
         format!(
-            "YouTube did not say anything about the video {id}. It may be private or removed. {}",
+            "YouTube has no information about the video {id}. It may be private or removed. {}",
             v["playabilityStatus"]["reason"]
                 .as_str()
                 .unwrap_or_default()
@@ -706,7 +711,7 @@ fn sound_in(v: &serde_json::Value, id: &str) -> Result<String, String> {
         });
     match best {
         Some(f) => Ok(f["url"].as_str().unwrap_or_default().to_string()),
-        None => Err("it gave no sound VidFetch can play".into()),
+        None => Err("it provided no sound that VidFetch can play".into()),
     }
 }
 
@@ -765,8 +770,8 @@ pub fn channel_of(url: &str, stop: &AtomicBool) -> Result<(String, String), Stri
         }
     }
     Err(format!(
-        "{url} is not the address of a YouTube channel, or of one of its videos. Copy the \
-         address of the channel's page, such as https://www.youtube.com/@BlenderStudio."
+        "{url} is not the address of a YouTube channel or video. Copy the address of the \
+         channel's page, such as https://www.youtube.com/@BlenderStudio."
     ))
 }
 
@@ -823,7 +828,7 @@ pub fn channel_page(channel_id: &str, stop: &AtomicBool) -> Result<(String, Resu
         .and_then(token_in);
     if name.is_empty() && videos.is_empty() {
         return Err(format!(
-            "YouTube said nothing about the channel {channel_id}. It may have been removed."
+            "YouTube has no information about the channel {channel_id}. It may have been removed."
         ));
     }
     Ok((

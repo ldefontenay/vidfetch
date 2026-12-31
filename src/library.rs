@@ -124,26 +124,28 @@ pub fn free_name(dir: &Path, stem: &str, ext: &str) -> PathBuf {
 pub fn bad_name(name: &str) -> Option<String> {
     let name = name.trim();
     if name.is_empty() {
-        return Some("Type a name, such as Sprite Fright.".into());
+        return Some("Please type a name, such as Sprite Fright.".into());
     }
     if name.chars().count() > LONGEST {
-        return Some(format!("The name is too long: {LONGEST} letters at most."));
+        return Some(format!(
+            "This name is too long. The maximum is {LONGEST} characters."
+        ));
     }
     if let Some(c) = name
         .chars()
         .find(|c| NOT_IN_A_NAME.contains(c) || c.is_control())
     {
         return Some(format!(
-            "A name cannot hold the character {c}, because it becomes a file or folder name. \
-             Letters, numbers, spaces and most punctuation are fine."
+            "Windows does not allow the character {c} in file or folder names. Please choose \
+             another name."
         ));
     }
     if name.ends_with('.') {
-        return Some("A name cannot end with a full stop.".into());
+        return Some("The name cannot end with a full stop.".into());
     }
     if is_reserved(name) {
         return Some(format!(
-            "Windows keeps the name {name} for itself. Add a word to it."
+            "The name {name} is reserved by Windows. Please choose another."
         ));
     }
     None
@@ -261,8 +263,7 @@ pub fn list_all(output: &Path, only: Option<&str>) -> Vec<Entry> {
 pub fn bad_category(output: &Path, name: &str) -> Option<String> {
     if means_uncategorised(name) {
         return Some(format!(
-            "{UNCATEGORISED} is VidFetch's own category, for downloads in none of yours. Choose \
-             another name."
+            "{UNCATEGORISED} is a built-in category. Please choose another name."
         ));
     }
     if let Some(why) = bad_name(name) {
@@ -270,7 +271,7 @@ pub fn bad_category(output: &Path, name: &str) -> Option<String> {
     }
     if output.join(name.trim()).exists() {
         return Some(format!(
-            "There is already a category or a folder called {} in the output folder. Choose \
+            "A category or folder named {} already exists in the output folder. Please choose \
              another name.",
             name.trim()
         ));
@@ -315,7 +316,7 @@ pub fn move_to(e: &Entry, into: &Path) -> Result<PathBuf, String> {
     }
     if target.exists() {
         return Err(format!(
-            "There is already something called {} in {}. Rename one of them first, with F2.",
+            "An item named {} already exists in {}. Rename one of them first, with F2.",
             name.to_string_lossy(),
             into.file_name().unwrap_or_default().to_string_lossy()
         ));
@@ -330,7 +331,7 @@ pub fn move_to(e: &Entry, into: &Path) -> Result<PathBuf, String> {
         if err.raw_os_error() == Some(32) || err.raw_os_error() == Some(5) {
             format!(
                 "{} could not be moved, because it is open in another program, such as a media \
-                 player. Close it and try again.",
+                 player. Close that program and try again.",
                 e.name
             )
         } else {
@@ -669,9 +670,9 @@ pub fn captions_of(file: &Path) -> Vec<PathBuf> {
 /// written.
 pub fn write_record(folder: &Path, r: &Record) -> Result<(), String> {
     let v = serde_json::json!({
-        "what": "VidFetch keeps this file to know which playlist this folder is for, and \
-                 which of its videos are already here. Rename the folder as you like, but keep \
-                 this file in it. Delete a line under done to download that video again.",
+        "what": "VidFetch uses this file to remember which playlist this folder belongs to, and \
+            which videos have been downloaded. You can rename the folder, but keep this file in \
+            it. To download a video again, delete its line under done.",
         "url": r.url,
         "id": r.id,
         "title": r.title,
@@ -724,7 +725,8 @@ pub fn playlist_folder(output: &Path, id: &str, url: &str, title: &str) -> Resul
         .expect("a free name");
     std::fs::create_dir_all(&folder).map_err(|e| {
         format!(
-            "The folder {} could not be made: {e}. Choose another output folder in the File menu.",
+            "The folder {} could not be created: {e}. Please choose another output folder in the \
+             File menu.",
             folder.display()
         )
     })?;
@@ -759,7 +761,7 @@ pub fn rename(e: &Entry, new: &str) -> Result<PathBuf, String> {
     let same = e.name.eq_ignore_ascii_case(new);
     if target.exists() && !same {
         return Err(format!(
-            "There is already something called {new} in the output folder. Choose another name."
+            "An item named {new} already exists in the output folder. Please choose another name."
         ));
     }
     let captions = if e.is_playlist() {
@@ -770,8 +772,8 @@ pub fn rename(e: &Entry, new: &str) -> Result<PathBuf, String> {
     std::fs::rename(&e.path, &target).map_err(|err| {
         if err.raw_os_error() == Some(32) || err.raw_os_error() == Some(5) {
             format!(
-                "{} could not be renamed, because it is open in another program, such as a \
-                 media player. Close it and try again.",
+                "{} could not be renamed, because it is open in another program, such as a media \
+                 player. Close that program and try again.",
                 e.name
             )
         } else {

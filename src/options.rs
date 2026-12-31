@@ -129,15 +129,15 @@ fn folder(typed: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(typed.trim().trim_matches('"').trim());
     if path.as_os_str().is_empty() {
         return Err(
-            "The folder for downloads is empty. Type a folder, such as C:\\Music\\VidFetch, or \
-             choose one with Browse."
+            "Please type a folder for downloads, such as C:\\Music\\VidFetch, or choose one with \
+             Browse."
                 .into(),
         );
     }
     if !path.is_absolute() {
         return Err(format!(
-            "{} is not a whole folder name. Start with the drive, such as C:\\Music\\VidFetch, or \
-             choose a folder with Browse.",
+            "{} is not a complete folder path. Start with the drive, such as C:\\Music\\VidFetch, \
+             or choose a folder with Browse.",
             path.display()
         ));
     }
@@ -153,7 +153,7 @@ fn read(hwnd: HWND, cfg: &Config) -> Result<Config, (i32, String)> {
             (
                 IDC_O_FOLDER,
                 format!(
-                    "Windows could not use the folder {}: {e}. Choose another, then press Save.",
+                    "The folder {} cannot be used: {e}. Please choose another, then press Save.",
                     to.display()
                 ),
             )
@@ -262,7 +262,7 @@ unsafe extern "system" fn proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam:
                 IDC_O_BROWSE => {
                     let from = PathBuf::from(get_text(hwnd, IDC_O_FOLDER));
                     if let Some(path) =
-                        pick_folder(hwnd, Some(&from), "Choose the folder for downloads")
+                        pick_folder(hwnd, Some(&from), "Select the folder for downloads")
                     {
                         set_text(hwnd, IDC_O_FOLDER, &path.display().to_string());
                         // Heard, as focus lands on the folder chosen.

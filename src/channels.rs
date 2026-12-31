@@ -112,8 +112,8 @@ fn read(path: &Path) -> Vec<Channel> {
 
 fn write(path: &Path, channels: &[Channel]) {
     let v = serde_json::json!({
-        "what": "The YouTube channels VidFetch follows for you. Remove one in VidFetch, with \
-                 Delete in Your channels, or here while VidFetch is closed.",
+        "what": "The YouTube channels you follow in VidFetch. To remove one, press Delete on it \
+            in Your channels, or edit this file while VidFetch is closed.",
         "channels": channels
             .iter()
             .map(|c| {

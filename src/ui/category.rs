@@ -74,8 +74,8 @@ pub fn chosen(hwnd: HWND, app: &mut App) {
     refresh(hwnd, app);
     let n = count(app.entries.len());
     let said = match &app.cfg.category {
-        None => format!("Showing all categories: {n}. New downloads go into Uncategorised."),
-        Some(c) => format!("Showing {c}: {n}. New downloads go into {c}."),
+        None => format!("Showing all categories: {n}. New downloads are saved in Uncategorised."),
+        Some(c) => format!("Showing {c}: {n}. New downloads are saved in this category."),
     };
     say(hwnd, &said);
 }
@@ -112,7 +112,10 @@ pub fn new_category(hwnd: HWND, app: &mut App) -> Option<String> {
         return None;
     }
     if let Err(e) = std::fs::create_dir_all(output.join(&name)) {
-        message::problem(hwnd, &format!("The category {name} could not be made: {e}"));
+        message::problem(
+            hwnd,
+            &format!("The category {name} could not be created: {e}"),
+        );
         return None;
     }
     fill(hwnd, app);
@@ -129,8 +132,8 @@ pub fn rename(hwnd: HWND, app: &mut App) {
     else {
         say(
             hwnd,
-            "Choose one of your categories in the Category to show box first (Alt+C). \
-             Uncategorised is VidFetch's own, and cannot be renamed.",
+            "First, select one of your categories in the Category box (Alt+C). Uncategorised is \
+             built in, and cannot be renamed.",
         );
         return;
     };
@@ -143,7 +146,8 @@ pub fn rename(hwnd: HWND, app: &mut App) {
         say(
             hwnd,
             &format!(
-                "A download is going into {old}, now or from the queue. Rename it once that is done."
+                "A current or queued download will be saved in {old}. Please rename the category \
+                 once it has finished."
             ),
         );
         return;
@@ -155,13 +159,13 @@ pub fn rename(hwnd: HWND, app: &mut App) {
         &old,
         library::bad_name,
     ) else {
-        say(hwnd, "Nothing renamed.");
+        say(hwnd, "The category was not renamed.");
         focus(hwnd, IDC_LIST);
         return;
     };
     let new = new.trim().to_string();
     if new == old {
-        say(hwnd, "The name is the same, so nothing changed.");
+        say(hwnd, "The name is unchanged.");
         return;
     }
     let same = new.eq_ignore_ascii_case(&old);
@@ -175,8 +179,8 @@ pub fn rename(hwnd: HWND, app: &mut App) {
         message::problem(
             hwnd,
             &format!(
-                "{old} could not be renamed: {e}. A file in it may be open in another program, \
-                 such as a media player."
+                "{old} could not be renamed: {e}. One of its files may be open in another \
+                 program, such as a media player."
             ),
         );
         return;
@@ -201,8 +205,8 @@ pub fn delete(hwnd: HWND, app: &mut App) {
     else {
         say(
             hwnd,
-            "Choose one of your categories in the Category to show box first (Alt+C). \
-             Uncategorised is VidFetch's own, and cannot be deleted.",
+            "First, select one of your categories in the Category box (Alt+C). Uncategorised is \
+             built in, and cannot be deleted.",
         );
         return;
     };
@@ -215,7 +219,8 @@ pub fn delete(hwnd: HWND, app: &mut App) {
         say(
             hwnd,
             &format!(
-                "A download is going into {name}, now or from the queue. Delete it once that is done."
+                "A current or queued download will be saved in {name}. Please delete the category \
+                 once it has finished."
             ),
         );
         return;
@@ -224,13 +229,13 @@ pub fn delete(hwnd: HWND, app: &mut App) {
     let what = match inside.len() {
         0 => format!("Delete the category {name}? It is empty."),
         n => format!(
-            "Delete the category {name}? Its {} move into Uncategorised; nothing is deleted but \
-             the category.",
+            "Delete the category {name}? Its {} will be moved to Uncategorised. None of your \
+             files will be deleted.",
             count(n)
         ),
     };
     if !message::ask(hwnd, &what, "&Delete the category", "&Keep it", false) {
-        say(hwnd, "The category was kept.");
+        say(hwnd, "The category was not deleted.");
         focus(hwnd, IDC_LIST);
         return;
     }
@@ -252,10 +257,10 @@ pub fn delete(hwnd: HWND, app: &mut App) {
     refresh(hwnd, app);
     let mut said = format!("Deleted the category {name}.");
     if !inside.is_empty() {
-        said += " Its downloads are in Uncategorised. Showing all categories.";
+        said += " Its downloads are now in Uncategorised. Showing all categories.";
     }
     if !gone {
-        said += " Its folder still holds files VidFetch does not list, so it was left in place.";
+        said += " Its folder contains other files, so it was left in place.";
     }
     say(hwnd, &said);
     if !problems.is_empty() {
@@ -294,8 +299,8 @@ pub fn move_chosen(hwnd: HWND, app: &mut App) {
     if app.inside.is_some() {
         say(
             hwnd,
-            "A playlist's videos move with it: Backspace goes back to the playlist, then Ctrl+Shift+M \
-             moves it.",
+            "The videos in a playlist can only be moved together. Press Backspace to return to \
+             the playlist, then Ctrl+Shift+M to move it.",
         );
         return;
     }
@@ -359,6 +364,10 @@ pub fn move_chosen(hwnd: HWND, app: &mut App) {
         if let Some(i) = downloads::chosen(list(hwnd)) {
             // Those moved are no longer the ones chosen.
             choose::only(list(hwnd), i);
+        }
+        // Showing one category, those moved leave the list.
+        if app.cfg.category.is_some() {
+            super::stay_near(app, &all);
         }
         refresh(hwnd, app);
         let what = match all.as_slice() {

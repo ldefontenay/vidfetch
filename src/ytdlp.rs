@@ -99,8 +99,8 @@ pub fn fetch_deno(
     };
     if net::hex(&net::sha256(&zip)) != want {
         return Err(
-            "The Deno that was downloaded does not match its published checksum, so it was not \
-             kept. Try again."
+            "The downloaded copy of Deno does not match its published checksum, so it was \
+             discarded. Please try again."
                 .into(),
         );
     }
@@ -116,7 +116,9 @@ pub fn fetch_deno(
     unpacked?;
     if !new.join("deno.exe").is_file() {
         let _ = std::fs::remove_dir_all(&new);
-        return Err(format!("{FILE} did not hold deno.exe, so it was not kept."));
+        return Err(format!(
+            "{FILE} did not contain deno.exe, so it was discarded."
+        ));
     }
     let dir = tools.join("deno");
     let _ = std::fs::remove_dir_all(&dir);
@@ -193,15 +195,15 @@ pub fn uses_installed() -> bool {
 /// without starting it, whose it is, and where.
 pub fn in_use() -> String {
     let Some(exe) = find() else {
-        return "yt-dlp: not here yet. VidFetch fetches it by itself.".into();
+        return "yt-dlp: not installed yet. VidFetch will download it automatically.".into();
     };
     let version = version_of(&exe).map_or(String::new(), |v| format!(" {v}"));
     let whose = if is_ours(&exe) {
-        "VidFetch's own copy, which it keeps up to date"
+        "VidFetch's own copy, which is kept up to date automatically"
     } else {
-        "installed on this computer by something other than VidFetch, which does not update it"
+        "your own installation, which VidFetch does not update"
     };
-    format!("yt-dlp{version}: {whose}. It is at {}.", exe.display())
+    format!("yt-dlp{version}: {whose}. Location: {}.", exe.display())
 }
 
 /// The version written in the file itself, or, for one installed by pip,
@@ -321,7 +323,7 @@ fn latest_hash(stop: &AtomicBool) -> Result<Option<String>, String> {
     match expected_hash(&sums, ZIP) {
         Some(h) => Ok(Some(h)),
         None => Err(format!(
-            "yt-dlp's release has no checksum for {ZIP}, so nothing was kept."
+            "no checksum was published for {ZIP}, so it could not be verified."
         )),
     }
 }
@@ -377,8 +379,9 @@ fn fetch_build(
     };
     if net::hex(&net::sha256(&zip)) != want {
         return Err(
-            "The yt-dlp that was downloaded does not match its published checksum, so it was not \
-             kept. A new release may have come out during the download: try again."
+            "The downloaded copy of yt-dlp does not match its published checksum, so it was \
+             discarded. A new version may have been released during the download. Please try \
+             again."
                 .into(),
         );
     }
@@ -397,7 +400,7 @@ fn fetch_build(
     if !new.join("yt-dlp.exe").is_file() {
         let _ = std::fs::remove_dir_all(&new);
         return Err(format!(
-            "{ZIP} did not hold yt-dlp.exe, so it was not kept."
+            "{ZIP} did not contain yt-dlp.exe, so it was discarded."
         ));
     }
     std::fs::write(new.join(STAMP), want).map_err(|e| format!("{}: {e}", new.display()))?;
@@ -407,8 +410,7 @@ fn fetch_build(
     if dir.exists() {
         std::fs::rename(&dir, &old).map_err(|_| {
             let _ = std::fs::remove_dir_all(&new);
-            "yt-dlp is busy, looking something up or downloading. Try again when it has finished."
-                .to_string()
+            "yt-dlp is in use. Please try again once it has finished.".to_string()
         })?;
     }
     crate::library::put_in_place(&new, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -447,7 +449,7 @@ pub fn unzip(zip: &Path, into: &Path) -> Result<(), String> {
                 .map_err(fail)?;
             op.PerformOperations().map_err(fail)?;
             if op.GetAnyOperationsAborted().map_err(fail)?.as_bool() {
-                return Err(format!("Unpacking {ZIP} was stopped part way."));
+                return Err(format!("Unpacking {ZIP} was interrupted."));
             }
         }
         Ok(())
@@ -666,7 +668,7 @@ fn run(
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
-        .map_err(|e| format!("yt-dlp would not start ({}): {e}", exe.display()))?;
+        .map_err(|e| format!("yt-dlp could not be started ({}): {e}", exe.display()))?;
     if let Some(job) = &job {
         unsafe {
             let _ = AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle()));
@@ -1008,7 +1010,7 @@ pub fn probe(exe: &Path, url: &str, stop: &AtomicBool) -> Result<Option<Option<P
         return Err(explain(&errors, &site(url)));
     }
     let v: serde_json::Value = serde_json::from_str(&json)
-        .map_err(|e| format!("yt-dlp's list of what is at {url} could not be read: {e}"))?;
+        .map_err(|e| format!("yt-dlp's response about {url} could not be read: {e}"))?;
     Ok(Some(playlist_of(&v)))
 }
 
@@ -1306,8 +1308,8 @@ pub fn parse_address(text: &str) -> Result<String, String> {
     let text = text.trim().trim_matches('"').trim();
     if text.is_empty() {
         return Err(
-            "The web address box is empty. Copy the address of a video or a playlist from the \
-             browser's address bar, with Alt+D then Ctrl+C, and paste it here with Ctrl+V."
+            "The Web address box is empty. In your browser, copy the address of a video or a \
+             playlist with Alt+D then Ctrl+C, and paste it here with Ctrl+V."
                 .into(),
         );
     }
@@ -1315,8 +1317,8 @@ pub fn parse_address(text: &str) -> Result<String, String> {
     if lower.starts_with("http://") || lower.starts_with("https://") {
         if host(text).is_empty() {
             return Err(format!(
-                "{text} is not a whole web address. Copy it again from the browser's address \
-                 bar, with Alt+D then Ctrl+C."
+                "{text} is not a complete web address. Please copy it again in your browser, with \
+                 Alt+D then Ctrl+C."
             ));
         }
         return Ok(text.to_string());
@@ -1326,8 +1328,8 @@ pub fn parse_address(text: &str) -> Result<String, String> {
         return Ok(format!("https://{text}"));
     }
     Err(format!(
-        "{text} is not a web address. Copy the address of a video or a playlist from the \
-         browser's address bar, with Alt+D then Ctrl+C."
+        "{text} is not a web address. In your browser, copy the address of a video or a playlist \
+         with Alt+D then Ctrl+C."
     ))
 }
 
@@ -1339,7 +1341,7 @@ fn last_error(errors: &[String]) -> String {
         .find(|e| e.starts_with("ERROR"))
         .or(errors.last())
         .map(|s| s.trim_start_matches("ERROR:").trim().to_string())
-        .unwrap_or_else(|| "it stopped without saying why".into())
+        .unwrap_or_else(|| "it stopped without giving a reason".into())
 }
 
 /// yt-dlp's last error, in words a person can act on.
@@ -1350,53 +1352,53 @@ fn explain(errors: &[String], site: &str) -> String {
         || lower.contains("age-restricted")
         || lower.contains("age restricted")
     {
-        " YouTube shows this video only to people signed in and old enough, and VidFetch does \
-         not sign in."
+        " YouTube requires viewers to sign in to confirm their age for this video, and VidFetch \
+         does not sign in."
     } else if lower.contains("not a bot") {
-        " YouTube has asked this computer to prove it is not a robot, which usually passes in an \
-         hour or so. Try again later."
+        " YouTube is asking this computer to confirm that you are not a bot. This usually passes \
+         within an hour or so. Please try again later."
     } else if lower.contains("premieres in")
         || lower.contains("will begin")
         || lower.contains("upcoming")
     {
-        " It has not started yet. Try again once it has."
+        " This video has not started yet. Please try again once it has."
     } else if lower.contains("is live") || lower.contains("live stream") {
-        " VidFetch cannot take a live stream while it is live. Once it has ended, YouTube usually \
-         keeps it as an ordinary video."
+        " VidFetch cannot download a live stream. Once the stream has ended, YouTube usually \
+         makes it available as an ordinary video."
     } else if !has_deno()
         && (lower.contains("js runtime")
             || lower.contains("javascript")
             || lower.contains("challenge"))
     {
-        " YouTube now wants a small program, Deno, to answer it. Choose Fetch Deno in the File \
-         menu, then try again."
+        " YouTube now requires an additional program, Deno. Choose Get Deno in the File menu, \
+         then try again."
     } else if lower.contains("requested format is not available") && site == "YouTube" {
-        " If it is a live stream, VidFetch cannot take it while it is live. If not, Get or \
-         update yt-dlp in the File menu may help, or Fetch Deno, in the same menu."
+        " Live streams cannot be downloaded. For any other video, try Get or update yt-dlp, or \
+         Get Deno, in the File menu."
     } else if lower.contains("requested format is not available") {
         // Our formats ask for plain HTTP only (formats()).
-        " This site offers the video only as a stream in pieces, which VidFetch cannot put \
-         together without FFmpeg. Look for a download link to the video file itself, and paste \
-         that instead."
+        " This site provides the video only as a segmented stream, which VidFetch does not \
+         support. If the page has a link to the video file itself, try that instead."
     } else if lower.contains("unsupported url") {
-        " yt-dlp found no video at that address. Open the video itself in the browser and copy \
-         its address."
+        " No video was found at this address. Open the video itself in your browser, and copy its \
+         address."
     } else if lower.contains("private video")
         || lower.contains("sign in")
         || lower.contains("logged-in")
         || lower.contains("cookies")
     {
-        " The video may be private, age-restricted or need signing in, which VidFetch cannot do. \
-         If YouTube asks to confirm you are not a bot, that usually passes: try again later."
+        " The video may be private or age-restricted, or require signing in, which VidFetch does \
+         not support. If YouTube is asking to confirm that you are not a bot, please try again \
+         later."
     } else if lower.contains("unavailable") || lower.contains("not available") {
-        " The video may have been removed, or not be available in this country."
+        " The video may have been removed, or may not be available in your country."
     } else if lower.contains("unable to download") || lower.contains("getaddrinfo") {
-        " Check the internet connection, and try again."
+        " Please check your internet connection, and try again."
     } else {
-        " yt-dlp may need updating: video sites change often. Choose Get or update yt-dlp \
-         in the File menu, then try again."
+        " yt-dlp may need updating, as video sites change often. Choose Get or update yt-dlp in \
+         the File menu, then try again."
     };
-    format!("The video from {site} could not be downloaded. yt-dlp said: {last}{hint}")
+    format!("The video from {site} could not be downloaded. yt-dlp reported: {last}{hint}")
 }
 
 /// Deletes the files of one download from `dir`.
@@ -1835,7 +1837,9 @@ mod tests {
     #[test]
     fn errors_are_explained() {
         let said = |e: &str, site: &str| explain(&[format!("ERROR: [x] 1: {e}")], site);
-        assert!(said("Requested format is not available.", "dailymotion.com").contains("pieces"));
+        assert!(
+            said("Requested format is not available.", "dailymotion.com").contains("segmented")
+        );
         assert!(said("Private video. Sign in", "YouTube").contains("signing in"));
     }
 }
