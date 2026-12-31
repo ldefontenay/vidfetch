@@ -13,11 +13,11 @@ Windows SmartScreen may warn that the app is unrecognised, because it is not yet
 
 ## What is new
 
-- **Leave it playing.** Press **F6** in the Play window, and the sound plays on while you search, download, read comments or anything else. F6 again takes you back.
+- **Background playing.** Press **F6** in the Play window, and the sound plays on while you search, download, read comments or anything else. F6 again takes you back.
 - **Keys that work in every VidFetch window** while something plays: F7 pauses and carries on, Shift+F7 stops, F8 says what is playing, F9 and Shift+F9 go to the next and the previous, F11 and F12 make it quieter and louder. They are also in the new Playing menu, Alt+A.
 - **Your keyboard's own play keys,** or your headset's buttons, control VidFetch from any program.
 - **Description, comments and transcript in the Play window,** with Ctrl+I, Ctrl+K and Ctrl+T, for what is playing. Shift+F10 there lists everything the window can do.
-- **A quieter background, if you like.** With one option on, the sound goes down when you leave the Play window, or read a description, comments or a transcript there, and back up when you return.
+- **A lower volume when playing in the background, if you like.** With one option on, the sound goes down when you leave the Play window, or read a description, comments or a transcript there, and back up when you return.
 - **Choose several items** in any list, with Ctrl+Space, Shift with the arrows, or Ctrl+A, then play them one after another, download them, move them to a category or delete them, all at once.
 - **Fuller context menus.** Shift+F10 in every list has everything that can be done there, with its keyboard shortcut.
 - **The File menu is everywhere.** YouTube home and the main window now have the same File, Playing, Options and Help menus, so you no longer need to know which window has what. Alt+F4 closes VidFetch from either.

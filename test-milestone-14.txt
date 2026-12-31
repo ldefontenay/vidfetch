@@ -14,57 +14,57 @@ Use downloads you can spare. The last step moves two of them to the Recycle Bin.
 
 1.1  In your downloads, press Ctrl+Down twice, then Ctrl+Space. Does it say that the item is chosen, and
      how many are?
-ANSWER:
+ANSWER: Perfect, it announces that two are chosen.
 
 1.2  Press Ctrl+Up, then Ctrl+Down. Does each say whether the item you reach is chosen?
-ANSWER:
+ANSWER: Yes
 
 1.3  Press Down on its own, then Shift+Down twice, and wait a second. Do you hear how many are chosen?
-ANSWER:
+ANSWER: Yes
 
 1.4  Press Enter. Do they play one after another? Shift+F9 and F9, or Page Up and Page Down in the Play
      window, move between them.
-ANSWER:
+ANSWER: Yes
 
 1.5  Press Escape, then Ctrl+A. Does it say how many are chosen? Press Down to go back to one.
-ANSWER:
+ANSWER: Yes. Whole list is read, then the amount of items chosen. Normal behaviour with Jaws.
 
 1.6  Search YouTube for something, choose two short videos, and press Ctrl+D. Does it say that both were
      added?
-ANSWER:
+ANSWER: Yes
 
 1.7  Go to your downloads, choose those two, and press Delete. Does the question name both?
-ANSWER:
+ANSWER: Yes
 
 1.8  Press the Delete button in that question. Are both gone from the list?
-ANSWER:
+ANSWER: Yes
 
 1.9  Is any of this too wordy, or too quiet, in JAWS?
-ANSWER:
+ANSWER: Its good for now.
 
-ANYTHING ODD:
+ANYTHING ODD: When deleting the two first items in the list, the focus was not at the top of the list afterwards but on the third item. Probably something with the list index not tracking.
 
 
 Section 2 - context menus
 -------------------------
 
 2.1  In your downloads, press Shift+F10 on one item. Is everything you would want there, with its key?
-ANSWER:
+ANSWER: Yes
 
 2.2  Choose several items and press Shift+F10. Does the menu clearly speak of all of them?
-ANSWER:
+ANSWER: Yes, excellent.
 
 2.3  Try Shift+F10 on a video, on a channel, in Recently played, and in the Category box. Is anything
      missing?
-ANSWER:
+ANSWER: No.
 
 2.4  On a video, press Ctrl+C, then paste into Notepad. Is the web address there?
-ANSWER:
+ANSWER: It works in the downloads folder. In the recently played folder, it says "That is a download, with no web address VidFetch knows.".
 
 2.5  Press Ctrl+O on a video. Does it open in your browser?
-ANSWER:
+ANSWER: In downloads yes, not in recently played.
 
-ANYTHING ODD:
+ANYTHING ODD: Not apart from the above.
 
 
 Section 3 - softer sound while reading
@@ -73,51 +73,51 @@ Section 3 - softer sound while reading
 You left the option for softer sound on, so there is nothing to set first.
 
 3.1  Play a video from YouTube and press Ctrl+K for its comments. Does the sound go down?
-ANSWER:
+ANSWER: Yes
 
 3.2  Press Escape. Does it come back up?
-ANSWER:
+ANSWER: Yes
 
 3.3  Do the same with Ctrl+I and Ctrl+T. Do both lower it, and bring it back?
-ANSWER:
+ANSWER: Yes
 
-ANYTHING ODD:
+ANYTHING ODD: No
 
 
 Section 4 - the Options window
 ------------------------------
 
 4.1  Press Ctrl+comma, and Tab through to the end. Is each option clear by itself?
-ANSWER:
+ANSWER: Mostly: "playlist's files in its order" not clear.
 
 4.2  Are the settings what you had before?
-ANSWER:
+ANSWER: I believe so.
 
 4.3  Change something, such as the volume for lowered sound, and press Enter. Does it say it is saved?
 ANSWER:
 
 4.4  Press Ctrl+comma again, change something, and press Escape. Does it stay as it was?
-ANSWER:
+ANSWER: Yes
 
 4.5  Open the Options menu, Alt+O. Are the four things left there the right ones?
-ANSWER:
+ANSWER: Yes
 
-ANYTHING ODD:
+ANYTHING ODD: No.
 
 
 Section 5 - reporting a problem
 -------------------------------
 
 5.1  Choose Help, Report a problem. Is it clear what each of the three buttons does?
-ANSWER:
+ANSWER: Yes, but text not elegant. "the person who makes VidFetch" could better be referred to as "the developper". Claude is normally very good at writing, and I do find the word choices clear, but not very elegant throughout the app.
 
 5.2  Press Write an email. Does a new email open, with the address and headings? You need not send it.
-ANSWER:
+ANSWER: Yes
 
 5.3  Is the wording right for the people who will use it?
-ANSWER:
+ANSWER: Mostly, see above.
 
-ANYTHING ODD:
+ANYTHING ODD: No.
 
 
 Section 6 - closing, and a first start
@@ -126,37 +126,37 @@ Section 6 - closing, and a first start
 The first start here uses settings and a downloads folder of its own, so yours are left alone.
 
 6.1  In YouTube home, press Alt+F4 once. Does VidFetch close altogether?
-ANSWER:
+ANSWER: Yes
 
 6.2  Press Windows+R, paste this line, and press Enter:
-     cmd /c "set USERPROFILE=%TEMP%\vfnew14&& set APPDATA=%TEMP%\vfnew14&& set LOCALAPPDATA=%TEMP%\vfnew14&& C:\Users\ldefo\dev\VidFetch\target\release\vidfetch.exe"
+cmd /c "set USERPROFILE=%TEMP%\vfnew14&& set APPDATA=%TEMP%\vfnew14&& set LOCALAPPDATA=%TEMP%\vfnew14&& C:\Users\ldefo\dev\VidFetch\target\release\vidfetch.exe"
      Does the welcome say plainly that yt-dlp is being fetched?
-ANSWER:
+ANSWER: Yes
 
 6.3  Close the welcome and move around home. Do you hear, within a minute, that VidFetch is ready to
      download?
-ANSWER:
+ANSWER: Yes
 
 6.4  Search for a short video and press Ctrl+D. Does it download, with no further question?
-ANSWER:
+ANSWER: Yes
 
 6.5  Press Alt+F4. Would this have saved the users who got lost?
-ANSWER:
+ANSWER: Yes
 
-ANYTHING ODD:
+ANYTHING ODD: No.
 
 
 Section 7 - releasing
 ---------------------
 
 7.1  Please read release-notes.md. Is anything wrong, or missing?
-ANSWER:
+ANSWER: I've made a few minor edits for style.
 
 7.2  May version 1.0 be released without a test on the computer where yt-dlp was installed with pip? The
      steps for it are in section 6 of test-milestone-13.txt, and can be done afterwards.
-ANSWER:
+ANSWER: Yes
 
 7.3  Is version 1.0 ready to release?
-ANSWER:
+ANSWER: Some issues here to address first.
 
-ANYTHING ODD:
+ANYTHING ODD: No.

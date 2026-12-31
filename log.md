@@ -67,16 +67,16 @@ whatever you had copied.
 
 **Q1.** Report a problem gives the same email address as BlisStudio, your own. This repository is public, so
 the address will be too. Is that all right?
-ANSWER:
+ANSWER: Yes
 
 **Q2.** Alt+F4 in the Play window closes only the player, as Escape does. Should it close VidFetch too? I
 suggest leaving it.
-ANSWER:
+ANSWER: Ok.
 
 **Q3.** You mentioned creating a playlist from several items. VidFetch has no playlists of your own yet, so
 choosing several and pressing Enter plays just those, once. Shall 1.1 let you save them as a named playlist?
 I suggest yes.
-ANSWER:
+ANSWER: Yes
 
 ## Entry 23 — Writing comments, without signing in (2026-12-31)
 
