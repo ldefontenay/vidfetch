@@ -466,10 +466,10 @@ fn progress_of<'a>(post: Post<'a>, before: &'a str, what: &'a str) -> impl FnMut
 fn keep(f: &Fetched, to: &Path, tags: &tags::Tags, work: &Path, url: &str) -> Result<(), String> {
     // A file the property system cannot tag, such as a WebM, is kept untagged.
     let _ = tags::write(&f.file, tags);
-    if std::fs::rename(&f.file, to).is_err() {
+    if library::put_in_place(&f.file, to).is_err() {
         let part = to.with_extension("part");
         std::fs::copy(&f.file, &part)
-            .and_then(|_| std::fs::rename(&part, to))
+            .and_then(|_| library::put_in_place(&part, to))
             .map_err(|e| {
                 let _ = std::fs::remove_file(&part);
                 format!(
@@ -531,7 +531,7 @@ fn write_srt(from: &Path, to: &Path, lang: &str) -> Result<(), String> {
     let srt = to.with_file_name(format!("{stem}.{lang}.srt"));
     let part = srt.with_extension("srt.part");
     std::fs::write(&part, captions::to_srt(&cues))
-        .and_then(|_| std::fs::rename(&part, &srt))
+        .and_then(|_| library::put_in_place(&part, &srt))
         .map_err(|e| {
             let _ = std::fs::remove_file(&part);
             e.to_string()

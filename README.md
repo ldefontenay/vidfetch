@@ -13,7 +13,7 @@ No installer, no FFmpeg, no runtime to install.
 objects to less). Windows 10 or 11, 64-bit.
 
 Nothing to install: put it in a folder of its own and run it. It fetches
-[yt-dlp](https://github.com/yt-dlp/yt-dlp) itself the first time, after asking. **The
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) by itself the first time it starts. **The
 [VidFetch guide](https://ldefontenay.github.io/vidfetch/userguide/) walks you through it.**
 
 VidFetch is not signed with a code-signing certificate, so Windows SmartScreen may show "Windows
@@ -44,6 +44,8 @@ what you have the right to.
   comments and transcripts to read with the arrow keys, a channel's search and older videos, and import
   of your subscriptions from Google Takeout, FreeTube or NewPipe.
 - **Read** a video's description, or its captions as text; **Recently played**, Ctrl+H.
+- **Choose several items** in any list, with the keys File Explorer uses, to play, download, move or
+  delete them together.
 - **A queue**: Ctrl+N while one download runs adds the next; Ctrl+Q shows what is waiting, by title.
   What has not finished is kept when VidFetch closes, and offered again when it starts.
 - **Captions**, as an option, saved beside each download as an SRT file.

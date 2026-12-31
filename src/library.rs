@@ -791,6 +791,32 @@ pub fn rename(e: &Entry, new: &str) -> Result<PathBuf, String> {
     Ok(target)
 }
 
+/// Moves a finished file or folder to its real name. An antivirus often has
+/// a new file open for a moment, to look it over, and Windows refuses to move
+/// it meanwhile: waits for that up to 8 seconds, away from the window's thread.
+pub fn put_in_place(from: &Path, to: &Path) -> std::io::Result<()> {
+    // "Used by another process" for a file; "access denied" for a folder with
+    // such a file in it, but also where writing is forbidden: a shorter wait.
+    const IN_USE: i32 = 32;
+    const DENIED: i32 = 5;
+    let start = std::time::Instant::now();
+    loop {
+        let e = match std::fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => e,
+        };
+        let patience = match e.raw_os_error() {
+            Some(IN_USE) => 8,
+            Some(DENIED) => 3,
+            _ => 0,
+        };
+        if start.elapsed().as_secs() >= patience {
+            return Err(e);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1003,6 +1029,34 @@ mod tests {
         r.done.insert("abc".into(), "01 - One.mp4".into());
         write_record(&d, &r).unwrap();
         assert_eq!(read_record(&d), Some(r));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn waits_for_a_file_somebody_has_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = std::env::temp_dir().join(format!("vidfetch-inuse-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (from, to) = (d.join("a.part"), d.join("a.m4a"));
+        std::fs::write(&from, "x").unwrap();
+        // Open as an antivirus has it: nobody may move it meanwhile.
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&from)
+            .unwrap();
+        assert!(std::fs::rename(&from, &to).is_err());
+        let holder = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            drop(held);
+        });
+        put_in_place(&from, &to).unwrap();
+        holder.join().unwrap();
+        assert!(to.is_file() && !from.exists());
+        // Anything else is said at once.
+        let start = std::time::Instant::now();
+        assert!(put_in_place(&from, &to).is_err());
+        assert!(start.elapsed().as_secs() < 1);
         let _ = std::fs::remove_dir_all(&d);
     }
 }

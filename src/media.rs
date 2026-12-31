@@ -73,10 +73,12 @@ fn into_place(
         )
     });
     match result {
-        Ok(true) => std::fs::rename(&part, out).map(|_| true).map_err(|e| {
-            let _ = std::fs::remove_file(&part);
-            format!("{name} could not be saved: {e}")
-        }),
+        Ok(true) => crate::library::put_in_place(&part, out)
+            .map(|_| true)
+            .map_err(|e| {
+                let _ = std::fs::remove_file(&part);
+                format!("{name} could not be saved: {e}")
+            }),
         other => {
             let _ = std::fs::remove_file(&part);
             other

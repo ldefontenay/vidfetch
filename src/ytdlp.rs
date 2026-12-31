@@ -120,7 +120,7 @@ pub fn fetch_deno(
     }
     let dir = tools.join("deno");
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::rename(&new, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    crate::library::put_in_place(&new, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     Ok(Some(()))
 }
 
@@ -411,7 +411,7 @@ fn fetch_build(
                 .to_string()
         })?;
     }
-    std::fs::rename(&new, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    crate::library::put_in_place(&new, &dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let _ = std::fs::remove_dir_all(&old);
     let _ = std::fs::remove_file(old_copy());
     Ok(Some(own_copy()))

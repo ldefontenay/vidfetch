@@ -17,7 +17,7 @@ newest entry at the top.
 Split off from a Video Scribe session on 2 November 2026; this repository is now worked on on its own.
 
 - Everything up to `m14-links` is on `main`, tested, and released as 0.8.0-beta.1 (28 November 2026).
-- `m16-v1` is version 1.0, built and awaiting the user's test (log entry 21). It includes `m15-upkeep`.
+- `m16-v1` is version 1.0, built and awaiting the user's test (log entries 21 and 24). It includes `m15-upkeep`.
   Version 1.1 is log entry 19.
 - The repository is **public** since 10 November 2026; the guide is at
   https://ldefontenay.github.io/vidfetch/userguide/. v0.7.0-beta.1 is published as an ordinary
@@ -36,6 +36,14 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
   comes from a closure with its own copy of the list, as the YouTube window may be gone by then. Its
   function keys work through a message hook, and in both message loops through
   `listen::dialog_message`. Never hold its state across a question: take the closure out first.
+- `src/options.rs` is the one Options window (IDD_OPTIONS, Ctrl+comma); the Options menu keeps four quick
+  settings. `src/report.rs` is Help, Report a problem. `src/choose.rs` has the keys that choose several
+  items (LBS_EXTENDEDSEL lists): what acts on one item uses `choose::focused`, what acts on all of them
+  goes through `on_several`. Each list's context menu is built by a `menu_for` or `several_menu`, whose
+  letters a test checks.
+- yt-dlp is fetched without asking at first start (`ui::set_up`, `ytdlp::get`), as the user decided in the
+  milestone 13 test (7.5). One already installed offers VidFetch's own copy once.
+- The WM_CLOSE of the YouTube window ends the whole app; Escape and Close window go back to downloads.
 - `ytdlp::find` picks VidFetch's own copy first, then one on the PATH; Options can turn that round.
 - yt-dlp is fetched as the release's folder build, `yt-dlp_win.zip`, into
   `%LOCALAPPDATA%\VidFetch\tools\yt-dlp`, and VidFetch updates it itself by checksum. An older single
@@ -43,17 +51,19 @@ Split off from a Video Scribe session on 2 November 2026; this repository is now
 - The repository is https://github.com/ldefontenay/vidfetch, created by the user. Still ask before pushing.
 - The user now uses VidFetch for real: their settings are in `%APPDATA%\VidFetch` and yt-dlp in
   `%LOCALAPPDATA%\VidFetch\tools`. Test with `APPDATA` and `LOCALAPPDATA` pointed at a temporary
-  folder (copy yt-dlp.exe into its `VidFetch\tools`), and never touch theirs.
+  folder (copy yt-dlp.exe into its `VidFetch\tools`), and `USERPROFILE` too, or the default output folder is
+  their real one. Never touch theirs.
 - Listening gets YouTube's sound address itself (`youtube::sound`, as the Vision Pro then Android VR
   app; the iPhone app's addresses stop after 1 MB) with yt-dlp as the fallback, and `src/stream.rs`
   reads googlevideo sound in 1 MB pieces as an IStream for Media Foundation, jumping by the file's
   `sidx` index.
 - `m14-links`: Options, Play YouTube links I copy (clipboard listener, comes to the front and
   plays); a global hotkey, Ctrl+Win+Y by default, typed as words (`hotkey.rs`, from StableSound;
-  `hotkeybox.rs`); Help, Check for a newer version installs the update, checked by GitHub's SHA-256;
-  only one VidFetch runs (a named mutex). `VF_PROBE=hotkey` opens the hotkey window at start, for the
+  now in the Options window); Help, Check for a newer version installs the update, checked by GitHub's SHA-256;
+  only one VidFetch runs (a named mutex). `VF_PROBE=options` opens the Options window at start, for the
   probe; `play` and `leave` play the first download. In a debug build, VF_PROBE can also be a list of
-  command numbers, done one by one with what each left printed (`probe_step` in ui.rs); with
+  command numbers, done one by one with what each left printed (`probe_step` in ui.rs: also `c2` chooses row 2 as well, `k75`
+  is Ctrl+K in the Play window, `x` and `y` answer no and yes, `0` waits, `q` is Alt+F4); with
   VF_SILENT=1 nothing is heard. MAINTAINING-YOUTUBE.md is the monthly check-up.
 - Video Scribe's yt-dlp encoding fix (`--encoding utf-8`) came from here and lives in that repository.
 

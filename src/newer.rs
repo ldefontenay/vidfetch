@@ -101,7 +101,7 @@ fn install_at(release: &Release, exe: &Path, stop: &AtomicBool) -> Result<Option
         let _ = std::fs::remove_file(&fresh);
         return Err(cannot(e));
     }
-    if let Err(e) = std::fs::rename(&fresh, exe) {
+    if let Err(e) = crate::library::put_in_place(&fresh, exe) {
         // Put back as it was.
         let _ = std::fs::rename(&old, exe);
         let _ = std::fs::remove_file(&fresh);

@@ -1100,7 +1100,8 @@ fn whole_copy(source: &str, page: Option<&str>, name: &str) -> Result<String, St
         let stop = std::sync::atomic::AtomicBool::new(false);
         crate::ytdlp::fetch_sound(&exe, page, &part, &stop)?;
         crate::ytdlp::drop_edit_list(&part)?;
-        std::fs::rename(&part, &to).map_err(|e| format!("it could not be saved: {e}"))?;
+        crate::library::put_in_place(&part, &to)
+            .map_err(|e| format!("it could not be saved: {e}"))?;
         return Ok(to.display().to_string());
     } else {
         std::fs::copy(source, &to).map_err(|e| format!("it could not be copied: {e}"))?;

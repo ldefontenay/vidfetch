@@ -96,7 +96,7 @@ VF_PIP_YTDLP=<path> cargo test one_installed_by_pip_refuses_and_is_recognised --
 | `end_to_end`, with captions | an MP4 and its `.srt` captions; look for both files | is yt-dlp the newest? Then the options in `src/ytdlp.rs` and `src/job.rs` |
 | `end_to_end`, `mp3` | sound only, made into MP3 | as above; if the download worked, `src/media.rs` |
 | `end_to_end`, Wikimedia | a site other than YouTube | try another site before blaming VidFetch |
-| `fetches_the_folder_build` | yt-dlp fetched from GitHub, checked and run | the release's file names or checksum list, in `src/ytdlp.rs` |
+| `fetches_the_folder_build` | yt-dlp fetched from GitHub, checked and run | the release's file names or checksum list, in `src/ytdlp.rs`. Urgent: every new user's first start does this by itself, and only home's "Set up downloading" line shows that it failed |
 | `deno_is_fetched` | the same for Deno | as above |
 | `installs_the_newest_release_in_place` | VidFetch's own update, from its latest release | the release's files, or GitHub's answer, in `src/newer.rs` |
 | `one_installed_by_pip_refuses_and_is_recognised` | an older yt-dlp installed by pip will not update itself, and VidFetch knows why | yt-dlp's words have changed: `refusal` in `src/ytdlp.rs` |
