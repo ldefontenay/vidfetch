@@ -2,6 +2,77 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 22 — A look at Smokestack 2.8.4 (2026-12-31)
+
+Smokestack is a Windows program for Mastodon, Telegram, WhatsApp and YouTube, made for screen reader users.
+I read its web page, its release notes, and the text inside the program. I did not run it.
+
+**There is no source code to read.** GitHub adds a "Source code" zip to every release by itself. This one
+holds only the readme. There is no licence either, so we can borrow ideas, but nothing else.
+
+### Was it inspired by VidFetch?
+
+**I found no sign of it.** It never mentions VidFetch, and it works differently: another window toolkit,
+channels read from YouTube's feeds, sound found by yt-dlp, and Google's official service for comments.
+
+Its newest features do match the request in entry 19 closely: watch history and Watch later from Google
+Takeout, and searching huge comment sections. But 2.8.4 came out about six hours before that request
+reached this log, and our plan has never been published. The likeliest reason is that both programs were
+asked for the same things. I cannot prove that.
+
+### A correction to entry 19
+
+I wrote that YouTube offers no comment search that I knew of. **It does,** in Google's official service.
+YouTube does the searching, over the whole comment section, up to 100 comments at a time, newest first. No
+sign-in is needed, but it does need a key, which each user makes for free on Google's developer site.
+A key shipped inside VidFetch would be public, and its daily allowance shared by everybody.
+
+### Worth borrowing for 1.1
+
+- **Comment search by YouTube, for those who have a key** (Q1). Everybody else gets the search planned in
+  entry 19, which needs nothing set up.
+- **Telling the export's files apart.** Choosing the wrong one gets a plain answer, such as "That's your
+  subscriptions file". VidFetch would go further: it opens the zip and finds the files itself.
+- **Titles without a key.** Playlist files hold no titles. YouTube has a small public lookup that gives the
+  title and channel. I tried it on two videos: under half a second each. Fetched for a page at a
+  time, that is quick enough.
+- **Long lists a part at a time,** 500 videos in Smokestack.
+- **Saying how many videos have no title,** and why: they may be private, or removed.
+- **Saving a list as a spreadsheet file** (Q2).
+
+One thing to do differently: the history page writes its dates in words, and Smokestack seems to know
+only English forms. VidFetch should show a date as written when it cannot read it, and still list the video.
+
+### Worth thinking about later
+
+- **A portable copy,** with its settings beside it, for a USB stick (Q3).
+- **Keys that work from any program** for next, volume and what is playing. The keyboard's own play keys, new
+  in 1.0, cover most of this.
+
+### Not for VidFetch
+
+- **Signing in to Google,** for commenting, liked videos and private playlists. Each user would have to
+  set up a project with Google first. VidFetch's strength is that it needs no account. The Takeout file
+  brings in the same playlists.
+- **Shipping yt-dlp and VLC inside.** Its installer is about 80 MB. VidFetch is under 1 MB.
+
+VidFetch already does more for YouTube itself: search, downloads, transcripts, continuous play and
+listening without yt-dlp. I found no sign of these in Smokestack.
+
+### Questions
+
+None of these holds up version 1.0.
+
+**Q1.** Shall 1.1 let people add a free Google key, to have YouTube search the comments? I suggest building
+the search that needs no key first, and adding this only if it proves too slow.
+ANSWER:
+
+**Q2.** Would saving a list as a spreadsheet file be useful? It is small to add. I suggest yes, in 1.1.
+ANSWER:
+
+**Q3.** Has anybody asked for a portable copy? If not, I suggest leaving it.
+ANSWER:
+
 ## Entry 21 — Version 1.0 is built, and ready for your test (2026-12-30)
 
 Everything in entry 20 is built, on the branch `m16-v1`. Nothing is pushed or released. The test is in
