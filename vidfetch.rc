@@ -100,15 +100,31 @@ END
 #define IDC_B_SEARCH        1121
 #define IDC_B_CLOSE         1122
 #define IDD_SEARCH          112
-#define IDD_HOTKEY          113
 #define IDD_ASK_THREE       114
 #define IDC_ASK_OTHER       1021
 #define IDD_REPORT          115
 #define IDC_REPORT_COPY     1022
+#define IDD_OPTIONS         116
+#define IDM_OPTIONS         2073
+#define IDC_O_FOLDER        1150
+#define IDC_O_BROWSE        1151
+#define IDC_O_FORMAT        1152
+#define IDC_O_QUALITY       1153
+#define IDC_O_NUMBER        1154
+#define IDC_O_CAPTIONS      1155
+#define IDC_O_SPEED         1156
+#define IDC_O_NEXT          1157
+#define IDC_O_SILENCE       1158
+#define IDC_O_LOWER         1159
+#define IDC_O_LEVEL         1160
+#define IDC_O_OFFER         1161
+#define IDC_O_PLAY          1162
+#define IDC_O_USE_KEY       1163
+#define IDC_O_KEY           1164
+#define IDC_O_HOW           1165
+#define IDC_O_HOME          1166
+#define IDC_O_INSTALLED     1167
 #define IDM_REPORT          2074
-#define IDC_K_USE           1140
-#define IDC_K_KEY           1141
-#define IDC_K_HOW           1142
 #define IDC_S_TEXT          1130
 #define IDC_S_WHAT          1131
 #define IDC_S_SORT          1132
@@ -134,8 +150,6 @@ END
 #define IDM_EXIT            2004
 #define IDM_UPDATE_YTDLP    2005
 #define IDM_STOP            2011
-#define IDM_NUMBER          2012
-#define IDM_CAPTIONS        2013
 #define IDM_QUEUE           2014
 #define IDM_CLEAR_QUEUE     2015
 #define IDM_BACK            2016
@@ -157,14 +171,7 @@ END
 #define IDM_RENAME_CATEGORY 2051
 #define IDM_DELETE_CATEGORY 2052
 #define IDM_PLAY_NEXT       2060
-#define IDM_CUT_SILENCE     2061
-#define IDM_OFFER_COPIED    2062
 #define IDM_HOME            2067
-#define IDM_START_HOME      2068
-#define IDM_PLAY_COPIED     2069
-#define IDM_PLAY_HOTKEY     2070
-#define IDM_INSTALLED       2071
-#define IDM_LOWER           2072
 #define IDM_P_WINDOW        2080
 #define IDM_P_PAUSE         2081
 #define IDM_P_STOP          2082
@@ -304,20 +311,13 @@ BEGIN
         BEGIN
             MENUITEM "-", 2200
         END
-        MENUITEM "&Number playlist files in order", IDM_NUMBER
-        MENUITEM "Save &captions file", IDM_CAPTIONS
         POPUP "Playing &speed"
         BEGIN
             MENUITEM "-", 2300
         END
         MENUITEM "Continuous &play", IDM_PLAY_NEXT
-        MENUITEM "Cut si&lences when playing", IDM_CUT_SILENCE
-        MENUITEM "Offer copied &web addresses", IDM_OFFER_COPIED
-        MENUITEM "Play YouTube links I cop&y", IDM_PLAY_COPIED
-        MENUITEM "Hot&key to play a copied link...", IDM_PLAY_HOTKEY
-        MENUITEM "Start in YouTube &home", IDM_START_HOME
-        MENUITEM "Use the yt-dlp installed on this comp&uter", IDM_INSTALLED
-        MENUITEM "Lowe&r what is left playing with F6", IDM_LOWER
+        MENUITEM SEPARATOR
+        MENUITEM "&All options...\tCtrl+,", IDM_OPTIONS
     END
 
     POPUP "&Help"
@@ -400,20 +400,13 @@ BEGIN
         BEGIN
             MENUITEM "-", 2200
         END
-        MENUITEM "&Number playlist files in order", IDM_NUMBER
-        MENUITEM "Save &captions file", IDM_CAPTIONS
         POPUP "Playing &speed"
         BEGIN
             MENUITEM "-", 2300
         END
         MENUITEM "Continuous &play", IDM_PLAY_NEXT
-        MENUITEM "Cut si&lences when playing", IDM_CUT_SILENCE
-        MENUITEM "Offer copied &web addresses", IDM_OFFER_COPIED
-        MENUITEM "Play YouTube links I cop&y", IDM_PLAY_COPIED
-        MENUITEM "Hot&key to play a copied link...", IDM_PLAY_HOTKEY
-        MENUITEM "Start in YouTube &home", IDM_START_HOME
-        MENUITEM "Use the yt-dlp installed on this comp&uter", IDM_INSTALLED
-        MENUITEM "Lowe&r what is left playing with F6", IDM_LOWER
+        MENUITEM SEPARATOR
+        MENUITEM "&All options...\tCtrl+,", IDM_OPTIONS
     END
 
     POPUP "&Help"
@@ -538,19 +531,40 @@ BEGIN
     PUSHBUTTON "Cancel", IDCANCEL, 203, 40, 50, 14, WS_TABSTOP
 END
 
-// Options, Hotkey to play a copied link (hotkeybox.rs): typed as words in a
-// plain box, as StableSound does it. Letters: u, h, w.
-IDD_HOTKEY DIALOGEX 0, 0, 280, 84
+// Options, All options (options.rs): downloads, playing, links copied, then
+// VidFetch itself. Letters: f, b, a, q, n, c, s, p, e, l, v, o, y, u, k, w,
+// h, d.
+IDD_OPTIONS DIALOGEX 0, 0, 330, 288
 STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Hotkey to play a copied link - VidFetch"
+CAPTION "Options - VidFetch"
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    AUTOCHECKBOX "&Use a hotkey, from any program, to play the YouTube link I copied", IDC_K_USE, 7, 7, 266, 10, WS_TABSTOP
-    LTEXT      "&Hotkey to play the YouTube link I copied:", -1, 7, 24, 266, 8
-    EDITTEXT   IDC_K_KEY, 7, 35, 266, 12, ES_AUTOHSCROLL | WS_TABSTOP
-    PUSHBUTTON "How to &write a hotkey", IDC_K_HOW, 7, 62, 100, 14, WS_TABSTOP
-    DEFPUSHBUTTON "OK", IDOK, 169, 62, 50, 14, WS_TABSTOP
-    PUSHBUTTON "Cancel", IDCANCEL, 223, 62, 50, 14, WS_TABSTOP
+    LTEXT      "&Folder for downloads:", -1, 7, 7, 316, 8
+    EDITTEXT   IDC_O_FOLDER, 7, 17, 230, 12, ES_AUTOHSCROLL | WS_GROUP | WS_TABSTOP
+    PUSHBUTTON "&Browse for a folder...", IDC_O_BROWSE, 241, 16, 82, 14, WS_TABSTOP
+    LTEXT      "Download &as:", -1, 7, 38, 120, 8
+    COMBOBOX   IDC_O_FORMAT, 130, 36, 193, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_GROUP | WS_TABSTOP
+    LTEXT      "Picture &quality:", -1, 7, 54, 120, 8
+    COMBOBOX   IDC_O_QUALITY, 130, 52, 193, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX "&Number a playlist's files in its order", IDC_O_NUMBER, 7, 70, 316, 10, WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX "Save &captions as a file beside each download", IDC_O_CAPTIONS, 7, 83, 316, 10, WS_TABSTOP
+    LTEXT      "Playing &speed:", -1, 7, 102, 120, 8
+    COMBOBOX   IDC_O_SPEED, 130, 100, 193, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX "Continuous &play: at the end of one, play the next in the list", IDC_O_NEXT, 7, 118, 316, 10, WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX "Cut sil&ences to a second when playing", IDC_O_SILENCE, 7, 131, 316, 10, WS_TABSTOP
+    AUTOCHECKBOX "&Lower the sound when you leave the Play window, or read something there", IDC_O_LOWER, 7, 144, 316, 10, WS_TABSTOP
+    LTEXT      "&Volume when the sound is lowered:", -1, 7, 160, 120, 8
+    COMBOBOX   IDC_O_LEVEL, 130, 158, 80, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX "&Offer to download a web address I copied, when I come back to VidFetch", IDC_O_OFFER, 7, 178, 316, 10, WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX "Play &YouTube links as soon as I copy them, in any program", IDC_O_PLAY, 7, 191, 316, 10, WS_TABSTOP
+    AUTOCHECKBOX "&Use a hotkey, from any program, to play the YouTube link I copied", IDC_O_USE_KEY, 7, 204, 316, 10, WS_TABSTOP
+    LTEXT      "Hot&key to play the YouTube link I copied:", -1, 7, 220, 140, 8
+    EDITTEXT   IDC_O_KEY, 150, 218, 87, 12, ES_AUTOHSCROLL | WS_TABSTOP
+    PUSHBUTTON "How to &write a hotkey", IDC_O_HOW, 241, 217, 82, 14, WS_TABSTOP
+    AUTOCHECKBOX "Start in YouTube &home", IDC_O_HOME, 7, 238, 316, 10, WS_GROUP | WS_TABSTOP
+    AUTOCHECKBOX "Use the yt-&dlp installed on this computer, not VidFetch's own", IDC_O_INSTALLED, 7, 251, 316, 10, WS_TABSTOP
+    DEFPUSHBUTTON "Save", IDOK, 219, 267, 50, 14, WS_GROUP | WS_TABSTOP
+    PUSHBUTTON "Cancel", IDCANCEL, 273, 267, 50, 14, WS_TABSTOP
 END
 
 // A new download (addvideo.rs): a web address, how to download it, and what

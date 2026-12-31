@@ -517,6 +517,9 @@ fn shortcut(key: u16) -> Option<i32> {
             _ => None,
         };
     }
+    if key == VK_OEM_COMMA.0 {
+        return Some(IDM_OPTIONS);
+    }
     match key as u8 {
         b'N' => Some(IDM_ADD),
         b'F' => Some(IDM_SEARCH),

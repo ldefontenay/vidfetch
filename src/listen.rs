@@ -480,6 +480,11 @@ pub fn play_next(on: bool) {
     PLAY_NEXT.with(|p| p.set(on));
 }
 
+/// The speed of what plays, which may be the Play window's own.
+pub fn speed() -> Option<f64> {
+    open_window().map(|h| unsafe { state(h) }.listen.speed)
+}
+
 /// The options as set now, for what plays too; silences are cut, or not, from
 /// the next one on.
 pub fn options(speed: f64, cut_silence: bool) {

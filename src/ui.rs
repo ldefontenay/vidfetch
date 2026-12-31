@@ -21,7 +21,7 @@ use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus, GetKeyState, IsWindowEnabled, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_DELETE, VK_ESCAPE,
-    VK_F2, VK_MENU, VK_SHIFT,
+    VK_F2, VK_MENU, VK_OEM_COMMA, VK_SHIFT,
 };
 use windows::Win32::UI::Shell::{
     FileOpenDialog, IFileOpenDialog, IShellItem, SHCreateItemFromParsingName, FOS_FORCEFILESYSTEM,
@@ -66,8 +66,6 @@ const IDM_EXPLORER: i32 = 2003;
 const IDM_EXIT: i32 = 2004;
 const IDM_UPDATE_YTDLP: i32 = 2005;
 const IDM_STOP: i32 = 2011;
-const IDM_NUMBER: i32 = 2012;
-const IDM_CAPTIONS: i32 = 2013;
 const IDM_QUEUE: i32 = 2014;
 const IDM_CLEAR_QUEUE: i32 = 2015;
 const IDM_BACK: i32 = 2016;
@@ -92,14 +90,7 @@ const IDM_NEW_CATEGORY: i32 = 2050;
 const IDM_RENAME_CATEGORY: i32 = 2051;
 const IDM_DELETE_CATEGORY: i32 = 2052;
 const IDM_PLAY_NEXT: i32 = 2060;
-const IDM_CUT_SILENCE: i32 = 2061;
-const IDM_OFFER_COPIED: i32 = 2062;
 const IDM_HOME: i32 = 2067;
-const IDM_START_HOME: i32 = 2068;
-const IDM_PLAY_COPIED: i32 = 2069;
-const IDM_PLAY_HOTKEY: i32 = 2070;
-const IDM_INSTALLED: i32 = 2071;
-const IDM_LOWER: i32 = 2072;
 /// The Playing menu's, in the order of `PLAYING`.
 const IDM_P_WINDOW: i32 = 2080;
 const PLAYING: [listen::Do; 8] = [
@@ -131,10 +122,10 @@ const IDM_SPEED: i32 = 2300;
 const OPTIONS_MENU: i32 = 5;
 const FORMAT_MENU: i32 = 0;
 const QUALITY_MENU: i32 = 1;
-const SPEED_MENU: i32 = 4;
+const SPEED_MENU: i32 = 2;
 
-/// The speeds the Options menu offers.
-const SPEEDS: &[f64] = &[0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+/// The speeds the Options menu and window offer.
+pub const SPEEDS: &[f64] = &[0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
 
 const EM_SETSEL: u32 = 0x00B1;
 const EM_SCROLLCARET: u32 = 0x00B7;
@@ -165,6 +156,7 @@ const IDM_IMPORT: i32 = 2063;
 const IDM_BACKUP: i32 = 2064;
 const IDM_DENO: i32 = 2065;
 const IDM_NEWER: i32 = 2066;
+const IDM_OPTIONS: i32 = 2073;
 const IDM_REPORT: i32 = 2074;
 /// Where VidFetch's releases are.
 const RELEASES: &str = "https://github.com/ldefontenay/vidfetch/releases";
@@ -184,7 +176,7 @@ computer, VidFetch fetches it by itself now, about 24 megabytes, and says when i
 can look around meanwhile. The File and Help menus are the same in every window.\n\n\
 In any list of videos, Enter listens to one straight away, and Ctrl+D downloads it. Backspace goes \
 back a step, as far as home. Escape goes to your downloads; Backspace there comes back to home.\n\n\
-Downloads are sound only to begin with, as an M4A. The Options menu (Alt+O) chooses video instead, \
+Downloads are sound only to begin with, as an M4A. Options, Ctrl+comma, chooses video instead, \
 and whether VidFetch starts on home or on your downloads.\n\n\
 F1 opens the guide, which takes you through it all step by step.";
 
@@ -416,11 +408,11 @@ unsafe extern "system" fn dialog_proc(
                     SetTimer(Some(hwnd), START_NOTE_TIMER, START_NOTE_MS, None);
                 }
                 // For checking a window with the accessibility probe, which
-                // cannot open menus: VF_PROBE=hotkey opens that one at start.
+                // cannot open menus: VF_PROBE=options opens that one at start.
                 // VF_PROBE=play plays the first download, and leave does so and
                 // leaves it playing.
                 let probe: &[i32] = match std::env::var("VF_PROBE").as_deref() {
-                    Ok("hotkey") => &[IDM_PLAY_HOTKEY],
+                    Ok("options") => &[IDM_OPTIONS],
                     Ok("play") => &[IDM_OPEN],
                     Ok("leave") => &[IDM_OPEN, IDM_P_WINDOW],
                     _ => &[],
@@ -929,7 +921,7 @@ fn claim_hotkey(hwnd: HWND, app: &mut App) -> Option<String> {
         }
         Err(_) => Some(format!(
             "The hotkey {} could not be claimed, as another program has it, so it plays \
-             nothing. Choose another with Options, Hotkey to play a copied link.",
+             nothing. Choose another in Options, Ctrl+comma.",
             app.cfg.play_hotkey
         )),
     }
@@ -1200,55 +1192,92 @@ fn play_waiting_link(hwnd: HWND, app: &mut App) {
     online::listen_address(owner, app, url);
 }
 
-/// Options, Hotkey to play a copied link: asked until the hotkey chosen can
-/// be claimed, or the user cancels.
-fn choose_hotkey(hwnd: HWND, app: &mut App) {
-    let mut start = crate::hotkeybox::Chosen {
-        used: app.cfg.use_play_hotkey,
-        key: app.cfg.play_hotkey,
-        typed: app.cfg.play_hotkey.to_string(),
-    };
-    // Over the YouTube window when it is open; the hotkey stays the main
-    // window's, which hears it.
-    let owner = app.browse.unwrap_or(hwnd);
-    loop {
-        let Some(chosen) = crate::hotkeybox::ask(owner, start) else {
-            say(hwnd, "The hotkey is as it was.");
+/// Options, All options: every setting, asked until the hotkey chosen can be
+/// claimed, or the user cancels. Saved, then done.
+fn options(hwnd: HWND, app: &mut App) {
+    let main = app.main.unwrap_or(hwnd);
+    // The Play window's speed is kept when that is left.
+    if let Some(speed) = listen::speed() {
+        app.cfg.speed = speed;
+    }
+    let mut start = app.cfg.clone();
+    let mut at = crate::options::Start::Folder;
+    let new = loop {
+        let Some(new) = crate::options::ask(hwnd, &start, at) else {
+            say(hwnd, "The options are as they were.");
+            focus(hwnd, IDC_LIST);
             return;
         };
-        let (old_used, old_key) = (app.cfg.use_play_hotkey, app.cfg.play_hotkey);
-        app.cfg.use_play_hotkey = chosen.used;
-        app.cfg.play_hotkey = chosen.key;
-        match claim_hotkey(hwnd, app) {
-            None => {
-                app.cfg.save();
-                let said = if chosen.used {
-                    format!(
-                        "{} now plays the YouTube link you copied, from any program.",
-                        chosen.key
-                    )
-                } else {
-                    "No hotkey plays a copied link now.".to_string()
-                };
-                say(hwnd, &said);
-                return;
-            }
-            Some(_) => {
-                message::problem(
-                    owner,
-                    &format!(
-                        "{} is already taken by another program, so VidFetch cannot use it. \
-                         Choose another, such as one with more modifiers.",
-                        chosen.key
-                    ),
-                );
-                app.cfg.use_play_hotkey = old_used;
-                app.cfg.play_hotkey = old_key;
-                let _ = claim_hotkey(hwnd, app);
-                start = chosen;
-            }
+        let (used, key) = (app.cfg.use_play_hotkey, app.cfg.play_hotkey);
+        if (used, key) == (new.use_play_hotkey, new.play_hotkey) {
+            break new;
         }
+        app.cfg.use_play_hotkey = new.use_play_hotkey;
+        app.cfg.play_hotkey = new.play_hotkey;
+        if claim_hotkey(main, app).is_none() {
+            break new;
+        }
+        message::problem(
+            hwnd,
+            &format!(
+                "{} is already taken by another program, so VidFetch cannot use it. Choose \
+                 another, such as one with more modifiers.",
+                new.play_hotkey
+            ),
+        );
+        app.cfg.use_play_hotkey = used;
+        app.cfg.play_hotkey = key;
+        let _ = claim_hotkey(main, app);
+        start = new;
+        at = crate::options::Start::Hotkey;
+    };
+    let folder = (new.output_folder() != app.cfg.output_folder()).then(|| new.output_folder());
+    let ytdlp_changed = new.installed_ytdlp != app.cfg.installed_ytdlp;
+    // Downloads went on behind the window: only what it holds is taken.
+    app.cfg = Config {
+        output_folder: app.cfg.output_folder.clone(),
+        category: app.cfg.category.clone(),
+        looked_for_newer: app.cfg.looked_for_newer,
+        offered_own: app.cfg.offered_own,
+        ..new
+    };
+    app.cfg.save();
+    ytdlp::prefer_installed(app.cfg.installed_ytdlp);
+    listen::options(app.cfg.speed, app.cfg.cut_silence);
+    listen::play_next(app.cfg.play_next);
+    listen::lower_to(app.cfg.lower.then_some(app.cfg.lower_to));
+    let mut said = "Options saved.".to_string();
+    if let Some(folder) = folder {
+        said = format!("{said} {}", use_folder(hwnd, app, folder));
     }
+    if ytdlp_changed {
+        let words = match (
+            app.cfg.installed_ytdlp,
+            ytdlp::installed().is_some(),
+            ytdlp::own().is_some(),
+        ) {
+            (true, true, _) => {
+                "VidFetch now uses the yt-dlp installed on this computer. Updating it is up to you."
+            }
+            (true, false, _) => {
+                "No yt-dlp was found installed on this computer's path, so VidFetch goes on using \
+                 its own."
+            }
+            (false, _, true) => "VidFetch now uses its own yt-dlp, and keeps it up to date.",
+            (false, _, false) if app.job.is_none() => {
+                app.job = Some(job::fetch_own(main));
+                app.quiet = false;
+                "VidFetch is fetching its own yt-dlp."
+            }
+            (false, _, false) => {
+                "VidFetch is downloading. Once it has finished, Get or update yt-dlp, in the File \
+                 menu, fetches its own yt-dlp."
+            }
+        };
+        said = format!("{said} {words}");
+    }
+    say(hwnd, &said);
+    focus(hwnd, IDC_LIST);
 }
 
 /// Whether `text` is one web address, and nothing else.
@@ -1292,8 +1321,8 @@ fn read_captions(hwnd: HWND, e: &library::Entry) {
         say(
             hwnd,
             &format!(
-                "{} has no captions saved beside it. Save captions as a file, in the Options \
-                 menu, keeps them with the next downloads.",
+                "{} has no captions saved beside it. Save captions as a file, in Options, \
+                 Ctrl+comma, keeps them with the next downloads.",
                 e.name
             ),
         );
@@ -2562,19 +2591,7 @@ fn submenu(menu: HMENU, pos: i32) -> HMENU {
 /// shares (milestone 9 test, 3).
 fn is_option(id: i32) -> bool {
     let in_list = |first: i32, len: usize| (first..first + len as i32).contains(&id);
-    [
-        IDM_NUMBER,
-        IDM_CAPTIONS,
-        IDM_PLAY_NEXT,
-        IDM_CUT_SILENCE,
-        IDM_OFFER_COPIED,
-        IDM_PLAY_COPIED,
-        IDM_PLAY_HOTKEY,
-        IDM_START_HOME,
-        IDM_INSTALLED,
-        IDM_LOWER,
-    ]
-    .contains(&id)
+    id == IDM_PLAY_NEXT
         || in_list(IDM_FORMAT, FORMATS.len())
         || in_list(IDM_QUALITY, QUALITIES.len())
         || in_list(IDM_SPEED, SPEEDS.len())
@@ -2592,6 +2609,7 @@ fn is_shared(id: i32) -> bool {
         IDM_IMPORT,
         IDM_BACKUP,
         IDM_EXIT,
+        IDM_OPTIONS,
         IDM_NEWER,
         IDM_REPORT,
         IDM_ABOUT,
@@ -2645,15 +2663,7 @@ fn fill_options(options: HMENU, cfg: &Config, menu: HMENU) {
             (MF_BYCOMMAND | if on { MF_CHECKED } else { MF_UNCHECKED }).0,
         );
     };
-    tick(IDM_NUMBER, cfg.number);
-    tick(IDM_CAPTIONS, cfg.captions);
     tick(IDM_PLAY_NEXT, cfg.play_next);
-    tick(IDM_CUT_SILENCE, cfg.cut_silence);
-    tick(IDM_OFFER_COPIED, cfg.offer_copied);
-    tick(IDM_PLAY_COPIED, cfg.play_copied);
-    tick(IDM_START_HOME, cfg.start_home);
-    tick(IDM_INSTALLED, cfg.installed_ytdlp);
-    tick(IDM_LOWER, cfg.lower);
 }
 
 /// A menu is about to open: tick what is chosen, fill the lists of choices,
@@ -2709,7 +2719,7 @@ fn init_menu(hwnd: HWND, app: &mut App, menu: HMENU) {
 }
 
 /// A speed as the Options menu says it: "Normal", "1.25 times as fast".
-fn speed_item(x: f64) -> String {
+pub fn speed_item(x: f64) -> String {
     let words = listen::speed_words(x);
     let mut c = words.chars();
     c.next()
@@ -2765,6 +2775,9 @@ fn shortcut(key: u16) -> Option<i32> {
             _ => None,
         };
     }
+    if key == VK_OEM_COMMA.0 {
+        return Some(IDM_OPTIONS);
+    }
     match key as u8 {
         b'N' => Some(IDM_ADD),
         b'U' => Some(IDM_UPDATE),
@@ -2802,47 +2815,6 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         IDM_HOME => {
             online::home(hwnd, app);
             return true;
-        }
-        IDM_START_HOME => {
-            app.cfg.start_home = !app.cfg.start_home;
-            if app.cfg.start_home {
-                "VidFetch now opens on YouTube home.".to_string()
-            } else {
-                "VidFetch now opens on your downloads. Ctrl+Y or Backspace goes to YouTube home."
-                    .to_string()
-            }
-        }
-        IDM_INSTALLED => {
-            let on = !app.cfg.installed_ytdlp;
-            app.cfg.installed_ytdlp = on;
-            ytdlp::prefer_installed(on);
-            match (on, ytdlp::installed(), ytdlp::own()) {
-                (true, Some(_), _) => "VidFetch now uses the yt-dlp installed on this computer. \
-                                       Updating it is up to you."
-                    .to_string(),
-                (true, None, _) => "VidFetch will use the yt-dlp installed on this computer, but \
-                                    found none on its path, so it goes on using its own."
-                    .to_string(),
-                (false, _, Some(_)) => {
-                    "VidFetch now uses its own yt-dlp, and keeps it up to date.".to_string()
-                }
-                (false, _, None) => "VidFetch will use its own yt-dlp once it has one: Get or \
-                                     update yt-dlp, in the File menu, offers to fetch it."
-                    .to_string(),
-            }
-        }
-        IDM_LOWER => {
-            app.cfg.lower = !app.cfg.lower;
-            listen::lower_to(app.cfg.lower.then_some(app.cfg.lower_to));
-            if app.cfg.lower {
-                format!(
-                    "What you leave playing with F6 is now lowered to {} percent, until you go \
-                     back to the Play window. F11 and F12 change how much.",
-                    app.cfg.lower_to
-                )
-            } else {
-                "What you leave playing with F6 now stays as loud as it is.".to_string()
-            }
         }
         IDM_IMPORT => {
             import_channels(hwnd, app);
@@ -2890,39 +2862,6 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         }
         IDM_DELETE_CATEGORY => {
             category::delete(hwnd, app);
-            return true;
-        }
-        IDM_CUT_SILENCE => {
-            app.cfg.cut_silence = !app.cfg.cut_silence;
-            listen::options(app.cfg.speed, app.cfg.cut_silence);
-            if app.cfg.cut_silence {
-                "The Play window now cuts every silence down to a second.".to_string()
-            } else {
-                "The Play window now plays silences as they are.".to_string()
-            }
-        }
-        IDM_OFFER_COPIED => {
-            app.cfg.offer_copied = !app.cfg.offer_copied;
-            if app.cfg.offer_copied {
-                "When you copy a web address and come back to VidFetch, it now offers to \
-                 download it."
-                    .to_string()
-            } else {
-                "VidFetch no longer offers web addresses you copy.".to_string()
-            }
-        }
-        IDM_PLAY_COPIED => {
-            app.cfg.play_copied = !app.cfg.play_copied;
-            if app.cfg.play_copied {
-                "When you copy a YouTube video's link in any program, VidFetch now plays it at \
-                 once, in the Play window, in front."
-                    .to_string()
-            } else {
-                "Copying a YouTube link no longer plays it.".to_string()
-            }
-        }
-        IDM_PLAY_HOTKEY => {
-            choose_hotkey(hwnd, app);
             return true;
         }
         IDM_PLAY_NEXT => {
@@ -3107,6 +3046,10 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
             help(hwnd);
             return true;
         }
+        IDM_OPTIONS => {
+            options(hwnd, app);
+            return true;
+        }
         IDM_REPORT => {
             crate::report::report(hwnd);
             return true;
@@ -3114,25 +3057,6 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
         IDM_ABOUT => {
             message::about(hwnd, &about());
             return true;
-        }
-        IDM_NUMBER => {
-            app.cfg.number = !app.cfg.number;
-            if app.cfg.number {
-                "A playlist's files now start with their place in it, such as 03, so they sort \
-                 in the playlist's order."
-                    .to_string()
-            } else {
-                "A playlist's files are now named by their titles alone.".to_string()
-            }
-        }
-        IDM_CAPTIONS => {
-            app.cfg.captions = !app.cfg.captions;
-            if app.cfg.captions {
-                "Each download's captions are now saved beside it as an SRT file, when it has any."
-                    .to_string()
-            } else {
-                "Captions are no longer saved.".to_string()
-            }
         }
         id if in_list(IDM_FORMAT, FORMATS.len()) => {
             app.cfg.format = FORMATS[(id - IDM_FORMAT) as usize].0;
@@ -3155,50 +3079,52 @@ fn command(hwnd: HWND, app: &mut App, id: i32) -> bool {
 fn choose_folder(hwnd: HWND, app: &mut App) {
     let current = app.cfg.output_folder();
     if let Some(folder) = pick_folder(hwnd, Some(&current), "Choose the folder for downloads") {
-        let loose = library::list(&folder).len();
-        if loose > 0
-            && !message::ask(
-                hwnd,
-                &format!(
-                    "{} holds {} directly in it: sound or video files, or playlists. VidFetch \
-                     keeps downloads in category folders, so it would move them into a folder \
-                     called Uncategorised there. Move them, or keep the output folder as it was?",
-                    folder.display(),
-                    count(loose)
-                ),
-                "&Move them",
-                "&Keep the output folder as it was",
-                false,
-            )
-        {
-            say(hwnd, "The output folder was not changed.");
-            focus(hwnd, IDC_LIST);
-            return;
-        }
-        app.cfg.output_folder = Some(folder.clone());
-        app.cfg.category = None;
-        app.cfg.save();
-        let moved = category::tidy(app);
-        let main = app.main.unwrap_or(hwnd);
-        category::fill(main, app);
-        app.inside = None;
-        name_list(main, app);
-        refresh(main, app);
-        let moved = if moved > 0 {
-            format!(" {} moved into Uncategorised.", count(moved))
-        } else {
-            String::new()
-        };
-        say(
-            hwnd,
-            &format!(
-                "Downloads will be saved in {}. Your list of downloads now shows the {} there.{moved}",
-                folder.display(),
-                count(app.entries.len())
-            ),
-        );
+        let said = use_folder(hwnd, app, folder);
+        say(hwnd, &said);
     }
     focus(hwnd, IDC_LIST);
+}
+
+/// Downloads go into `folder` from now on, and the list shows what is there,
+/// once the user has agreed to anything loose in it being moved; what to say.
+fn use_folder(hwnd: HWND, app: &mut App, folder: PathBuf) -> String {
+    let loose = library::list(&folder).len();
+    if loose > 0
+        && !message::ask(
+            hwnd,
+            &format!(
+                "{} holds {} directly in it: sound or video files, or playlists. VidFetch keeps \
+                 downloads in category folders, so it would move them into a folder called \
+                 Uncategorised there. Move them, or keep the output folder as it was?",
+                folder.display(),
+                count(loose)
+            ),
+            "&Move them",
+            "&Keep the output folder as it was",
+            false,
+        )
+    {
+        return "The output folder was not changed.".into();
+    }
+    app.cfg.output_folder = Some(folder.clone());
+    app.cfg.category = None;
+    app.cfg.save();
+    let moved = category::tidy(app);
+    let main = app.main.unwrap_or(hwnd);
+    category::fill(main, app);
+    app.inside = None;
+    name_list(main, app);
+    refresh(main, app);
+    let moved = if moved > 0 {
+        format!(" {} moved into Uncategorised.", count(moved))
+    } else {
+        String::new()
+    };
+    format!(
+        "Downloads will be saved in {}. Your list of downloads now shows the {} there.{moved}",
+        folder.display(),
+        count(app.entries.len())
+    )
 }
 
 /// A folder picker. None when cancelled, which is not a problem to report.
@@ -3424,13 +3350,17 @@ mod tests {
             ("IDD_PLAY DIALOGEX", None),
             ("IDD_ASK_THREE DIALOGEX", None),
             ("IDD_REPORT DIALOGEX", None),
+            ("IDD_OPTIONS DIALOGEX", None),
         ] {
             let mut letters: Vec<char> = Vec::new();
             for start in std::iter::once(dialog).chain(bar) {
                 let b = &rc[rc.find(start).unwrap()..];
                 let b = &b[..b.find("\nEND").unwrap()];
                 for line in b.lines().filter(|l| {
-                    l.starts_with("    POPUP") || l.contains("LTEXT") || l.contains("PUSHBUTTON")
+                    l.starts_with("    POPUP")
+                        || l.contains("LTEXT")
+                        || l.contains("PUSHBUTTON")
+                        || l.contains("CHECKBOX")
                 }) {
                     let q = line.split('"').nth(1).unwrap();
                     if let Some(at) = q.find('&') {
