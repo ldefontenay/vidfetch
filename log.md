@@ -2,6 +2,82 @@
 
 Newest entry at the top. Each question is followed by an `ANSWER:` line.
 
+## Entry 24 — Your requests are in version 1.0, ready for a second test (2026-12-31)
+
+Everything you asked for in `test-milestone-13.txt` is built, on the branch `m16-v1`. Nothing is pushed or
+released. The test is in **`test-milestone-14.txt`**, in seven short sections. It uses the release build,
+already made.
+
+### What is new
+
+- **Choosing several items**, with BlisStudio's keys: Ctrl+Space, Ctrl+Up and Ctrl+Down, Shift with the
+  arrows, Ctrl+A. It works in your downloads, every YouTube list and the queue. Enter, Ctrl+D, Delete,
+  Ctrl+Shift+M and Ctrl+C then act on all of them. Deleting asks once, and names them.
+- **Context menus.** Every list now has one, with the key beside each item. They were missing from the queue,
+  the Category box and empty lists, and incomplete in Recently played, Your channels and playlists.
+- **New keys:** Ctrl+C copies the web address, Ctrl+O opens it in the browser.
+- **Softer sound while reading.** The description, comments and transcript now lower the sound over the Play
+  window, as F6 does, with the same option and volume. It comes back when you close them.
+- **Help, Report a problem:** by email, by copying an email's text, or on GitHub.
+- **Alt+F4 closes VidFetch** from the YouTube window in one press. Escape still goes to your downloads.
+
+### The Options menu: my thoughts
+
+**I agree, and built it.** Thirteen items is too many for a menu, and with a tick you cannot tell what an
+item does until you have changed it. Ctrl+comma now opens one window with everything, including the output
+folder and the volume for lowered sound. Escape leaves everything as it was.
+
+I kept four things in the menu, as they are changed often and are quicker there: Download as, Picture
+quality, Playing speed and Continuous play.
+
+### Fetching yt-dlp by itself: my thoughts
+
+**I agree here too, and built it.** Asking first only made sense if somebody might say no, and without
+yt-dlp VidFetch cannot download at all. The welcome message says what is being fetched, and how big it is.
+
+- **None on the computer:** fetched at first start, while you look around. It took about 6 to 15 seconds
+  here. VidFetch says when it is ready.
+- **One already installed:** VidFetch offers its own copy, once. If you say no, it uses the installed one.
+- **If fetching fails,** "Set up downloading" comes back on home, and VidFetch tries again at the next start.
+
+### A fault found on the way, and mended
+
+One download in the monthly check-up failed at its last step. Another program, probably the antivirus, had
+the new file open for a moment, and VidFetch gave up at once. It now waits up to 8 seconds. This covers
+downloads, captions, and fetching yt-dlp, Deno and updates.
+
+### What was checked
+
+- All 98 automatic tests pass, and so do steps 1 and 2 of the monthly check-up.
+- I ran the app on made-up settings: first start, choosing, playing, copying and deleting several, three
+  downloads queued, the sound going to 30 percent and back, Options, and Alt+F4.
+- The accessibility probe found nothing wrong in the main, YouTube, queue, Options and Report windows.
+- `MAINTAINING-YOUTUBE.md`: no new live test needed. Its test for fetching yt-dlp covers the first start, and
+  is now marked urgent. The rest depends on nothing outside this computer.
+- **The pip computer:** I installed an older yt-dlp with pip in a temporary folder here. VidFetch recognised
+  it, and had the right command to copy. The question itself has not been tried by you.
+
+**Not checked:** how any of it sounds in JAWS, and the email opening in your email program.
+
+Two things my testing did on your computer. My first run listed your real downloads, because the usual
+folder was not redirected; nothing was changed. And my tests put web addresses on the clipboard, over
+whatever you had copied.
+
+### Questions
+
+**Q1.** Report a problem gives the same email address as BlisStudio, your own. This repository is public, so
+the address will be too. Is that all right?
+ANSWER:
+
+**Q2.** Alt+F4 in the Play window closes only the player, as Escape does. Should it close VidFetch too? I
+suggest leaving it.
+ANSWER:
+
+**Q3.** You mentioned creating a playlist from several items. VidFetch has no playlists of your own yet, so
+choosing several and pressing Enter plays just those, once. Shall 1.1 let you save them as a named playlist?
+I suggest yes.
+ANSWER:
+
 ## Entry 23 — Writing comments, without signing in (2026-12-31)
 
 **Decided by the user:** VidFetch does not sign in to Google, and does not use a Google key. Version 1.1 gets
